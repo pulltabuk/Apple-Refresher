@@ -4548,6 +4548,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
             <label class="checkbox-label"><input type="checkbox" id="x-link-on"> Link</label>
             <input type="text" id="x-link" placeholder="https://applesunset.com/" autocomplete="off" aria-label="Link">
           </div>
+          <div class="x-tag-row" id="x-tag-row" hidden></div>
         </section>
 
         <section class="x-step" aria-labelledby="x-step-3">
@@ -4567,6 +4568,16 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
           <div class="x-card-fields" id="x-card-fields">
             <label for="x-card-label">Heading <span class="admin-hint">the small line at the top, e.g. Did you know?</span></label>
             <input type="text" id="x-card-label" value="Did you know?" autocomplete="off">
+            <label for="x-card-style">Style <span class="admin-hint" id="x-card-style-auto">each kind of post has its own look</span></label>
+            <select id="x-card-style">
+              <option value="auto">Automatic (follows the heading)</option>
+              <option value="sunset">Sunset: facts and anything else</option>
+              <option value="night">Night: On this day</option>
+              <option value="ember">Ember: Still waiting</option>
+              <option value="dawn">Dawn: Coming soon, just launched</option>
+              <option value="dusk">Dusk: Discontinued, end of the line</option>
+              <option value="paper">Paper: By the numbers</option>
+            </select>
             <label for="x-card-title">Title <span class="admin-hint">optional, e.g. iPhone 16</span></label>
             <input type="text" id="x-card-title" autocomplete="off" maxlength="40">
             <label for="x-card-headline">Headline <span class="admin-hint">the big text: a figure like 1,433 days, or a few words</span></label>

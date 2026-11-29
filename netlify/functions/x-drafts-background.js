@@ -34,9 +34,11 @@ async function rest(path, opts) {
 
 // The card a draft gets: worked out from its text the same way the
 // composer does, so it can be changed there before sending.
-function cardFor(text, about) {
+// kind: the kind of post ("Still waiting"), which heads the card and so
+// picks its style, unless the words give the card a heading of their own.
+function cardFor(text, about, kind) {
   const g = FactsKit.cardGuess(text, { about });
-  return { label: g.label, title: g.title, headline: g.headline, line: g.line, icon: 'auto', source: '' };
+  return { label: g.label && g.label !== 'Did you know?' ? g.label : kind || g.label, title: g.title, headline: g.headline, line: g.line, icon: 'auto', source: '' };
 }
 
 // Drafts from the site's own products: anniversaries today, plus one wait
@@ -53,7 +55,7 @@ function siteDrafts(products) {
     ideas.filter((i) => i.kind === 'On this day').slice(0, 2),
     rotate(ideas.filter((i) => i.kind === 'Still waiting'), 1),
     rotate(withFigure.length ? withFigure : facts, 1),
-  ).map((i) => ({ kind: i.kind, origin: 'site', text: i.text, link: i.link || null, sources: [], card: cardFor(i.text, i.about) }));
+  ).map((i) => ({ kind: i.kind, origin: 'site', text: i.text, link: i.link || null, sources: [], card: cardFor(i.text, i.about, i.kind) }));
 }
 
 // The tool Claude hands its finished posts to: a fixed shape, so nothing
@@ -177,7 +179,7 @@ exports.handler = async (event) => {
         found
           .map((d) => ({ kind: d.kind, text: String(d.text || '').trim(), sources: (d.sources || []).filter((s) => /^https?:\/\//i.test(s.url)), confidence: d.confidence }))
           .filter((d) => d.text && d.text.length <= 240 && d.sources.length >= 1 && d.confidence !== 'low')
-          .map((d) => ({ kind: d.kind, origin: 'claude', text: d.text, link: null, sources: d.sources, card: cardFor(d.text) }))
+          .map((d) => ({ kind: d.kind, origin: 'claude', text: d.text, link: null, sources: d.sources, card: cardFor(d.text, '', d.kind) }))
           .filter(fresh)
           .forEach((d) => { drafts.push(d); run.researched += 1; });
       } catch (err) {

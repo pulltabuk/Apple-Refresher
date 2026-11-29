@@ -551,7 +551,70 @@
       title: $x('x-card-title').value,
       icon: $x('x-card-emoji').value.trim() || $x('x-card-icon').value,
       source: $x('x-card-source').value,
+      style: $x('x-card-style').value,
     });
+
+    // --- Tags: accounts a post could fairly credit ("via @MacRumors"),
+    // offered as buttons. Nothing is tagged unless a button is pressed,
+    // or, in the drafts list, left pressed. One or two at most, and an
+    // account tagged in the last week is offered but not pre-pressed
+    // (see X_ACCOUNTS in facts-kit.js for why).
+    let recentTags = {};
+    // box: where the buttons go. post(): the post as it stands.
+    // setPost(text): put it back changed. context(): { text, sources,
+    // link } to find suggestions from. Returns a function that redraws.
+    function tagButtons(box, post, setPost, context) {
+      let lastKey = null;
+      return function draw() {
+        const found = window.FactsKit.xTagSuggestions(context());
+        const tagged = window.FactsKit.xTagged(post());
+        const key = found.map((f) => f.handle).join(',') + '|' + tagged.join(',').toLowerCase();
+        if (key === lastKey) return;
+        lastKey = key;
+        box.innerHTML = '';
+        box.hidden = !found.length;
+        if (!found.length) return;
+        const lead = document.createElement('span');
+        lead.className = 'x-tag-lead';
+        lead.textContent = 'Tag:';
+        box.appendChild(lead);
+        found.forEach((f) => {
+          const on = tagged.some((t) => t.toLowerCase() === f.handle.toLowerCase());
+          const chip = document.createElement('span');
+          chip.className = 'x-tag-chip' + (on ? ' is-on' : '');
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'x-tag-btn';
+          btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+          btn.textContent = (on ? '\u2713 ' : '+ ') + '@' + f.handle;
+          const days = recentTags[f.handle.toLowerCase()];
+          btn.title = f.name + (f.why === 'named' ? ', named in the post' : ', one of its sources') + (days != null ? '. Tagged ' + (days === 0 ? 'today' : days === 1 ? 'yesterday' : days + ' days ago') : '');
+          btn.addEventListener('click', () => {
+            setPost(on ? window.FactsKit.xRemoveTag(post(), f.handle) : window.FactsKit.xAddTag(post(), f.handle));
+            lastKey = null;
+            draw();
+          });
+          const see = document.createElement('a');
+          see.className = 'x-tag-see';
+          see.href = 'https://x.com/' + f.handle;
+          see.target = '_blank';
+          see.rel = 'noopener';
+          see.textContent = '\u2197';
+          see.title = 'Open @' + f.handle + ' on X to check it';
+          see.setAttribute('aria-label', 'Open @' + f.handle + ' on X');
+          chip.appendChild(btn);
+          chip.appendChild(see);
+          box.appendChild(chip);
+        });
+        const count = window.FactsKit.xTagged(post()).length;
+        const note = document.createElement('span');
+        note.className = 'x-tag-note' + (count > 2 ? ' is-over' : '');
+        note.textContent = count > 2 ? 'More than two tags can look like spam to X.' : 'A tag is a credit: one or two at most.';
+        box.appendChild(note);
+      };
+    }
+    const drawComposerTags = tagButtons($x('x-tag-row'), () => $x('x-text').value, (t) => { $x('x-text').value = t; refresh(); },
+      () => ({ text: $x('x-text').value, link: $x('x-link-on').checked ? $x('x-link').value.trim() : '', sources: [] }));
     // The post's link when it goes to another site (an article being
     // shared): the card then forwards there instead of to this site.
     const outsideLink = () => {
@@ -658,6 +721,10 @@
     function refresh() {
       const text = $x('x-text').value.trim();
       guessCardFields();
+      drawComposerTags();
+      // What Automatic gives this heading, said beside the menu.
+      const autoStyle = window.FactsKit.CARD_STYLES[window.FactsKit.cardStyleFor($x('x-card-label').value)];
+      $x('x-card-style-auto').textContent = $x('x-card-style').value === 'auto' ? 'automatic gives this heading ' + autoStyle.name : 'each kind of post has its own look';
       if (!previewOwn) {
         $x('x-preview').value = text ? fullText() : '';
       } else if (cardKey && cardReady()) {
@@ -793,6 +860,7 @@
       previewOwn = false;
       $x('x-card-emoji').value = '';
       $x('x-card-icon').value = 'auto';
+      $x('x-card-style').value = 'auto';
       markIcon();
       // An event's idea brings its own card: artwork, name and countdown.
       if (window.FactsKit.applyIdeaCard(idea, {
@@ -937,6 +1005,7 @@
     // The source isn't guessed from the post, so typing it leaves the
     // other card fields following the text.
     $x('x-card-source').addEventListener('input', refresh);
+    $x('x-card-style').addEventListener('change', refresh);
     window.FactsKit.mountIconPicker($x('x-card-icon-picker'), $x('x-card-icon'), $x('x-card-emoji'), refresh);
     const markIcon = () => { if ($x('x-card-icon-picker').markPicked) $x('x-card-icon-picker').markPicked(); };
     $x('x-preview').addEventListener('input', () => { previewOwn = true; updateCount(); });
@@ -965,6 +1034,7 @@
       $x('x-card-source').value = '';
       $x('x-card-emoji').value = '';
       $x('x-card-icon').value = 'auto';
+      $x('x-card-style').value = 'auto';
       markIcon();
       clearTimeout(cardTimer);
       clearTimeout(uploadTimer);
@@ -1624,6 +1694,17 @@
       const list = $x('x-drafts-list');
       const status = $x('x-drafts-status');
       const { data, error } = await client.from('x_drafts').select('*').eq('status', 'new').order('created_at', { ascending: false }).limit(30);
+      // Who has been tagged in the last week, so nobody is tagged daily.
+      try {
+        const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString();
+        const sent = await client.from('x_drafts').select('text,decided_at').in('status', ['queued', 'scheduled']).gte('decided_at', weekAgo).limit(100);
+        recentTags = {};
+        (sent.data || []).forEach((r) => window.FactsKit.xTagged(r.text).forEach((h) => {
+          const days = Math.max(0, Math.floor((Date.now() - Date.parse(r.decided_at)) / 86400000));
+          const k = h.toLowerCase();
+          if (recentTags[k] == null || days < recentTags[k]) recentTags[k] = days;
+        }));
+      } catch (e) { recentTags = {}; }
       if (error) {
         list.innerHTML = '';
         status.textContent = /x_drafts|relation|schema cache/i.test(error.message)
@@ -1640,8 +1721,13 @@
 
     function draftItem(d) {
       const card = d.card || {};
-      const label = card.label || d.kind || 'Did you know?';
-      const fields = { headline: card.headline || '', line: card.line || '', title: card.title || '', icon: card.icon || 'auto', source: card.source || '' };
+      // The kind of post names the card's heading (and so its style)
+      // unless the card was given a heading of its own.
+      const label = card.label && card.label !== 'Did you know?' ? card.label : d.kind || card.label || 'Did you know?';
+      const fields = { headline: card.headline || '', line: card.line || '', title: card.title || '', icon: card.icon || 'auto', source: card.source || '', style: card.style || 'auto' };
+      // An anniversary found ahead of its day says which day it is for.
+      const postOn = /^\d{4}-\d{2}-\d{2}$/.test(card.post_on || '') ? card.post_on : '';
+      const todayIso = new Date().toLocaleDateString('en-CA');
       // The card as drafts are drawn now, whenever this one was written:
       // its headline's numbers as figures, and as little text as will do.
       // It also says whose figure it is: the product the draft links to is
@@ -1656,9 +1742,16 @@
       meta.className = 'x-draft-meta';
       meta.innerHTML = '<span class="x-idea-kind"></span><span class="x-draft-origin"></span><span class="x-draft-date"></span>';
       meta.children[0].textContent = d.kind || 'Post';
-      meta.children[1].textContent = d.origin === 'claude' ? 'Researched by Claude' : 'From your data';
-      meta.children[1].classList.toggle('is-claude', d.origin === 'claude');
+      meta.children[1].textContent = d.origin === 'brief' ? 'From your morning brief' : d.origin === 'claude' ? 'Researched by Claude' : 'From your data';
+      meta.children[1].classList.toggle('is-claude', d.origin === 'claude' || d.origin === 'brief');
       meta.children[2].textContent = whenText(d.created_at);
+      if (postOn) {
+        const forDay = document.createElement('span');
+        forDay.className = 'x-draft-for' + (postOn < todayIso ? ' is-past' : '');
+        const dayText = new Date(postOn + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+        forDay.textContent = postOn === todayIso ? 'For today' : postOn < todayIso ? 'Was for ' + dayText : 'For ' + dayText;
+        meta.appendChild(forDay);
+      }
       const body = document.createElement('div');
       body.className = 'x-draft-body';
       const img = document.createElement('img');
@@ -1686,9 +1779,22 @@
         count.textContent = len + ' / 280 characters, hashtags and link included';
         count.classList.toggle('is-over', len > 280);
       };
-      text.addEventListener('input', showCount);
+      // Accounts this post could credit. The best one starts pressed
+      // when it is a source and hasn't been tagged in the last week.
+      const tagBox = document.createElement('div');
+      tagBox.className = 'x-tag-row';
+      const drawTags = tagButtons(tagBox, () => text.value, (t) => { text.value = t; showCount(); },
+        () => ({ text: draftWords, sources: d.sources || [], link: /applesunset\.com/i.test(link) ? '' : link }));
+      const best = window.FactsKit.xTagSuggestions({ text: draftWords, sources: d.sources || [] })[0];
+      if (best && recentTags[best.handle.toLowerCase()] == null) {
+        const withTag = window.FactsKit.xAddTag(text.value, best.handle);
+        if (window.FactsKit.xPostLength(withTag) <= 280) text.value = withTag;
+      }
+      text.addEventListener('input', () => { showCount(); drawTags(); });
       showCount();
       main.appendChild(count);
+      drawTags();
+      main.appendChild(tagBox);
       // The words alone (no hashtags, no link), for the card and the composer.
       const wordsOnly = () => window.FactsKit.xWithoutLead(window.FactsKit.xWithoutHashtags(link ? text.value.split(link).join('') : text.value)).trim();
       if (Array.isArray(d.sources) && d.sources.length) {
@@ -1754,10 +1860,19 @@
         }
       }
       queueBtn.addEventListener('click', () => send('queue'));
+      // Written for a later day: it should go out then, not in the next
+      // free slot, so Schedule is the main button.
+      if (postOn && postOn > todayIso) {
+        queueBtn.classList.remove('admin-btn--primary');
+        schedBtn.classList.add('admin-btn--primary');
+        schedBtn.textContent = 'Schedule for ' + new Date(postOn + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + '\u2026';
+      }
       schedBtn.addEventListener('click', () => {
         when.hidden = !when.hidden;
         const input = when.querySelector('input');
-        if (!when.hidden && !input.value) input.value = defaultPickTime();
+        // A draft written for a day still to come opens on that day, at
+        // nine in the morning.
+        if (!when.hidden && !input.value) input.value = postOn && postOn > todayIso ? postOn + 'T09:00' : defaultPickTime();
       });
       when.querySelector('button').addEventListener('click', () => {
         const at = pickedTime(when.querySelector('input').value);
@@ -1772,6 +1887,7 @@
         $x('x-card-line').value = fields.line;
         $x('x-card-title').value = fields.title;
         $x('x-card-source').value = fields.source;
+        $x('x-card-style').value = fields.style || 'auto';
         cardFieldsOwn = true;
         $x('x-card-on').checked = true;
         composerDraft = d.id;
