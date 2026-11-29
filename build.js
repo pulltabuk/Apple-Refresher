@@ -437,8 +437,8 @@ async function main() {
   // The /products/ page gets its own default order: coming soon first
   // (soonest first), then products on sale with the longest wait for a
   // refresh first, then discontinued products at the very end (most
-  // recently discontinued first). Category pages keep allItems' own
-  // newest-launched order untouched. Keep in step with app.js.
+  // recently discontinued first). Category pages have their own order
+  // (familyOrder, below). Keep in step with app.js.
   const GROUP_RANK = { coming: 0, current: 1, discontinued: 2 };
   const dueOf = (p) => (p.refresh_history || []).slice().sort().pop() || '';
   const productsPageItems = allItems.slice().sort((a, b) => {
@@ -656,8 +656,26 @@ async function main() {
     };
   });
   write('categories/index.html', categoriesIndexPage({ groups, pageContent: pageContent.categories || null, ...opts }), latestActivity(allItems));
+  // A family's own order: what is on sale first (newest launch first),
+  // then what has gone, most recently discontinued first, so the dates
+  // down the list run in order. Keep in step with app.js.
+  const stamp = (d) => { const t = d ? new Date(d).getTime() : NaN; return Number.isNaN(t) ? -Infinity : t; };
+  const familyOrder = (a, b) => {
+    const goneA = a.product.discontinued ? 1 : 0;
+    const goneB = b.product.discontinued ? 1 : 0;
+    if (goneA !== goneB) return goneA - goneB;
+    if (goneA) {
+      const endA = stamp(a.product.discontinued_date);
+      const endB = stamp(b.product.discontinued_date);
+      if (endA !== endB) return endB > endA ? 1 : -1;
+    }
+    const startA = stamp(launchDate(a.product));
+    const startB = stamp(launchDate(b.product));
+    if (startA !== startB) return startB > startA ? 1 : -1;
+    return a.product.name.localeCompare(b.product.name);
+  };
   for (const category of categoryNames) {
-    const items = allItems.filter((i) => i.product.category === category);
+    const items = allItems.filter((i) => i.product.category === category).sort(familyOrder);
     write(`categories/${slugify(category)}/index.html`, categoryPage({
       category,
       items,

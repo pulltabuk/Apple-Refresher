@@ -1164,10 +1164,10 @@
     var known = Object.keys(PRESS_SITES_JS).filter(function (d) { return bare === d || bare.slice(-d.length - 1) === '.' + d; })[0];
     var site = known ? PRESS_SITES_JS[known] : bare;
     var ownSite = site === 'Apple';
-    var link = function (words) { return '<a href="' + escapeHtmlJS(href) + '" target="_blank" rel="noopener">' + escapeHtmlJS(words) + ' &#8599;</a>'; };
+    var link = function (words) { return '<a href="' + escapeHtmlJS(href) + '" target="_blank" rel="noopener">' + escapeHtmlJS(words) + '&nbsp;&#8599;</a>'; };
     if (kind === 'official') return { label: 'Press release', html: link(ownSite ? 'Apple Newsroom' : 'Apple press release') };
     if (kind === 'apple') return { label: 'Press release', html: link('Apple press release') + (ownSite ? '' : ' <span class="source-tag source-tag--apple">Archive copy' + (site ? ' on ' + escapeHtmlJS(site) : '') + '</span>') };
-    return { label: 'Launch coverage', html: link(site || 'Read the coverage') + ' <span class="source-tag source-tag--independent">Not from Apple</span>' };
+    return { label: 'Press release', html: link(site ? 'Coverage on ' + site : 'Read the coverage') + ' <span class="source-tag source-tag--independent">Not from Apple</span>' };
   }
   function videoInfoJS(url) {
     var u = videoPlainJS(String(url || '').trim());
@@ -1185,11 +1185,7 @@
     return { kind: 'link', host: host, src: u };
   }
 
-  function specRowJS(label, valueHtml) {
-    return valueHtml ? '<div class="spec-row"><dt>' + label + '</dt><dd>' + valueHtml + '</dd></div>' : '';
-  }
-
-  // Must stay in step with appleLinkRow() in src/templates.js.
+  // Must stay in step with normaliseAppleLink() in src/templates.js.
   function normaliseAppleLinkJS(url) {
     if (!url) return '';
     var parts = String(url).trim().toLowerCase()
@@ -1199,16 +1195,32 @@
     return parts.join('/');
   }
 
-  function appleLinkRowJS(label, product, field, linkText, goneText, productsBySlug) {
-    if (product[field + '_unavailable']) return specRowJS(label, goneText);
+  // Must match appleLinkHtml() in src/templates.js.
+  function appleLinkHtmlJS(product, field, linkText, goneText, productsBySlug) {
+    if (product[field + '_unavailable']) return '<span class="detail-gone">' + goneText + '</span>';
     var own = normaliseAppleLinkJS(product[field]);
     var newer = own && product.discontinued && productsBySlug
       ? Object.keys(productsBySlug).map(function (k) { return productsBySlug[k]; }).filter(function (p) {
           return p.slug !== product.slug && !p.discontinued && normaliseAppleLinkJS(p[field]) === own;
         })[0]
       : null;
-    if (newer) return specRowJS(label, 'Apple\u2019s page now shows the <a href="/products/' + newer.slug + '/">' + escapeHtmlJS(newer.name) + '</a>');
-    return product[field] ? specRowJS(label, '<a href="' + product[field] + '" target="_blank" rel="noopener">' + linkText + ' &#8599;</a>') : '';
+    if (newer) return 'Apple’s page now shows the <a href="/products/' + newer.slug + '/">' + escapeHtmlJS(newer.name) + '</a>';
+    return product[field] ? '<a href="' + product[field] + '" target="_blank" rel="noopener">' + linkText + '&nbsp;&#8599;</a>' : '';
+  }
+
+  // Must match detailRow(), DETAIL_ICONS and detailCard() in
+  // src/templates.js: the details cards, the same lines on every product.
+  function detailRowJS(label, valueHtml, noneText) {
+    var long = valueHtml && (/video-label/.test(valueHtml) || (!/<a /.test(valueHtml) && String(valueHtml).replace(/<[^>]*>/g, '').length > 60));
+    return '<div class="detail-row' + (valueHtml ? '' : ' is-empty') + (long ? ' detail-row--stack' : '') + '"><dt>' + label + '</dt><dd>' + (valueHtml || '<span class="detail-none">' + noneText + '</span>') + '</dd></div>';
+  }
+  var DETAIL_ICONS_JS = {
+    about: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.2"/></svg>',
+    line: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 8h14"/><path d="M14 4l4 4-4 4"/><path d="M20 16H6"/><path d="M10 12l-4 4 4 4"/></svg>',
+    links: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg>'
+  };
+  function detailCardJS(icon, title, rows) {
+    return '<section class="detail-card"><h2 class="detail-card-title"><span class="detail-card-icon" aria-hidden="true">' + DETAIL_ICONS_JS[icon] + '</span>' + title + '</h2><dl class="detail-list">' + rows.filter(Boolean).join('') + '</dl></section>';
   }
 
   // Must stay in step with productKey() in src/templates.js.
@@ -1475,7 +1487,7 @@
     var predecessor = product.previous_model && productsBySlug ? productsBySlug[product.previous_model] : null;
     var previousModelHtml = predecessor
       ? '<a href="/products/' + predecessor.slug + '/">' + escapeHtmlJS(predecessor.name) + '</a>'
-      : product.previous_model ? readableSlugFallbackJS(product.previous_model) : '';
+      : product.previous_model && product.previous_model !== '__new__' ? readableSlugFallbackJS(product.previous_model) : '';
 
     var daysInfo = status ? badgeDaysInfoJS(product, status) : null;
 
@@ -1517,23 +1529,30 @@
     var endOfLine = isEndOfLineJS(product, familyAll);
     keyFacts = keyFacts.slice(0, 6).join('');
 
+    // Must match the details cards in productPage() in src/templates.js.
     var specs = [
-      specRowJS('Category', pillJS(product.category)),
-      specRowJS('Status', product.discontinued ? 'Discontinued' : 'Current'),
-      product.discontinued ? specRowJS('Apple support status', appleSupportStatusJS(product)) : '',
-      sortedDates.length ? specRowJS('Release type', releaseTypeJS(product)) : '',
-      daysInfo && daysInfo.days >= 0 ? specRowJS('Days counted from', pluralJS(daysInfo.days, 'day', 'days') + ' (' + (product.days_basis === 'launch' ? 'first release' : 'latest release') + ')') : '',
-      specRowJS('Chip', escapeHtmlJS(product.chip)),
-      specRowJS('Previous model', previousModelHtml),
-      specRowJS('Replaced by', replacedByHtml),
-      product.discontinued ? specRowJS('Why it went', escapeHtmlJS(product.discontinued_reason)) : '',
-      appleLinkRowJS('Official Apple page', product, 'apple_url', 'apple.com', 'No longer available on Apple\u2019s website', productsBySlug),
-      appleLinkRowJS('Tech specs', product, 'specs_url', 'Apple specs', 'No longer available from Apple', productsBySlug),
-      video && video.kind === 'link' ? specRowJS('Video', '<a href="' + escapeHtmlJS(video.src) + '" target="_blank" rel="noopener">Watch on ' + escapeHtmlJS(video.host) + ' &#8599;</a>' + videoLabel) : '',
-      pressRow ? specRowJS(pressRow.label, pressRow.html) : '',
-      product.external_link ? specRowJS('More information', '<a href="' + product.external_link + '" target="_blank" rel="noopener">' + escapeHtmlJS(externalLinkLabelJS(product)) + ' &#8599;</a>') : '',
-      product.discontinued ? '' : specRowJS('Waiting for a refresh', '<span class="wait-count-value">' + (product.waiting_count || 0) + '</span> <span class="wait-count-word">' + ((product.waiting_count || 0) === 1 ? 'person' : 'people') + '</span>'),
-    ].filter(Boolean).join('');
+      detailCardJS('about', 'About', [
+        detailRowJS('Family', pillJS(product.category), 'Not recorded'),
+        detailRowJS('Status', '<span class="detail-status detail-status--' + (product.discontinued ? 'gone' : 'current') + '">' + (product.discontinued ? 'Discontinued' : 'Current') + '</span>'),
+        detailRowJS('Release type', sortedDates.length ? releaseTypeJS(product) : '', 'Not recorded'),
+        detailRowJS('Chip', escapeHtmlJS(product.chip), 'Not recorded'),
+        detailRowJS('Apple support', product.discontinued ? appleSupportStatusJS(product) : 'Supported (current product)', 'Not recorded'),
+        daysInfo && daysInfo.days >= 0 ? detailRowJS('Days counted from', pluralJS(daysInfo.days, 'day', 'days') + ' (' + (product.days_basis === 'launch' ? 'first release' : 'latest release') + ')') : '',
+        product.discontinued ? '' : detailRowJS('Waiting for a refresh', '<span class="wait-count-value">' + (product.waiting_count || 0) + '</span> <span class="wait-count-word">' + ((product.waiting_count || 0) === 1 ? 'person' : 'people') + '</span>')
+      ]),
+      detailCardJS('line', 'In the line', [
+        detailRowJS('Previous model', previousModelHtml, sortedDates.length && releaseTypeJS(product) === 'First of the line' ? 'None: first of the line' : 'Not recorded'),
+        detailRowJS('Replaced by', replacedByHtml, endOfLine ? 'Nothing: end of the line' : product.discontinued ? 'Not recorded' : 'Not replaced: still current'),
+        detailRowJS('Why it went', product.discontinued ? escapeHtmlJS(product.discontinued_reason) : '', product.discontinued ? 'Not recorded' : 'Still on sale')
+      ]),
+      detailCardJS('links', 'Links', [
+        detailRowJS('Apple\u2019s page', appleLinkHtmlJS(product, 'apple_url', 'apple.com', 'No longer on Apple’s website', productsBySlug), 'No link recorded'),
+        detailRowJS('Tech specs', appleLinkHtmlJS(product, 'specs_url', 'Apple specs', 'No longer available from Apple', productsBySlug), 'No link recorded'),
+        detailRowJS('Press release', pressRow ? pressRow.html : '', 'None recorded'),
+        detailRowJS('Video', !video ? '' : video.kind === 'link' ? '<a href="' + escapeHtmlJS(video.src) + '" target="_blank" rel="noopener">Watch on ' + escapeHtmlJS(video.host) + '&nbsp;&#8599;</a>' + videoLabel : 'Playing at the top of this page', 'No video yet'),
+        detailRowJS('More information', product.external_link ? '<a href="' + product.external_link + '" target="_blank" rel="noopener">' + escapeHtmlJS(externalLinkLabelJS(product)) + '&nbsp;&#8599;</a>' : '', 'Nothing added yet')
+      ])
+    ].join('');
 
     var allProducts = productsBySlug ? Object.keys(productsBySlug).map(function (k) { return productsBySlug[k]; }) : [product];
     var timelinePoints = categoryTimelinePointsJS(product, allProducts);
@@ -1564,10 +1583,12 @@
             '<div class="key-facts-row" data-facts="' + (keyFacts.match(/key-fact-label/g) || []).length + '">' + keyFacts + '</div>' +
           '</div>' +
           (product.did_you_know ? '<aside class="did-you-know"><p class="did-you-know-label">Did you know?</p><div class="did-you-know-text">' + sanitizeRichTextJS(product.did_you_know) + '</div>' + (product.did_you_know_date ? '<p class="did-you-know-date">As of ' + formatDateJS(String(product.did_you_know_date).slice(0, 7)) + '</p>' : '') + '</aside>' : '') +
-          '<dl class="spec-list spec-list--secondary">' + specs + '</dl>' +
-          (product.discontinued ? '' : '<button class="wait-btn wait-btn--large" data-product-id="' + product.id + '" data-slug="' + product.slug + '" data-count="' + (product.waiting_count || 0) + '">Are you looking forward to a new ' + escapeHtmlJS(product.category) + '?</button>') +
         '</div>' +
       '</div>' +
+      // Under the top block, at the page's full width (as productPage() in
+      // src/templates.js).
+      '<div class="detail-cards">' + specs + '</div>' +
+      (product.discontinued ? '' : '<button class="wait-btn wait-btn--large" data-product-id="' + product.id + '" data-slug="' + product.slug + '" data-count="' + (product.waiting_count || 0) + '">Are you looking forward to a new ' + escapeHtmlJS(product.category) + '?</button>') +
       (product.rumor_note ? '<div class="callout"><p class="callout-label">Notes</p><div class="callout-body">' + sanitizeRichTextJS(product.rumor_note) + '</div></div>' : '') +
       // Must stay in step with productPage() in src/templates.js: more in
       // the family first, then its release history.
@@ -3207,15 +3228,20 @@
         items = items.filter(function (i) { return i.product.discontinued; })
           .sort(function (a, b) { return new Date(b.product.discontinued_date || 0) - new Date(a.product.discontinued_date || 0); });
       } else if (mode === 'category') {
+        // Must match familyOrder in build.js: what is on sale first
+        // (newest launch first), then what has gone, most recently
+        // discontinued first, so the dates down the list run in order.
+        var stamp = function (d) { var t = d ? new Date(d).getTime() : NaN; return isNaN(t) ? -Infinity : t; };
         items = items.filter(function (i) { return i.product.category === categoryName; })
           .sort(function (a, b) {
-            var dateA = launchDateJS(a.product);
-            var dateB = launchDateJS(b.product);
-            if (!dateA && !dateB) return 0;
-            if (!dateA) return 1;
-            if (!dateB) return -1;
-            var diff = new Date(dateB) - new Date(dateA);
-            if (diff !== 0) return diff;
+            var goneA = a.product.discontinued ? 1 : 0, goneB = b.product.discontinued ? 1 : 0;
+            if (goneA !== goneB) return goneA - goneB;
+            if (goneA) {
+              var endA = stamp(a.product.discontinued_date), endB = stamp(b.product.discontinued_date);
+              if (endA !== endB) return endB > endA ? 1 : -1;
+            }
+            var startA = stamp(launchDateJS(a.product)), startB = stamp(launchDateJS(b.product));
+            if (startA !== startB) return startB > startA ? 1 : -1;
             return a.product.name.localeCompare(b.product.name);
           });
       } else {

@@ -3444,10 +3444,6 @@ function keyFact(label, value, icon) {
   return value ? `<div class="key-fact"><div class="key-fact-body">${keyFactIcon(icon)}<div class="key-fact-text"><p class="key-fact-label">${label}</p><p class="key-fact-value">${value}</p></div></div></div>` : '';
 }
 
-function specRow(label, valueHtml) {
-  return valueHtml ? `<div class="spec-row"><dt>${label}</dt><dd>${valueHtml}</dd></div>` : '';
-}
-
 // apple.com/uk/x/ and apple.com/x/ are the same page, as are
 // support.apple.com/en-gb/123 and /en-us/123.
 function normaliseAppleLink(url) {
@@ -3469,11 +3465,30 @@ function linkTakenOverBy(product, field, productsBySlug) {
   return Object.values(productsBySlug).find((p) => p.slug !== product.slug && !p.discontinued && normaliseAppleLink(p[field]) === own) || null;
 }
 
-function appleLinkRow(label, product, field, linkText, goneText, productsBySlug) {
-  if (product[field + '_unavailable']) return specRow(label, goneText);
+// The value for an Apple link in the details: the link, what became of
+// it, or '' when none was ever recorded. Must match appleLinkHtmlJS().
+function appleLinkHtml(product, field, linkText, goneText, productsBySlug) {
+  if (product[field + '_unavailable']) return `<span class="detail-gone">${goneText}</span>`;
   const newer = linkTakenOverBy(product, field, productsBySlug);
-  if (newer) return specRow(label, `Apple\u2019s page now shows the <a href="/products/${newer.slug}/">${escapeHtml(newer.name)}</a>`);
-  return product[field] ? specRow(label, `<a href="${product[field]}" target="_blank" rel="noopener">${linkText} &#8599;</a>`) : '';
+  if (newer) return `Apple\u2019s page now shows the <a href="/products/${newer.slug}/">${escapeHtml(newer.name)}</a>`;
+  return product[field] ? `<a href="${product[field]}" target="_blank" rel="noopener">${linkText}&nbsp;&#8599;</a>` : '';
+}
+
+// One line of the details cards. Every product shows the same lines in
+// the same places; one with nothing to show says so in grey rather than
+// disappearing. A long value (a sentence on why it went, a video's
+// label) drops under its label. Must match detailRowJS() in public/app.js.
+function detailRow(label, valueHtml, noneText) {
+  const long = valueHtml && (/video-label/.test(valueHtml) || (!/<a /.test(valueHtml) && String(valueHtml).replace(/<[^>]*>/g, '').length > 60));
+  return `<div class="detail-row${valueHtml ? '' : ' is-empty'}${long ? ' detail-row--stack' : ''}"><dt>${label}</dt><dd>${valueHtml || `<span class="detail-none">${noneText}</span>`}</dd></div>`;
+}
+const DETAIL_ICONS = {
+  about: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.2"/></svg>',
+  line: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 8h14"/><path d="M14 4l4 4-4 4"/><path d="M20 16H6"/><path d="M10 12l-4 4 4 4"/></svg>',
+  links: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg>',
+};
+function detailCard(icon, title, rows) {
+  return `<section class="detail-card"><h2 class="detail-card-title"><span class="detail-card-icon" aria-hidden="true">${DETAIL_ICONS[icon]}</span>${title}</h2><dl class="detail-list">${rows.filter(Boolean).join('')}</dl></section>`;
 }
 
 function heroCycle(product, status, sortedDates, allProducts) {
@@ -3663,7 +3678,7 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
   const predecessor = product.previous_model && productsBySlug ? productsBySlug[product.previous_model] : null;
   const previousModelHtml = predecessor
     ? `<a href="/products/${predecessor.slug}/">${escapeHtml(predecessor.name)}</a>`
-    : product.previous_model
+    : product.previous_model && product.previous_model !== '__new__'
     ? readableSlugFallback(product.previous_model)
     : '';
 
@@ -3722,23 +3737,33 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
   ].filter(Boolean).slice(0, 6)
     .join('\n');
 
+  // The details, as three cards: what it is, where it sits in its
+  // line, and where to read more. The same lines in the same order on
+  // every product (see detailRow). Must match public/app.js.
+  const endOfLine = isEndOfLine(product, allProducts);
   const specs = [
-    specRow('Category', categoryPill(product.category)),
-    specRow('Status', product.discontinued ? 'Discontinued' : 'Current'),
-    product.discontinued ? specRow('Apple support status', appleSupportStatus(product)) : '',
-    sortedDates.length ? specRow('Release type', releaseType(product)) : '',
-    daysInfo && daysInfo.days >= 0 ? specRow('Days counted from', `${plural(daysInfo.days, 'day', 'days')} (${product.days_basis === 'launch' ? 'first release' : 'latest release'})`) : '',
-    specRow('Chip', escapeHtml(product.chip)),
-    specRow('Previous model', previousModelHtml),
-    specRow('Replaced by', replacedByHtml),
-    product.discontinued ? specRow('Why it went', escapeHtml(product.discontinued_reason)) : '',
-    appleLinkRow('Official Apple page', product, 'apple_url', 'apple.com', 'No longer available on Apple\u2019s website', productsBySlug),
-    appleLinkRow('Tech specs', product, 'specs_url', 'Apple specs', 'No longer available from Apple', productsBySlug),
-    video && video.kind === 'link' ? specRow('Video', `<a href="${escapeHtml(video.src)}" target="_blank" rel="noopener">Watch on ${escapeHtml(video.host)} &#8599;</a>${videoLabel}`) : '',
-    pressRow ? specRow(pressRow.label, pressRow.html) : '',
-    product.external_link ? specRow('More information', `<a href="${product.external_link}" target="_blank" rel="noopener">${escapeHtml(externalLinkLabel(product))} &#8599;</a>`) : '',
-    product.discontinued ? '' : specRow('Waiting for a refresh', `<span class="wait-count-value">${product.waiting_count || 0}</span> <span class="wait-count-word">${(product.waiting_count || 0) === 1 ? 'person' : 'people'}</span>`),
-  ].filter(Boolean).join('\n');
+    detailCard('about', 'About', [
+      detailRow('Family', categoryPill(product.category), 'Not recorded'),
+      detailRow('Status', `<span class="detail-status detail-status--${product.discontinued ? 'gone' : 'current'}">${product.discontinued ? 'Discontinued' : 'Current'}</span>`),
+      detailRow('Release type', sortedDates.length ? releaseType(product) : '', 'Not recorded'),
+      detailRow('Chip', escapeHtml(product.chip), 'Not recorded'),
+      detailRow('Apple support', product.discontinued ? appleSupportStatus(product) : 'Supported (current product)', 'Not recorded'),
+      daysInfo && daysInfo.days >= 0 ? detailRow('Days counted from', `${plural(daysInfo.days, 'day', 'days')} (${product.days_basis === 'launch' ? 'first release' : 'latest release'})`) : '',
+      product.discontinued ? '' : detailRow('Waiting for a refresh', `<span class="wait-count-value">${product.waiting_count || 0}</span> <span class="wait-count-word">${(product.waiting_count || 0) === 1 ? 'person' : 'people'}</span>`),
+    ]),
+    detailCard('line', 'In the line', [
+      detailRow('Previous model', previousModelHtml, sortedDates.length && releaseType(product) === 'First of the line' ? 'None: first of the line' : 'Not recorded'),
+      detailRow('Replaced by', replacedByHtml, endOfLine ? 'Nothing: end of the line' : product.discontinued ? 'Not recorded' : 'Not replaced: still current'),
+      detailRow('Why it went', product.discontinued ? escapeHtml(product.discontinued_reason) : '', product.discontinued ? 'Not recorded' : 'Still on sale'),
+    ]),
+    detailCard('links', 'Links', [
+      detailRow('Apple\u2019s page', appleLinkHtml(product, 'apple_url', 'apple.com', 'No longer on Apple\u2019s website', productsBySlug), 'No link recorded'),
+      detailRow('Tech specs', appleLinkHtml(product, 'specs_url', 'Apple specs', 'No longer available from Apple', productsBySlug), 'No link recorded'),
+      detailRow('Press release', pressRow ? pressRow.html : '', 'None recorded'),
+      detailRow('Video', !video ? '' : video.kind === 'link' ? `<a href="${escapeHtml(video.src)}" target="_blank" rel="noopener">Watch on ${escapeHtml(video.host)}&nbsp;&#8599;</a>${videoLabel}` : 'Playing at the top of this page', 'No video yet'),
+      detailRow('More information', product.external_link ? `<a href="${product.external_link}" target="_blank" rel="noopener">${escapeHtml(externalLinkLabel(product))}&nbsp;&#8599;</a>` : '', 'Nothing added yet'),
+    ]),
+  ].join('\n');
 
   // Named after what the timeline shows: the family, or the product's own
   // line when it is set to show that alone.
@@ -3779,15 +3804,16 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
 
       ${product.did_you_know ? `<aside class="did-you-know"><p class="did-you-know-label">Did you know?</p><div class="did-you-know-text">${sanitizeRichText(product.did_you_know, siteUrl)}</div>${product.did_you_know_date ? `<p class="did-you-know-date">As of ${formatDate(String(product.did_you_know_date).slice(0, 7))}</p>` : ''}</aside>` : ''}
 
-      <dl class="spec-list spec-list--secondary">
-        ${specs}
-      </dl>
-
-      ${product.discontinued ? '' : `<button class="wait-btn wait-btn--large" data-product-id="${product.id}" data-slug="${product.slug}" data-count="${product.waiting_count || 0}">
-        Are you looking forward to a new ${escapeHtml(product.category)}?
-      </button>`}
     </div>
   </div>
+
+  <div class="detail-cards">
+    ${specs}
+  </div>
+
+  ${product.discontinued ? '' : `<button class="wait-btn wait-btn--large" data-product-id="${product.id}" data-slug="${product.slug}" data-count="${product.waiting_count || 0}">
+    Are you looking forward to a new ${escapeHtml(product.category)}?
+  </button>`}
 
   ${product.rumor_note ? `<div class="callout"><p class="callout-label">Notes</p><div class="callout-body">${sanitizeRichText(product.rumor_note, siteUrl)}</div></div>` : ''}
 
