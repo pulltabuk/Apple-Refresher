@@ -5034,3 +5034,20 @@ button.x-sched-tool { width: 34px; padding: 0; font-size: 18px; line-height: 1; 
 @media (max-width: 480px) {
   .detail-card { padding: 14px 16px 4px; }
 }
+
+/* Admin, X posts: accounts a post could credit, as press-to-tag buttons
+   (composer and drafts list), each with a link to check the account. */
+.x-tag-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 8px 0 0; }
+.x-tag-row[hidden] { display: none; }
+.x-tag-lead { font-size: 13px; font-weight: 700; color: var(--text-secondary); }
+.x-tag-chip { display: inline-flex; align-items: stretch; border: 1.5px solid var(--border); border-radius: 999px; background: #fff; overflow: hidden; }
+.x-tag-chip.is-on { border-color: var(--accent); background: var(--accent-bg); }
+.x-tag-btn { padding: 5px 4px 5px 11px; border: 0; background: none; color: var(--text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.x-tag-chip.is-on .x-tag-btn { color: var(--accent-dark); }
+.x-tag-see { display: inline-flex; align-items: center; padding: 0 10px 0 6px; color: var(--text-secondary); font-size: 13px; font-weight: 700; text-decoration: none; }
+.x-tag-see:hover { color: var(--accent-dark); }
+.x-tag-note { flex-basis: 100%; font-size: 12px; color: var(--text-secondary); }
+.x-tag-note.is-over { color: #b3261e; font-weight: 700; }
+.x-draft-for { padding: 2px 9px; border-radius: 999px; background: #0d1433; color: #ffd166; font-size: 12px; font-weight: 700; }
+.x-draft-for.is-past { background: #eceae4; color: #4a4741; }
+.admin-form select#x-card-style, #x-card-style { width: 100%; }

@@ -1468,6 +1468,116 @@
   // fields: { headline, line } typed by the writer, used as they are in
   // place of the guess from the text. The canvas's lineCut says whether
   // the line had to be shortened to fit.
+  // --- Card styles. Each kind of post has a look of its own, so a
+  // feed of Apple Sunset posts doesn't read as one card repeated, and a
+  // regular reader can tell an anniversary from a wait at a glance. All
+  // of them keep the same layout and the brand's sunset colours for the
+  // headline, so they still read as one family.
+  //   sunset: the original, orange through to plum. Facts and anything else.
+  //   night:  deep indigo with a gold headline. "On this day": history.
+  //   ember:  charcoal glowing to red. "Still waiting": time running on.
+  //   dawn:   pale sunrise with dark text. "Coming soon": what is next.
+  //   dusk:   near black with the sun going down. Discontinued, end of a line.
+  //   paper:  cream with dark text. "By the numbers": figures and lists.
+  // text: main text; accent: the big headline; soft: small print; tile:
+  // the icon tile; ink: a line icon drawn on the tile; strip: the bar
+  // across the top; shadow: drop shadow under text (none on light cards).
+  const CARD_STYLES = {
+    sunset: { name: 'Sunset', bg: [[0, '#e8752c'], [0.38, '#c8432f'], [0.72, '#7d2a4a'], [1, '#2e1a3d']], shade: 'rgba(46, 26, 61, 0.22)', text: '#ffffff', accent: '#ffd59a', soft: 'rgba(255, 255, 255, 0.85)', tile: '#fff7ef', ink: '#9c4009', strip: null, shadow: 'rgba(0, 0, 0, 0.28)' },
+    night: { name: 'Night', bg: [[0, '#0d1433'], [0.5, '#1c2a5e'], [1, '#3b2468']], shade: 'rgba(5, 8, 24, 0.3)', text: '#ffffff', accent: '#ffd166', soft: 'rgba(255, 255, 255, 0.82)', tile: '#f4f1ff', ink: '#1c2a5e', strip: [[0, '#ffd166'], [1, '#f5a23c']], shadow: 'rgba(0, 0, 0, 0.35)', motif: 'stars' },
+    ember: { name: 'Ember', bg: [[0, '#1d1b19'], [0.55, '#3d1c12'], [1, '#8a2f14']], shade: 'rgba(0, 0, 0, 0.25)', text: '#ffffff', accent: '#ffa24a', soft: 'rgba(255, 255, 255, 0.8)', tile: '#fff3e6', ink: '#8a2f14', strip: [[0, '#ffa24a'], [1, '#e0553b']], shadow: 'rgba(0, 0, 0, 0.35)', motif: 'ticks' },
+    dawn: { name: 'Dawn', bg: [[0, '#fff4e2'], [0.5, '#ffdcae'], [1, '#ffb08a']], shade: 'rgba(255, 255, 255, 0.3)', text: '#2e1a3d', accent: '#c2410c', soft: 'rgba(46, 26, 61, 0.78)', tile: '#ffffff', ink: '#c2410c', strip: [[0, '#f5b942'], [0.55, '#e8752c'], [1, '#e0553b']], shadow: null, motif: 'rays' },
+    dusk: { name: 'Dusk', bg: [[0, '#1d1b19'], [1, '#1d1b19']], shade: null, text: '#ffffff', accent: '#f1a65a', soft: 'rgba(255, 255, 255, 0.76)', tile: '#f6efe6', ink: '#5b2a0d', strip: null, shadow: 'rgba(0, 0, 0, 0.35)', motif: 'sun' },
+    paper: { name: 'Paper', bg: [[0, '#fffaf3'], [1, '#fbe9db']], shade: null, text: '#1d1b19', accent: '#c2410c', soft: 'rgba(29, 27, 25, 0.7)', tile: '#2e1a3d', ink: '#ffd59a', strip: [[0, '#f5b942'], [0.55, '#e8752c'], [1, '#e0553b']], shadow: null, motif: 'rule' },
+  };
+  // The style a card's heading asks for; 'sunset' when it asks for none.
+  function cardStyleFor(label) {
+    const l = String(label || '').toLowerCase();
+    if (/on this day|today in|this day in|anniversar/.test(l)) return 'night';
+    if (/still waiting|waiting|overdue|days since|no update/.test(l)) return 'ember';
+    if (/coming soon|just launched|new today|out now|launch day|pre-?order|arriv/.test(l)) return 'dawn';
+    if (/discontinued|end of the line|farewell|goodbye|retired|rip\b/.test(l)) return 'dusk';
+    if (/by the numbers|in numbers|numbers|league|ranking|top \d/.test(l)) return 'paper';
+    return 'sunset';
+  }
+  // fields.style names one, or is 'auto' (or missing) for the heading's own.
+  function cardStyle(label, fields) {
+    const picked = fields && fields.style && CARD_STYLES[fields.style] ? fields.style : cardStyleFor(label);
+    return Object.assign({ id: picked }, CARD_STYLES[picked]);
+  }
+  // What sets each style apart, drawn behind the text.
+  function drawCardMotif(ctx, style, W, H) {
+    ctx.save();
+    if (style.motif === 'stars') {
+      // A scatter of stars, fixed so the same card always looks the same.
+      const spots = [[0.56, 0.12, 3], [0.71, 0.2, 2], [0.86, 0.1, 3.4], [0.93, 0.3, 2], [0.63, 0.33, 1.6], [0.79, 0.44, 2.4], [0.96, 0.58, 1.8], [0.47, 0.08, 1.8], [0.9, 0.82, 2.6], [0.72, 0.9, 1.6], [0.52, 0.93, 2.2], [0.99, 0.12, 1.4]];
+      spots.forEach(([x, y, r]) => { ctx.beginPath(); ctx.arc(W * x, H * y, r, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255, 255, 255, ' + (0.28 + r / 10) + ')'; ctx.fill(); });
+    } else if (style.motif === 'ticks') {
+      // A ruler of days along the bottom, the last few lit.
+      for (let i = 0; i < 60; i++) {
+        const x = 80 + i * ((W - 160) / 59);
+        ctx.fillStyle = i >= 52 ? '#ffa24a' : 'rgba(255, 255, 255, 0.16)';
+        ctx.fillRect(Math.round(x), H - 24 - (i % 5 === 0 ? 14 : 8), 3, i % 5 === 0 ? 14 : 8);
+      }
+    } else if (style.motif === 'rays') {
+      // The sun coming up from the bottom right corner.
+      const g = ctx.createRadialGradient(W, H, 0, W, H, 620);
+      g.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+      g.addColorStop(0.35, 'rgba(255, 236, 190, 0.55)');
+      g.addColorStop(1, 'rgba(255, 236, 190, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+      ctx.lineWidth = 3;
+      [150, 230, 320].forEach((r) => { ctx.beginPath(); ctx.arc(W, H, r, Math.PI, Math.PI * 1.5); ctx.stroke(); });
+    } else if (style.motif === 'sun') {
+      // Dusk: a warm glow and the sun half set on a horizon, as on the
+      // site's end of the line banner. Top right, beside the heading,
+      // where no text goes.
+      const g = ctx.createRadialGradient(W, 60, 0, W, 60, 760);
+      g.addColorStop(0, 'rgba(238, 129, 48, 0.42)');
+      g.addColorStop(0.4, 'rgba(222, 79, 58, 0.16)');
+      g.addColorStop(1, 'rgba(29, 27, 25, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+      const cx = W - 150;
+      const cy = 100;
+      const R = 54;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(cx - R, cy - R, R * 2, R - 6);
+      ctx.clip();
+      const sun = ctx.createLinearGradient(0, cy - R, 0, cy);
+      sun.addColorStop(0, '#f7c653');
+      sun.addColorStop(0.55, '#ee8130');
+      sun.addColorStop(1, '#de4f3a');
+      ctx.fillStyle = sun;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#1d1b19';
+      [[0.5, 2], [0.34, 3], [0.18, 4]].forEach(([up, h]) => ctx.fillRect(cx - R, cy - R * up - h, R * 2, h));
+      ctx.restore();
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#ee8130';
+      ctx.beginPath(); ctx.moveTo(cx - R - 260, cy + 2); ctx.lineTo(cx + R, cy + 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(238, 129, 48, 0.85)';
+      ctx.beginPath(); ctx.moveTo(cx - 40, cy + 14); ctx.lineTo(cx + 40, cy + 14); ctx.stroke();
+      ctx.strokeStyle = 'rgba(222, 79, 58, 0.7)';
+      ctx.beginPath(); ctx.moveTo(cx - 24, cy + 26); ctx.lineTo(cx + 24, cy + 26); ctx.stroke();
+      ctx.strokeStyle = 'rgba(222, 79, 58, 0.45)';
+      ctx.beginPath(); ctx.moveTo(cx - 11, cy + 38); ctx.lineTo(cx + 11, cy + 38); ctx.stroke();
+    } else if (style.motif === 'rule') {
+      // Paper: a ledger's margin, one fine rule down the right-hand edge
+      // and a column of dots, clear of the text.
+      ctx.fillStyle = 'rgba(194, 65, 12, 0.22)';
+      ctx.fillRect(W - 46, 60, 3, H - 120);
+      for (let y = 72; y < H - 60; y += 28) { ctx.beginPath(); ctx.arc(W - 26, y, 3, 0, Math.PI * 2); ctx.fill(); }
+    }
+    ctx.restore();
+  }
+
   async function drawFactCanvas(factText, label, fields) {
     await ensureCardProducts();
     const subject = cardSubject(factText);
@@ -1504,28 +1614,33 @@
     canvas.height = H;
     const ctx = canvas.getContext('2d');
 
-    // Sunset background, from the orange of the header gradient through
-    // to its deep plum, so white text stays readable everywhere.
+    // The background, in the card's style (CARD_STYLES): sunset, from
+    // the orange of the header gradient through to its deep plum, unless
+    // the heading asks for another.
+    const style = cardStyle(label, fields);
+    const textShadow = () => {
+      ctx.shadowColor = style.shadow || 'transparent';
+      ctx.shadowBlur = style.shadow ? 12 : 0;
+      ctx.shadowOffsetY = style.shadow ? 2 : 0;
+    };
     const bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, '#e8752c');
-    bg.addColorStop(0.38, '#c8432f');
-    bg.addColorStop(0.72, '#7d2a4a');
-    bg.addColorStop(1, '#2e1a3d');
+    style.bg.forEach(([stop, colour]) => bg.addColorStop(stop, colour));
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
-    const shade = ctx.createLinearGradient(0, 0, W * 0.6, 0);
-    shade.addColorStop(0, 'rgba(46, 26, 61, 0.22)');
-    shade.addColorStop(1, 'rgba(46, 26, 61, 0)');
-    ctx.fillStyle = shade;
-    ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = sunsetGradient(ctx, 0, 0, W, 0);
+    if (style.shade) {
+      const shade = ctx.createLinearGradient(0, 0, W * 0.6, 0);
+      shade.addColorStop(0, style.shade);
+      shade.addColorStop(1, style.shade.replace(/[\d.]+\)$/, '0)'));
+      ctx.fillStyle = shade;
+      ctx.fillRect(0, 0, W, H);
+    }
+    drawCardMotif(ctx, style, W, H);
+    ctx.fillStyle = sunsetGradient(ctx, 0, 0, W, 0, style.strip || undefined);
     ctx.fillRect(0, 0, W, 10);
 
     // Label.
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.28)';
-    ctx.shadowBlur = 12;
-    ctx.shadowOffsetY = 2;
-    ctx.fillStyle = '#ffffff';
+    textShadow();
+    ctx.fillStyle = style.id === 'sunset' ? '#ffffff' : style.accent;
     ctx.textBaseline = 'alphabetic';
     ctx.font = '700 32px ' + FONT;
     // With nothing but the logo to show, the big "Did you know?" beside it
@@ -1541,17 +1656,20 @@
     ctx.shadowBlur = 30;
     ctx.shadowOffsetY = 8;
     roundedRect(ctx, tx, ty, TILE, TILE, 44);
-    ctx.fillStyle = '#fff7ef';
+    // A picture of its own (a product photo, an event's artwork) keeps
+    // the light tile it was made for, whatever the style.
+    const ownArt = !emoji && !!subject.iconUrl;
+    ctx.fillStyle = ownArt && style.id === 'paper' ? '#ffffff' : style.tile;
     ctx.fill();
     ctx.shadowColor = 'transparent';
     let art = emoji ? null : subject.iconUrl ? await loadImage(subject.iconUrl, true) : null;
-    if (!art && !emoji && subject.shape) art = await iconImage(subject.shape, '#9c4009');
+    if (!art && !emoji && subject.shape) art = await iconImage(subject.shape, style.ink);
     if (emoji) {
       ctx.save();
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.font = '190px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", ' + FONT;
-      ctx.fillStyle = '#9c4009';
+      ctx.fillStyle = style.ink;
       ctx.fillText(emoji, tx + TILE / 2, ty + TILE / 2 + 10, TILE - 50);
       ctx.restore();
     } else if (art && subject.iconFill && subject.iconUrl) {
@@ -1581,9 +1699,7 @@
     }
 
     // Beside it: the name, one big figure, and what the figure means.
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.28)';
-    ctx.shadowBlur = 12;
-    ctx.shadowOffsetY = 2;
+    textShadow();
     const cx = tx + TILE + 64;
     const cw = W - PAD - cx;
     // The right-hand column has the card to itself down to here (the
@@ -1610,14 +1726,13 @@
       const n = Math.min(maxLines, wrapLines(ctx, stripCardMarks(text), cw).length);
       return size + (n - 1) * Math.round(size * leading) + Math.round(size * 0.3);
     };
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = style.text;
     // A date ("Tuesday 23 October 2012", on an On this day card) stays
     // on one line, a little smaller, rather than breaking before the year.
     const dateTitle = WEEKDAY_TITLE_RE.test(subject.title || '');
     let y = subject.title ? fitText(ctx, subject.title, cx, ty - 8, cw, '800', dateTitle ? 52 : 60, dateTitle ? 34 : 40, dateTitle ? 1 : 2, TEXT_BOTTOM) + TITLE_GAP : ty - 8;
     if (subject.big) {
-      ctx.fillStyle = sunsetGradient(ctx, cx, 0, cx + cw, 0, SUNSET_WARM);
-      ctx.fillStyle = '#ffd59a';
+      ctx.fillStyle = style.accent;
       // A figure ("20", "1,000,000") stays one big line; a headline in
       // words ("Limited to 2 per customer") is set smaller and takes up to
       // two lines rather than being cut off or crowding out the line.
@@ -1634,10 +1749,10 @@
       lineCut = fitText.cut;
     } else if (!own) {
       // No figure: the label says it all, in big type.
-      ctx.fillStyle = '#ffd59a';
+      ctx.fillStyle = style.accent;
       y = fitText(ctx, 'Did you know?', cx, y + 4, cw, '800', 96, 60, 1, TEXT_BOTTOM);
     }
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = style.text;
     if (subject.caption) {
       fitText.cut = false;
       // With no headline, the line takes its space, in larger type.
@@ -1652,7 +1767,7 @@
       lineCut = lineCut || fitText.cut;
     }
     if (subject.sub) {
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+      ctx.fillStyle = style.soft;
       fitText(ctx, subject.sub, cx, y + SUB_GAP, cw, '600', SUB_SIZE, 22, 1, BOTTOM);
     }
 
@@ -1662,7 +1777,7 @@
     const size2 = LOGO;
     const lx = PAD;
     const ly = LOGO_Y;
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.fillStyle = style.soft;
     ctx.font = '500 26px ' + FONT;
     ctx.fillText('applesunset.com', logo ? lx + size2 + 20 : PAD, logo ? ly + size2 / 2 + 9 : H - 60);
 
@@ -2347,7 +2462,10 @@
     // A card for another site's article forwards there, so the article is
     // part of its address too.
     const away = outsideLink ? '\nlink:' + outsideLink : '';
-    return factKey('card2\n' + String(label || '') + '\n' + String(text || '').trim() + own + away);
+    // A card in one of the newer styles (anything but the original
+    // sunset) has an address of its own too, so X shows the new look.
+    const style = cardStyle(label, fields).id;
+    return factKey((style === 'sunset' ? 'card2' : 'card3:' + style) + '\n' + String(label || '') + '\n' + String(text || '').trim() + own + away);
   }
 
   // outsideLink: an article on another site the card should open. It is
@@ -2495,6 +2613,99 @@
     return mine || '\ud83c\udf4e';
   }
 
+  // --- Tagging other accounts in a post ("via @MacRumors"). Only ever
+  // a suggestion for the writer to accept: X treats unasked-for mentions
+  // sent in bulk or by automation as spam, so a tag has to be a real
+  // credit (a source of the post, or someone it names), there are one or
+  // two at most, and the same account isn't tagged day after day.
+  // Every handle here was checked against the account's own page on X
+  // (November 2026). Left out on purpose: @Apple (it never posts or
+  // replies) and TidBITS (stopped posting on X in 2025). The order is the
+  // order of preference: people and Apple-only sites first, as the ones
+  // most likely to notice and share, then the big general tech sites.
+  const X_ACCOUNTS = [
+    { handle: 'markgurman', name: 'Mark Gurman', hosts: [], names: /\bMark Gurman\b|\bGurman\b/i },
+    { handle: 'mingchikuo', name: 'Ming-Chi Kuo', hosts: [], names: /\bMing-?Chi Kuo\b/i },
+    { handle: 'gruber', name: 'John Gruber', hosts: ['daringfireball.net'], names: /\bJohn Gruber\b|\bDaring Fireball\b/i },
+    { handle: 'jsnell', name: 'Jason Snell', hosts: ['sixcolors.com'], names: /\bJason Snell\b|\bSix Colors\b/i },
+    { handle: 'tim_cook', name: 'Tim Cook', hosts: [], names: /\bTim Cook\b/i },
+    { handle: 'cultofmac', name: 'Cult of Mac', hosts: ['cultofmac.com'], names: /\bCult of Mac\b/i },
+    { handle: 'ComputerHistory', name: 'Computer History Museum', hosts: ['computerhistory.org'], names: /\bComputer History Museum\b/i },
+    { handle: 'MacRumors', name: 'MacRumors', hosts: ['macrumors.com'], names: /\bMacRumors\b/i },
+    { handle: '9to5mac', name: '9to5Mac', hosts: ['9to5mac.com'], names: /\b9to5Mac\b/i },
+    { handle: 'appleinsider', name: 'AppleInsider', hosts: ['appleinsider.com'], names: /\bAppleInsider\b/i },
+    { handle: 'macworld', name: 'Macworld', hosts: ['macworld.com'], names: /\bMacworld\b/i },
+    { handle: 'macstoriesnet', name: 'MacStories', hosts: ['macstories.net'], names: /\bMacStories\b/i },
+    { handle: 'iFixit', name: 'iFixit', hosts: ['ifixit.com'], names: /\biFixit\b/i },
+    { handle: 'internetarchive', name: 'Internet Archive', hosts: ['archive.org'], names: /\bInternet Archive\b|\bWayback Machine\b/i },
+    { handle: 'technology', name: 'Bloomberg', hosts: ['bloomberg.com'], names: /\bBloomberg\b/i },
+    { handle: 'verge', name: 'The Verge', hosts: ['theverge.com'], names: /\bThe Verge\b/i },
+    { handle: 'engadget', name: 'Engadget', hosts: ['engadget.com'], names: /\bEngadget\b/i },
+    { handle: 'arstechnica', name: 'Ars Technica', hosts: ['arstechnica.com'], names: /\bArs Technica\b/i },
+    { handle: 'TechCrunch', name: 'TechCrunch', hosts: ['techcrunch.com'], names: /\bTechCrunch\b/i },
+    { handle: 'WIRED', name: 'WIRED', hosts: ['wired.com'], names: /\bWIRED\b|\bWired magazine\b/ },
+    { handle: 'CNET', name: 'CNET', hosts: ['cnet.com'], names: /\bCNET\b/ },
+    { handle: 'techradar', name: 'TechRadar', hosts: ['techradar.com'], names: /\bTechRadar\b/i },
+    { handle: 'TheRegister', name: 'The Register', hosts: ['theregister.com', 'theregister.co.uk'], names: /\bThe Register\b/ },
+  ];
+  const xAccount = (handle) => X_ACCOUNTS.find((a) => a.handle.toLowerCase() === String(handle || '').replace(/^@/, '').toLowerCase()) || null;
+  const hostOfUrl = (url) => { try { return new URL(String(url || '')).hostname.toLowerCase().replace(/^www\./, ''); } catch (e) { return ''; } };
+  // Who a post could fairly tag: accounts it names, and accounts whose
+  // pages are among its sources (or the link it shares). Best first, each
+  // with why: [{ handle, name, why: 'named' | 'source' }].
+  function xTagSuggestions(post) {
+    const o = post || {};
+    const words = String(o.text || '');
+    const hosts = (o.sources || []).map((s) => hostOfUrl(s && s.url)).concat(hostOfUrl(o.link)).filter(Boolean);
+    const titles = (o.sources || []).map((s) => String((s && s.title) || '')).join(' \n ');
+    const onHost = (a) => a.hosts.some((h) => hosts.some((x) => x === h || x.slice(-h.length - 1) === '.' + h));
+    return X_ACCOUNTS.map((a) => {
+      const named = a.names.test(words);
+      // A person is "a source" when their outlet is and a source's title names them.
+      const source = onHost(a) || (!a.hosts.length && a.names.test(titles));
+      return named || source ? { handle: a.handle, name: a.name, why: named ? 'named' : 'source' } : null;
+    }).filter(Boolean);
+  }
+  // The handles already in a post, as written.
+  function xTagged(text) {
+    return (String(text || '').match(/(?<![\w@])@[A-Za-z0-9_]{1,15}\b/g) || []).map((t) => t.slice(1));
+  }
+  const hasTag = (text, handle) => xTagged(text).some((t) => t.toLowerCase() === String(handle).toLowerCase());
+  // A post is its words, then (after a blank line) its hashtags and link.
+  const splitPost = (post) => { const s = String(post || ''); const i = s.indexOf('\n\n'); return i === -1 ? [s, ''] : [s.slice(0, i), s.slice(i)]; };
+  // Tag an account: where the post names it, the name becomes the handle
+  // ("MacRumors reports" -> "@MacRumors reports"); otherwise it is
+  // credited at the end of the words ("... via @MacRumors"). Never first
+  // thing in the post, where X would read it as a reply.
+  function xAddTag(post, handle) {
+    const account = xAccount(handle);
+    const h = account ? account.handle : String(handle || '').replace(/^@/, '');
+    if (!h || hasTag(post, h)) return String(post || '');
+    const [words, rest] = splitPost(post);
+    if (account) {
+      const m = account.names.exec(words);
+      const lead = xWithoutLead(words);
+      if (m && m.index > words.length - lead.length) return words.slice(0, m.index) + '@' + h + words.slice(m.index + m[0].length) + rest;
+    }
+    const body = words.replace(/\s+$/, '');
+    return (/\bvia(?:\s+@[A-Za-z0-9_]{1,15})+$/.test(body) ? body + ' @' + h : body + ' via @' + h) + rest;
+  }
+  // Take a tag out again: a credit goes; a handle standing in for a name
+  // gets the name back.
+  function xRemoveTag(post, handle) {
+    const account = xAccount(handle);
+    const h = (account ? account.handle : String(handle || '').replace(/^@/, '')).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (!h) return String(post || '');
+    const [words, rest] = splitPost(post);
+    const at = '@' + h + '\\b';
+    let out = words
+      .replace(new RegExp('\\s+via\\s+' + at + '(?=\\s*$)', 'i'), '')
+      .replace(new RegExp('(\\bvia(?:\\s+@[A-Za-z0-9_]{1,15})*)\\s+' + at, 'i'), '$1')
+      .replace(new RegExp('\\bvia\\s+' + at + '\\s+(?=@)', 'i'), 'via ');
+    if (hasTag(out, h)) out = out.replace(new RegExp('(?<![\\w@])' + at, 'i'), account ? account.name : '');
+    return out.replace(/[ \t]{2,}/g, ' ') + rest;
+  }
+
   function xPostIdeas(products, siteOrigin) {
     const list = products || [];
     const origin = siteOrigin || 'https://applesunset.com';
@@ -2509,6 +2720,12 @@
           ideas.push({ kind: 'On this day', text: 'On this day in ' + d.slice(0, 4) + ', Apple released the ' + p.name + '. That was ' + years + ' year' + (years === 1 ? '' : 's') + ' ago.', link: productLink(p), about: p.name });
         }
       });
+      // The day it was discontinued, when the exact day is known.
+      const gone = String(p.discontinued_date || '');
+      if (p.discontinued && /^\d{4}-\d{2}-\d{2}$/.test(gone) && gone.slice(5) === today.slice(5) && gone.slice(0, 4) !== today.slice(0, 4)) {
+        const years = Number(today.slice(0, 4)) - Number(gone.slice(0, 4));
+        ideas.push({ kind: 'On this day', text: 'On this day in ' + gone.slice(0, 4) + ', Apple discontinued the ' + p.name + '. That was ' + years + ' year' + (years === 1 ? '' : 's') + ' ago.', link: productLink(p), about: p.name });
+      }
       if (!p.discontinued) {
         const next = (p.refresh_history || []).filter((d) => d > today).sort()[0];
         if (next) {
@@ -3336,6 +3553,14 @@
     factWithContext,
     leadEmoji,
     xWithoutLead,
+    CARD_STYLES,
+    cardStyleFor,
+    cardStyle,
+    X_ACCOUNTS,
+    xTagSuggestions,
+    xTagged,
+    xAddTag,
+    xRemoveTag,
     VIDEO_KINDS,
     videoKind,
     videoPlain,
