@@ -1539,16 +1539,14 @@
         detailRowJS('Family', pillJS(product.category), 'Not recorded'),
         detailRowJS('Status', '<span class="detail-status detail-status--' + (product.discontinued ? 'gone' : 'current') + '">' + (product.discontinued ? 'Discontinued' : 'Current') + '</span>'),
         detailRowJS('Release type', sortedDates.length ? releaseTypeJS(product) : '', 'Not recorded'),
-        detailRowJS('Chip', escapeHtmlJS(product.chip), 'Not recorded'),
         detailRowJS('Apple support', product.discontinued ? appleSupportStatusJS(product) : 'Supported (current product)', 'Not recorded'),
         detailRowJS('Apple’s page', appleLinkHtmlJS(product, 'apple_url', 'apple.com', 'No longer on Apple’s website', productsBySlug), 'No link recorded'),
-        detailRowJS('Tech specs', appleLinkHtmlJS(product, 'specs_url', 'Apple specs', 'No longer available from Apple', productsBySlug), 'No link recorded'),
         daysInfo && daysInfo.days >= 0 ? detailRowJS('Days counted from', pluralJS(daysInfo.days, 'day', 'days') + ' (' + (product.days_basis === 'launch' ? 'first release' : 'latest release') + ')') : '',
         product.discontinued ? '' : detailRowJS('Waiting for a refresh', '<span class="wait-count-value">' + (product.waiting_count || 0) + '</span> <span class="wait-count-word">' + ((product.waiting_count || 0) === 1 ? 'person' : 'people') + '</span>')
       ]),
       detailCardJS('line', 'Before and after', [
         detailRowJS('Previous model', previousModelHtml, sortedDates.length && releaseTypeJS(product) === 'First of the line' ? 'None: first of the line' : 'Not recorded'),
-        detailRowJS('Replaced by', replacedByHtml, endOfLine ? 'Nothing: end of the line' : product.discontinued ? 'Not recorded' : 'Not replaced: still current')
+        detailRowJS('Replaced by', replacedByHtml, endOfLine ? 'Nothing: end of the line' : product.discontinued ? 'Not recorded' : 'Still current')
       ]),
       detailCardJS('links', 'Links', [
         detailRowJS('Press release', pressRow ? pressRow.html : '', 'None'),
