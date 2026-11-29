@@ -1726,7 +1726,7 @@ label.admin-btn { cursor: pointer; color: #fff; }
 .page-copy p { margin: 0 0 0.75rem; line-height: 1.65; }
 .page-copy--footer { margin: 2rem 0 0; padding-top: 1.5rem; border-top: 1px solid var(--border); }
 .page-stats {
-  max-width: 68ch; margin: 0 0 1.25rem; padding: 12px 14px; border-radius: 10px;
+  margin: 0 0 1.25rem; padding: 14px 18px; border-radius: 14px;
   background: var(--accent-bg); color: var(--accent-dark); font-size: 14px; font-weight: 600; line-height: 1.55;
 }
 .intro-hero-text .page-copy p { font-size: 17px; color: var(--text-secondary); }
@@ -4967,10 +4967,9 @@ button.x-sched-tool { width: 34px; padding: 0; font-size: 18px; line-height: 1; 
 }
 
 /* Family page with the dusk banner: the sentence box sits straight
-   under it and runs its full width instead of stopping at a reading
-   width. */
+   under it. (The box runs the page's full width on every family page.) */
 .family-end { margin-bottom: 1rem; }
-.family-end ~ .page-stats { max-width: none; margin-bottom: 1rem; padding: 14px 18px; border-radius: 14px; }
+.family-end ~ .page-stats { margin-bottom: 1rem; }
 
 /* Family page: how many are on sale and how many have gone, as pills.
    Solid and unclickable, so they don't pass for the outlined filter
