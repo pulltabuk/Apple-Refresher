@@ -4999,3 +4999,45 @@ button.x-sched-tool { width: 34px; padding: 0; font-size: 18px; line-height: 1; 
 @media (max-width: 360px) {
   .family-end-date { padding: 2px 5px; border-radius: 6px; font-size: 10px; }
 }
+
+/* Product page: the details, as three cards (About, In the line, Links).
+   Every product shows the same lines in the same places: label on the
+   left, value on the right, a hairline between lines so the eye can run
+   across. A line with nothing to show says so in grey. */
+.detail-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin: 1.75rem 0 0; }
+/* A tablet: two cards side by side, and Links across the full width
+   under them with its lines in two columns. A wide screen: all three
+   in a row. */
+@media (min-width: 620px) and (max-width: 899.98px) {
+  .detail-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .detail-card:last-child { grid-column: 1 / -1; }
+  .detail-card:last-child .detail-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; align-items: start; }
+}
+@media (min-width: 900px) {
+  .detail-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.detail-card { min-width: 0; padding: 16px 18px 6px; border: 1px solid var(--border); border-radius: 16px; background: #fff; }
+.detail-card-title { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; line-height: 1.2; text-transform: uppercase; color: var(--text); }
+.detail-card-icon { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: var(--accent-bg); color: var(--accent-dark); }
+.detail-card-icon svg { display: block; }
+.detail-list { margin: 0; padding: 0; }
+.detail-row { display: grid; grid-template-columns: minmax(0, 41%) minmax(0, 1fr); gap: 4px 14px; align-items: baseline; padding: 11px 0; border-top: 1px solid var(--border); font-size: 14px; line-height: 1.4; }
+.detail-row dt { margin: 0; color: var(--text-secondary); font-size: 13px; font-weight: 600; }
+.detail-row dd { margin: 0; min-width: 0; color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+.detail-row dd a { color: var(--accent-dark); font-weight: 700; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+.detail-row dd a:hover { text-decoration-thickness: 2.5px; }
+.detail-row dd .pill { font-weight: 600; text-decoration: none; }
+.detail-row dd .wait-count-value { font-weight: 800; }
+.detail-row--stack { grid-template-columns: minmax(0, 1fr); }
+.detail-row--stack dd { font-weight: 500; line-height: 1.5; }
+.detail-none, .detail-gone { color: #98948b; font-weight: 500; }
+.detail-none::before { content: "\2014\00a0"; }
+.detail-status { display: inline-flex; align-items: center; gap: 7px; }
+.detail-status::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #a7a39a; }
+.detail-status--current::before { background: #3d8a1a; box-shadow: 0 0 0 3px #e6f2dc; }
+.detail-row .video-label { margin: 8px 0 0; }
+.detail-row .source-tag { margin: 4px 0 0; }
+.detail-row dd a + .source-tag { margin-left: 6px; }
+@media (max-width: 480px) {
+  .detail-card { padding: 14px 16px 4px; }
+}
