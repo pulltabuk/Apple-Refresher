@@ -3737,10 +3737,17 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
   ].filter(Boolean).slice(0, 6)
     .join('\n');
 
-  // The details, as three cards: what it is, where it sits in its
-  // line, and where to read more. The same lines in the same order on
-  // every product (see detailRow). Must match public/app.js.
+  // The details, as three cards: what it is (with Apple's own pages),
+  // what came before and after it, and where to read and watch more.
+  // The same lines in the same order on every product (see detailRow).
+  // Must match public/app.js.
   const endOfLine = isEndOfLine(product, allProducts);
+  // A video playing at the top of the page: its own page on YouTube or
+  // Vimeo, for anyone who would rather watch it there.
+  const videoRow = !video ? ''
+    : video.kind === 'link' ? `<a href="${escapeHtml(video.src)}" target="_blank" rel="noopener">Watch on ${escapeHtml(video.host)}&nbsp;&#8599;</a>${videoLabel}`
+    : video.kind === 'embed' ? `<a href="${escapeHtml(FactsKit.videoPlain(String(product.video_url).trim()))}" target="_blank" rel="noopener">View on ${escapeHtml(video.host)}&nbsp;&#8599;</a>`
+    : 'Playing at the top of this page';
   const specs = [
     detailCard('about', 'About', [
       detailRow('Family', categoryPill(product.category), 'Not recorded'),
@@ -3748,19 +3755,18 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
       detailRow('Release type', sortedDates.length ? releaseType(product) : '', 'Not recorded'),
       detailRow('Chip', escapeHtml(product.chip), 'Not recorded'),
       detailRow('Apple support', product.discontinued ? appleSupportStatus(product) : 'Supported (current product)', 'Not recorded'),
+      detailRow('Apple\u2019s page', appleLinkHtml(product, 'apple_url', 'apple.com', 'No longer on Apple\u2019s website', productsBySlug), 'No link recorded'),
+      detailRow('Tech specs', appleLinkHtml(product, 'specs_url', 'Apple specs', 'No longer available from Apple', productsBySlug), 'No link recorded'),
       daysInfo && daysInfo.days >= 0 ? detailRow('Days counted from', `${plural(daysInfo.days, 'day', 'days')} (${product.days_basis === 'launch' ? 'first release' : 'latest release'})`) : '',
       product.discontinued ? '' : detailRow('Waiting for a refresh', `<span class="wait-count-value">${product.waiting_count || 0}</span> <span class="wait-count-word">${(product.waiting_count || 0) === 1 ? 'person' : 'people'}</span>`),
     ]),
-    detailCard('line', 'In the line', [
+    detailCard('line', 'Before and after', [
       detailRow('Previous model', previousModelHtml, sortedDates.length && releaseType(product) === 'First of the line' ? 'None: first of the line' : 'Not recorded'),
       detailRow('Replaced by', replacedByHtml, endOfLine ? 'Nothing: end of the line' : product.discontinued ? 'Not recorded' : 'Not replaced: still current'),
-      detailRow('Why it went', product.discontinued ? escapeHtml(product.discontinued_reason) : '', product.discontinued ? 'Not recorded' : 'Still on sale'),
     ]),
     detailCard('links', 'Links', [
-      detailRow('Apple\u2019s page', appleLinkHtml(product, 'apple_url', 'apple.com', 'No longer on Apple\u2019s website', productsBySlug), 'No link recorded'),
-      detailRow('Tech specs', appleLinkHtml(product, 'specs_url', 'Apple specs', 'No longer available from Apple', productsBySlug), 'No link recorded'),
-      detailRow('Press release', pressRow ? pressRow.html : '', 'None recorded'),
-      detailRow('Video', !video ? '' : video.kind === 'link' ? `<a href="${escapeHtml(video.src)}" target="_blank" rel="noopener">Watch on ${escapeHtml(video.host)}&nbsp;&#8599;</a>${videoLabel}` : 'Playing at the top of this page', 'No video yet'),
+      detailRow('Press release', pressRow ? pressRow.html : '', 'None'),
+      detailRow('Video', videoRow, 'No video yet'),
       detailRow('More information', product.external_link ? `<a href="${product.external_link}" target="_blank" rel="noopener">${escapeHtml(externalLinkLabel(product))}&nbsp;&#8599;</a>` : '', 'Nothing added yet'),
     ]),
   ].join('\n');

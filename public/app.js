@@ -1530,6 +1530,10 @@
     keyFacts = keyFacts.slice(0, 6).join('');
 
     // Must match the details cards in productPage() in src/templates.js.
+    var videoRow = !video ? ''
+      : video.kind === 'link' ? '<a href="' + escapeHtmlJS(video.src) + '" target="_blank" rel="noopener">Watch on ' + escapeHtmlJS(video.host) + '&nbsp;&#8599;</a>' + videoLabel
+      : video.kind === 'embed' ? '<a href="' + escapeHtmlJS(videoPlainJS(String(product.video_url).trim())) + '" target="_blank" rel="noopener">View on ' + escapeHtmlJS(video.host) + '&nbsp;&#8599;</a>'
+      : 'Playing at the top of this page';
     var specs = [
       detailCardJS('about', 'About', [
         detailRowJS('Family', pillJS(product.category), 'Not recorded'),
@@ -1537,19 +1541,18 @@
         detailRowJS('Release type', sortedDates.length ? releaseTypeJS(product) : '', 'Not recorded'),
         detailRowJS('Chip', escapeHtmlJS(product.chip), 'Not recorded'),
         detailRowJS('Apple support', product.discontinued ? appleSupportStatusJS(product) : 'Supported (current product)', 'Not recorded'),
+        detailRowJS('Apple’s page', appleLinkHtmlJS(product, 'apple_url', 'apple.com', 'No longer on Apple’s website', productsBySlug), 'No link recorded'),
+        detailRowJS('Tech specs', appleLinkHtmlJS(product, 'specs_url', 'Apple specs', 'No longer available from Apple', productsBySlug), 'No link recorded'),
         daysInfo && daysInfo.days >= 0 ? detailRowJS('Days counted from', pluralJS(daysInfo.days, 'day', 'days') + ' (' + (product.days_basis === 'launch' ? 'first release' : 'latest release') + ')') : '',
         product.discontinued ? '' : detailRowJS('Waiting for a refresh', '<span class="wait-count-value">' + (product.waiting_count || 0) + '</span> <span class="wait-count-word">' + ((product.waiting_count || 0) === 1 ? 'person' : 'people') + '</span>')
       ]),
-      detailCardJS('line', 'In the line', [
+      detailCardJS('line', 'Before and after', [
         detailRowJS('Previous model', previousModelHtml, sortedDates.length && releaseTypeJS(product) === 'First of the line' ? 'None: first of the line' : 'Not recorded'),
-        detailRowJS('Replaced by', replacedByHtml, endOfLine ? 'Nothing: end of the line' : product.discontinued ? 'Not recorded' : 'Not replaced: still current'),
-        detailRowJS('Why it went', product.discontinued ? escapeHtmlJS(product.discontinued_reason) : '', product.discontinued ? 'Not recorded' : 'Still on sale')
+        detailRowJS('Replaced by', replacedByHtml, endOfLine ? 'Nothing: end of the line' : product.discontinued ? 'Not recorded' : 'Not replaced: still current')
       ]),
       detailCardJS('links', 'Links', [
-        detailRowJS('Apple\u2019s page', appleLinkHtmlJS(product, 'apple_url', 'apple.com', 'No longer on Apple’s website', productsBySlug), 'No link recorded'),
-        detailRowJS('Tech specs', appleLinkHtmlJS(product, 'specs_url', 'Apple specs', 'No longer available from Apple', productsBySlug), 'No link recorded'),
-        detailRowJS('Press release', pressRow ? pressRow.html : '', 'None recorded'),
-        detailRowJS('Video', !video ? '' : video.kind === 'link' ? '<a href="' + escapeHtmlJS(video.src) + '" target="_blank" rel="noopener">Watch on ' + escapeHtmlJS(video.host) + '&nbsp;&#8599;</a>' + videoLabel : 'Playing at the top of this page', 'No video yet'),
+        detailRowJS('Press release', pressRow ? pressRow.html : '', 'None'),
+        detailRowJS('Video', videoRow, 'No video yet'),
         detailRowJS('More information', product.external_link ? '<a href="' + product.external_link + '" target="_blank" rel="noopener">' + escapeHtmlJS(externalLinkLabelJS(product)) + '&nbsp;&#8599;</a>' : '', 'Nothing added yet')
       ])
     ].join('');
