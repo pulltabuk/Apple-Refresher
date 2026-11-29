@@ -4966,10 +4966,8 @@
     })();
     document.getElementById('external_link').value = p.external_link || '';
     document.getElementById('apple_url').value = p.apple_url || '';
-    document.getElementById('specs_url').value = p.specs_url || '';
     setPressLink(p.press_release_url);
     document.getElementById('apple_url_unavailable').checked = !!p.apple_url_unavailable;
-    document.getElementById('specs_url_unavailable').checked = !!p.specs_url_unavailable;
     document.getElementById('rumor_note_editor').innerHTML = p.rumor_note || '';
     updateFeaturedSlotOptions(p.id);
     document.getElementById('in_countdown').checked = !!p.in_countdown;
@@ -5003,7 +5001,6 @@
     const rk = document.querySelector('input[name="replaced_by_action"][value="keep"]');
     if (rk) rk.checked = true;
     updatePreviousModelChoice();
-    document.getElementById('discontinued_reason').value = p.discontinued_reason || '';
     document.getElementById('last_in_line').checked = !!p.last_in_line;
     currentDiscontinuedDate = p.discontinued ? (p.discontinued_date || null) : null;
     // Models discontinued one by one, but no date for the whole product
@@ -5499,7 +5496,6 @@
           return symbol + raw;
         })(),
         external_link: document.getElementById('external_link').value.trim() || null,
-        specs_url: document.getElementById('specs_url').value.trim() || null,
         press_release_url: pressLinkToSave(),
         apple_url: document.getElementById('apple_url').value.trim() || null,
         apple_url_unavailable: document.getElementById('apple_url_unavailable').checked,
@@ -5522,15 +5518,11 @@
         // Was only saved for discontinued products, so setting a successor
         // on a product still on sale was silently thrown away.
         replaced_by: document.getElementById('replaced_by').value || null,
-        discontinued_reason: isDiscontinued ? (document.getElementById('discontinued_reason').value.trim() || null) : null,
         // A half-typed link that isn't one yet isn't saved.
         video_url: window.FactsKit.videoInfo(currentVideoUrl) ? window.FactsKit.videoWithKind(currentVideoUrl, videoKindChosen()) : null,
       };
-      // Sent when ticked, or once the column exists, so saving still works
-      // before supabase-schema-update-32.sql has been run.
-      const specsGone = document.getElementById('specs_url_unavailable').checked;
-      if (specsGone || cachedProducts.some((p) => 'specs_url_unavailable' in p)) payload.specs_url_unavailable = specsGone;
-      // Likewise before supabase-schema-update-33.sql. Only a discontinued
+      // Sent once the column exists, so saving still works before
+      // supabase-schema-update-33.sql has been run. Only a discontinued
       // product can be the last of its line.
       const lastInLine = isDiscontinued && document.getElementById('last_in_line').checked;
       const lineColumn = cachedProducts.some((p) => 'last_in_line' in p);
