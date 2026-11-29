@@ -3753,16 +3753,14 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
       detailRow('Family', categoryPill(product.category), 'Not recorded'),
       detailRow('Status', `<span class="detail-status detail-status--${product.discontinued ? 'gone' : 'current'}">${product.discontinued ? 'Discontinued' : 'Current'}</span>`),
       detailRow('Release type', sortedDates.length ? releaseType(product) : '', 'Not recorded'),
-      detailRow('Chip', escapeHtml(product.chip), 'Not recorded'),
       detailRow('Apple support', product.discontinued ? appleSupportStatus(product) : 'Supported (current product)', 'Not recorded'),
       detailRow('Apple\u2019s page', appleLinkHtml(product, 'apple_url', 'apple.com', 'No longer on Apple\u2019s website', productsBySlug), 'No link recorded'),
-      detailRow('Tech specs', appleLinkHtml(product, 'specs_url', 'Apple specs', 'No longer available from Apple', productsBySlug), 'No link recorded'),
       daysInfo && daysInfo.days >= 0 ? detailRow('Days counted from', `${plural(daysInfo.days, 'day', 'days')} (${product.days_basis === 'launch' ? 'first release' : 'latest release'})`) : '',
       product.discontinued ? '' : detailRow('Waiting for a refresh', `<span class="wait-count-value">${product.waiting_count || 0}</span> <span class="wait-count-word">${(product.waiting_count || 0) === 1 ? 'person' : 'people'}</span>`),
     ]),
     detailCard('line', 'Before and after', [
       detailRow('Previous model', previousModelHtml, sortedDates.length && releaseType(product) === 'First of the line' ? 'None: first of the line' : 'Not recorded'),
-      detailRow('Replaced by', replacedByHtml, endOfLine ? 'Nothing: end of the line' : product.discontinued ? 'Not recorded' : 'Not replaced: still current'),
+      detailRow('Replaced by', replacedByHtml, endOfLine ? 'Nothing: end of the line' : product.discontinued ? 'Not recorded' : 'Still current'),
     ]),
     detailCard('links', 'Links', [
       detailRow('Press release', pressRow ? pressRow.html : '', 'None'),

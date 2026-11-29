@@ -5026,7 +5026,6 @@ button.x-sched-tool { width: 34px; padding: 0; font-size: 18px; line-height: 1; 
 .detail-row--stack { grid-template-columns: minmax(0, 1fr); }
 .detail-row--stack dd { font-weight: 500; line-height: 1.5; }
 .detail-none, .detail-gone { color: #98948b; font-weight: 500; }
-.detail-none::before { content: "\2014\00a0"; }
 .detail-status { display: inline-flex; align-items: center; gap: 7px; }
 .detail-status::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #a7a39a; }
 .detail-status--current::before { background: #3d8a1a; box-shadow: 0 0 0 3px #e6f2dc; }
