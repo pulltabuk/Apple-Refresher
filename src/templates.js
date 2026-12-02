@@ -3482,6 +3482,13 @@ function detailRow(label, valueHtml, noneText) {
   const long = valueHtml && (/video-label/.test(valueHtml) || (!/<a /.test(valueHtml) && String(valueHtml).replace(/<[^>]*>/g, '').length > 60));
   return `<div class="detail-row${valueHtml ? '' : ' is-empty'}${long ? ' detail-row--stack' : ''}"><dt>${label}</dt><dd>${valueHtml || `<span class="detail-none">${noneText}</span>`}</dd></div>`;
 }
+// "Obsolete (Apple no longer services it)" as a value with its note on
+// a smaller line under it, so a long value never wraps mid-phrase.
+// Must match detailNoteJS() in public/app.js.
+function detailNote(text) {
+  const m = /^(.*?)\s*\((.+)\)$/.exec(String(text || ''));
+  return m ? `${m[1]}<span class="detail-sub">${m[2].charAt(0).toUpperCase()}${m[2].slice(1)}</span>` : String(text || '');
+}
 const DETAIL_ICONS = {
   about: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.2"/></svg>',
   line: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 8h14"/><path d="M14 4l4 4-4 4"/><path d="M20 16H6"/><path d="M10 12l-4 4 4 4"/></svg>',
@@ -3753,9 +3760,10 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
       detailRow('Family', categoryPill(product.category), 'Not recorded'),
       detailRow('Status', `<span class="detail-status detail-status--${product.discontinued ? 'gone' : 'current'}">${product.discontinued ? 'Discontinued' : 'Current'}</span>`),
       detailRow('Release type', sortedDates.length ? releaseType(product) : '', 'Not recorded'),
-      detailRow('Apple support', product.discontinued ? appleSupportStatus(product) : 'Supported (current product)', 'Not recorded'),
+      detailRow('Apple support', detailNote(product.discontinued ? appleSupportStatus(product) : 'Supported (current product)'), 'Not recorded'),
       detailRow('Apple\u2019s page', appleLinkHtml(product, 'apple_url', 'apple.com', 'No longer on Apple\u2019s website', productsBySlug), 'No link recorded'),
-      daysInfo && daysInfo.days >= 0 ? detailRow('Days counted from', `${plural(daysInfo.days, 'day', 'days')} (${product.days_basis === 'launch' ? 'first release' : 'latest release'})`) : '',
+      detailRow('Specifications', appleLinkHtml(product, 'specs_url', 'Apple\u2019s spec sheet', 'No longer on Apple\u2019s website', productsBySlug), 'No link recorded'),
+      daysInfo && daysInfo.days >= 0 ? detailRow('Days counted from', detailNote(`${plural(daysInfo.days, 'day', 'days')} (${product.days_basis === 'launch' ? 'first release' : 'latest release'})`)) : '',
       product.discontinued ? '' : detailRow('Waiting for a refresh', `<span class="wait-count-value">${product.waiting_count || 0}</span> <span class="wait-count-word">${(product.waiting_count || 0) === 1 ? 'person' : 'people'}</span>`),
     ]),
     detailCard('line', 'Before and after', [
@@ -4278,6 +4286,9 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
           <label>Apple product page<input type="url" id="apple_url" placeholder="https://www.apple.com/airpods-pro/" autocomplete="off"></label>
           <div><button type="button" class="admin-btn admin-btn--small admin-btn--ghost" data-find-link="apple">Find on apple.com</button></div>
           <label class="checkbox-label"><input type="checkbox" id="apple_url_unavailable"> Apple has taken this page down</label>
+          <label>Apple specs page<input type="url" id="specs_url" placeholder="https://support.apple.com/en-us/111854" autocomplete="off"></label>
+          <div><button type="button" class="admin-btn admin-btn--small admin-btn--ghost" data-find-link="specs">Find tech specs</button></div>
+          <label class="checkbox-label"><input type="checkbox" id="specs_url_unavailable"> Apple no longer has a specs page for this</label>
           <p class="admin-hint">To remove a link, empty its box. On a discontinued product, a link that a current product also uses (Apple reused the address for the newer model) is swapped automatically for a link to that newer model.</p>
           <label>Wikipedia page<input type="url" id="external_link" placeholder="https://en.wikipedia.org/wiki/AirPods" autocomplete="off"></label>
           <div>

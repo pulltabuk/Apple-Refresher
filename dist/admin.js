@@ -5084,6 +5084,8 @@
     document.getElementById('apple_url').value = p.apple_url || '';
     setPressLink(p.press_release_url);
     document.getElementById('apple_url_unavailable').checked = !!p.apple_url_unavailable;
+    document.getElementById('specs_url').value = p.specs_url || '';
+    document.getElementById('specs_url_unavailable').checked = !!p.specs_url_unavailable;
     document.getElementById('rumor_note_editor').innerHTML = p.rumor_note || '';
     updateFeaturedSlotOptions(p.id);
     document.getElementById('in_countdown').checked = !!p.in_countdown;
@@ -5615,6 +5617,7 @@
         press_release_url: pressLinkToSave(),
         apple_url: document.getElementById('apple_url').value.trim() || null,
         apple_url_unavailable: document.getElementById('apple_url_unavailable').checked,
+        specs_url: document.getElementById('specs_url').value.trim() || null,
         refresh_history: refreshHistoryWithLaunch,
         generation_details: cleanGenerationDetails(refreshHistoryWithLaunch),
         icon_url: currentIconUrl,
@@ -5637,8 +5640,11 @@
         // A half-typed link that isn't one yet isn't saved.
         video_url: window.FactsKit.videoInfo(currentVideoUrl) ? window.FactsKit.videoWithKind(currentVideoUrl, videoKindChosen()) : null,
       };
-      // Sent once the column exists, so saving still works before
-      // supabase-schema-update-33.sql has been run. Only a discontinued
+      // Sent when ticked, or once the column exists, so saving still works
+      // before supabase-schema-update-32.sql has been run.
+      const specsGone = document.getElementById('specs_url_unavailable').checked;
+      if (specsGone || cachedProducts.some((p) => 'specs_url_unavailable' in p)) payload.specs_url_unavailable = specsGone;
+      // Likewise before supabase-schema-update-33.sql. Only a discontinued
       // product can be the last of its line.
       const lastInLine = isDiscontinued && document.getElementById('last_in_line').checked;
       const lineColumn = cachedProducts.some((p) => 'last_in_line' in p);
