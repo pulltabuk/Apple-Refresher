@@ -950,49 +950,83 @@ function familyEndBannerHtml(category, items) {
   if (dated) {
     const from = time(first.date);
     const length = time(end) - from;
-    // Releases too close to tell apart share a dot, and one that would
-    // sit under the sun is left to the sun.
+    // One dot for each release date. Products released on the same day
+    // share a dot, which then says how many ("Oct 1991 ×2"); dates too
+    // close to tell apart share one too, and one that would sit under
+    // the sun is left to the sun.
     let lastAt = -100;
     const shown = [];
     starts.forEach((x) => {
       const at = length > 0 ? Math.round(((time(x.date) - from) / length) * 1000) / 10 : 0;
-      if (at - lastAt < 3.5 || at > 93) return;
+      const prev = shown[shown.length - 1];
+      if (prev && prev.date === x.date) { prev.names.push(x.product.name); prev.same += 1; return; }
+      if (at - lastAt < 3.5 || at > 93) { if (prev && at <= 93) prev.names.push(x.product.name); return; }
       lastAt = at;
-      shown.push({ at, date: x.date, name: x.product.name });
+      shown.push({ at, date: x.date, names: [x.product.name], same: 1 });
     });
     // Each dot's date sits in a small box above it. Boxes that would
     // run into each other take turns on two rows (the upper row clears
-    // the sun), and one with no room on either is left out: its dot
-    // still shows. Worked out three times, as a phone has room for far
-    // fewer: "w" classes for wide screens, "d" for a tablet, "m" for a
-    // phone, where only the year is shown. width: a box as a share of the line; late: where a box
+    // the sun) and can sit to one side of their dot; one with no room
+    // anywhere is left out, and its dot still shows. Worked out three
+    // times, as a phone has room for far fewer: "w" classes for wide
+    // screens, "d" for a tablet, "m" for a phone, where only the year is
+    // shown. width: a box as a share of the line; late: where a box
     // would meet the sun, so it hangs back from its dot on the upper
     // row; endHalf: half the end date's box, which sits over the sun.
     const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const dateBox = (d) => {
+    const dateBox = (d, same) => {
       const m = /^(\d{4})(?:-(\d{2}))?/.exec(d);
-      return m[2] ? `<span class="family-end-date-month">${MONTHS[Number(m[2]) - 1]} </span>${m[1]}` : m[1];
+      return (m[2] ? `<span class="family-end-date-month">${MONTHS[Number(m[2]) - 1]} </span>${m[1]}` : m[1]) + (same > 1 ? `<span class="family-end-date-n">&times;${same}</span>` : '');
     };
-    const place = (mode, width, late, endHalf) => {
-      const last = [-100, -100];
-      let lastStem = -100;
+    const place = (mode, baseWidth, late, endHalf) => {
+      // Where a dot's box may go, best first: [row, side, span]. Side
+      // '' is centred over the dot, 'f' starts at it, 'l' ends at it.
+      const choices = (dot, i) => {
+        const width = baseWidth * (dot.same > 1 ? 1.32 : 1);
+        const centred = [dot.at - width / 2, dot.at + width / 2];
+        const after = [dot.at - 1, dot.at + width];
+        const before = [dot.at - width, dot.at + 1];
+        if (i === 0) return [[0, 'f', after], [1, 'f', after]];
+        if (dot.at > late) return [[1, 'l', before]];
+        return [[0, '', centred], [0, 'f', after], [1, '', centred], [1, 'l', before], [0, 'l', before], [1, 'f', after]];
+      };
+      // A lower box keeps clear of the sun and of the stem of an upper
+      // box before it; an upper box's stem drops clear of the lower
+      // boxes, and the box itself of the end date's.
+      const fits = (st, dot, [row, , span]) => span[0] >= st.last[row] + 1 &&
+        (row === 0 ? span[0] >= st.stem + 1 && span[1] <= late + baseWidth / 2 + 0.01 : dot.at >= st.last[0] + 1 && span[1] <= 100 - endHalf - 1);
+      const after = (st, dot, [row, , span]) => ({ last: row === 0 ? [span[1], st.last[1]] : [st.last[0], span[1]], stem: row === 1 ? dot.at : st.stem });
+      const states = [{ last: [-100, -100], stem: -100 }];
+      const picked = [];
       shown.forEach((dot, i) => {
-        const hangs = dot.at > late;
-        const span = i === 0 ? [dot.at - 1, dot.at + width] : hangs ? [dot.at - width, dot.at + 1] : [dot.at - width / 2, dot.at + width / 2];
-        // A lower box keeps clear of the stem of an upper one before
-        // it, and an upper box's stem drops clear of the lower boxes.
-        const fits = (row) => span[0] >= last[row] + 1 && (row === 0 ? span[0] >= lastStem + 1 : dot.at >= last[0] + 1 && span[1] <= 100 - endHalf - 1);
-        const row = !hangs && fits(0) ? 0 : fits(1) ? 1 : -1;
-        if (row !== -1) last[row] = span[1];
-        if (row === 1) lastStem = dot.at;
-        dot[mode] = (row === -1 ? `${mode}x` : `${mode}${row}`) + (hangs ? ` ${mode}l` : '');
+        let pick = choices(dot, i).find((c) => fits(states[i], dot, c)) || null;
+        // No room: see whether the dot before can take another place
+        // that leaves some for this one.
+        if (!pick && i > 0 && picked[i - 1]) {
+          const prev = shown[i - 1];
+          choices(prev, i - 1).some((alt) => {
+            if (alt[0] === picked[i - 1][0] && alt[1] === picked[i - 1][1]) return false;
+            if (!fits(states[i - 1], prev, alt)) return false;
+            const moved = after(states[i - 1], prev, alt);
+            const here = choices(dot, i).find((c) => fits(moved, dot, c));
+            if (!here) return false;
+            picked[i - 1] = alt;
+            states[i] = moved;
+            pick = here;
+            return true;
+          });
+        }
+        picked[i] = pick;
+        states[i + 1] = pick ? after(states[i], dot, pick) : states[i];
       });
+      shown.forEach((dot, i) => { const c = picked[i]; dot[mode] = c ? `${mode}${c[0]}${c[1] ? ` ${mode}${c[1]}` : ''}` : `${mode}x`; });
     };
     place('w', 9.5, 88, 5.5);
     place('d', 13.5, 86, 7);
     place('m', 20, 70, 13);
-    dots = shown.map((dot, i) => `<span class="family-end-dot ${dot.w} ${dot.d} ${dot.m}${i === 0 ? ' is-first' : ''}" style="left:${dot.at}%" title="${escapeHtml(dot.name)}, ${escapeHtml(formatDate(dot.date))}"><span class="family-end-date">${dateBox(dot.date)}</span></span>`).join('')
-      + `<span class="family-end-dot family-end-dot--end" style="left:100%"><span class="family-end-date">${dateBox(end)}</span></span>`;
+    const listed = (names) => names.length > 2 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names.join(' and ');
+    dots = shown.map((dot) => `<span class="family-end-dot ${dot.w} ${dot.d} ${dot.m}" style="left:${dot.at}%" title="${escapeHtml(listed(dot.names))}, ${escapeHtml(formatDate(dot.date))}"><span class="family-end-date">${dateBox(dot.date, dot.same)}</span></span>`).join('')
+      + `<span class="family-end-dot family-end-dot--end" style="left:100%"><span class="family-end-date">${dateBox(end, 1)}</span></span>`;
     const days = Math.round(length / 86400000);
     if (days > 0) sub = `${products.length === 1 ? 'One product, sold for' : `${products.length} products over`} ${spanText(days)}.`;
     const lastOnes = ending.names.map((n) => products.find((p) => p.name === n)).filter(Boolean);
