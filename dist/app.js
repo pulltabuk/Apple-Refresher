@@ -1214,6 +1214,11 @@
     var long = valueHtml && (/video-label/.test(valueHtml) || (!/<a /.test(valueHtml) && String(valueHtml).replace(/<[^>]*>/g, '').length > 60));
     return '<div class="detail-row' + (valueHtml ? '' : ' is-empty') + (long ? ' detail-row--stack' : '') + '"><dt>' + label + '</dt><dd>' + (valueHtml || '<span class="detail-none">' + noneText + '</span>') + '</dd></div>';
   }
+  // Must match detailNote() in src/templates.js.
+  function detailNoteJS(text) {
+    var m = /^(.*?)\s*\((.+)\)$/.exec(String(text || ''));
+    return m ? m[1] + '<span class="detail-sub">' + m[2].charAt(0).toUpperCase() + m[2].slice(1) + '</span>' : String(text || '');
+  }
   var DETAIL_ICONS_JS = {
     about: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.2"/></svg>',
     line: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 8h14"/><path d="M14 4l4 4-4 4"/><path d="M20 16H6"/><path d="M10 12l-4 4 4 4"/></svg>',
@@ -1539,9 +1544,10 @@
         detailRowJS('Family', pillJS(product.category), 'Not recorded'),
         detailRowJS('Status', '<span class="detail-status detail-status--' + (product.discontinued ? 'gone' : 'current') + '">' + (product.discontinued ? 'Discontinued' : 'Current') + '</span>'),
         detailRowJS('Release type', sortedDates.length ? releaseTypeJS(product) : '', 'Not recorded'),
-        detailRowJS('Apple support', product.discontinued ? appleSupportStatusJS(product) : 'Supported (current product)', 'Not recorded'),
+        detailRowJS('Apple support', detailNoteJS(product.discontinued ? appleSupportStatusJS(product) : 'Supported (current product)'), 'Not recorded'),
         detailRowJS('Apple’s page', appleLinkHtmlJS(product, 'apple_url', 'apple.com', 'No longer on Apple’s website', productsBySlug), 'No link recorded'),
-        daysInfo && daysInfo.days >= 0 ? detailRowJS('Days counted from', pluralJS(daysInfo.days, 'day', 'days') + ' (' + (product.days_basis === 'launch' ? 'first release' : 'latest release') + ')') : '',
+        detailRowJS('Specifications', appleLinkHtmlJS(product, 'specs_url', 'Apple’s spec sheet', 'No longer on Apple’s website', productsBySlug), 'No link recorded'),
+        daysInfo && daysInfo.days >= 0 ? detailRowJS('Days counted from', detailNoteJS(pluralJS(daysInfo.days, 'day', 'days') + ' (' + (product.days_basis === 'launch' ? 'first release' : 'latest release') + ')')) : '',
         product.discontinued ? '' : detailRowJS('Waiting for a refresh', '<span class="wait-count-value">' + (product.waiting_count || 0) + '</span> <span class="wait-count-word">' + ((product.waiting_count || 0) === 1 ? 'person' : 'people') + '</span>')
       ]),
       detailCardJS('line', 'Before and after', [
