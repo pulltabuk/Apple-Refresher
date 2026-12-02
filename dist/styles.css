@@ -1081,7 +1081,11 @@ label.admin-btn { cursor: pointer; color: #fff; }
 /* Product page */
 .product-top { display: flex; gap: 2.5rem; align-items: flex-start; margin-top: 1.5rem; }
 .product-top--no-media { display: block; }
-.product-top--no-media .product-info { max-width: 640px; }
+/* No video: the name, the day count and the fact tiles keep a narrow
+   column, and the Did you know? box runs the page's full width, in line
+   with the details boxes under it. */
+.product-top--no-media .product-info > .product-header,
+.product-top--no-media .product-info > .product-facts { max-width: 640px; }
 .product-media { flex: 1.2; min-width: 0; }
 .product-info { flex: 1; min-width: 0; }
 .product-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-top: 0; }
