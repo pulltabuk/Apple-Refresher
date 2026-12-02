@@ -4921,8 +4921,8 @@ button.x-sched-tool { width: 34px; padding: 0; font-size: 18px; line-height: 1; 
    m0/m1/mx on a phone. */
 .family-end-date { position: absolute; left: 50%; bottom: calc(100% + 9px); transform: translateX(-50%); display: none; padding: 3px 7px; border: 1px solid rgba(255, 255, 255, 0.26); border-radius: 7px; background: rgba(255, 255, 255, 0.1); color: #fff; font-size: 11px; font-weight: 700; line-height: 1.3; letter-spacing: 0.01em; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .family-end-date::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1px; height: 8px; margin-top: 1px; background: rgba(255, 255, 255, 0.4); }
-.family-end-dot.is-first .family-end-date { left: 0; transform: none; }
-.family-end-dot.is-first .family-end-date::after { left: 4px; }
+/* How many products share the date ("×2"). */
+.family-end-date-n { margin-left: 5px; color: #f1a65a; font-weight: 800; }
 /* The end date sits over the sun, in the sun's colours, with no dot. */
 .family-end-dot--end { background: none; }
 .family-end-dot--end .family-end-date { display: block; bottom: calc(100% + 39px); border-color: rgba(247, 198, 83, 0.6); background: rgba(238, 129, 48, 0.24); color: #ffe2b0; }
@@ -4933,6 +4933,8 @@ button.x-sched-tool { width: 34px; padding: 0; font-size: 18px; line-height: 1; 
   .family-end-dot.w1 .family-end-date::after { height: 38px; }
   .family-end-dot.wl .family-end-date { left: auto; right: 0; transform: none; }
   .family-end-dot.wl .family-end-date::after { left: auto; right: 4px; }
+  .family-end-dot.wf .family-end-date { left: 0; transform: none; }
+  .family-end-dot.wf .family-end-date::after { left: 4px; }
 }
 @media (min-width: 700px) and (max-width: 999.98px) {
   .family-end-dot.d0 .family-end-date, .family-end-dot.d1 .family-end-date { display: block; }
@@ -4940,6 +4942,8 @@ button.x-sched-tool { width: 34px; padding: 0; font-size: 18px; line-height: 1; 
   .family-end-dot.d1 .family-end-date::after { height: 38px; }
   .family-end-dot.dl .family-end-date { left: auto; right: 0; transform: none; }
   .family-end-dot.dl .family-end-date::after { left: auto; right: 4px; }
+  .family-end-dot.df .family-end-date { left: 0; transform: none; }
+  .family-end-dot.df .family-end-date::after { left: 4px; }
 }
 @media (max-width: 699.98px) {
   .family-end-date-month { display: none; }
@@ -4949,6 +4953,8 @@ button.x-sched-tool { width: 34px; padding: 0; font-size: 18px; line-height: 1; 
   .family-end-dot.m1 .family-end-date::after { height: 32px; }
   .family-end-dot.ml .family-end-date { left: auto; right: 0; transform: none; }
   .family-end-dot.ml .family-end-date::after { left: auto; right: 3px; }
+  .family-end-dot.mf .family-end-date { left: 0; transform: none; }
+  .family-end-dot.mf .family-end-date::after { left: 3px; }
 }
 .family-end-ends { display: flex; justify-content: space-between; gap: 20px; margin-top: 8px; }
 .family-end-end { display: flex; flex-direction: column; gap: 2px; min-width: 0; max-width: 48%; }
