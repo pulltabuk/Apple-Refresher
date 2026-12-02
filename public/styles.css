@@ -923,7 +923,6 @@ label.admin-btn { cursor: pointer; color: #fff; }
   border-bottom: 1px solid #c7c4b8;
 }
 .league-table td { padding: 12px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
-.league-table tbody tr:last-child td { border-bottom: none; }
 .league-table tbody tr:hover { background: var(--accent-bg); cursor: pointer; }
 .league-rank { width: 36px; font-size: 14px; font-weight: 700; color: var(--text-secondary); text-align: center; }
 .league-name-link { display: flex; align-items: center; gap: 8px; color: var(--text); text-decoration: none; }
@@ -1081,11 +1080,28 @@ label.admin-btn { cursor: pointer; color: #fff; }
 /* Product page */
 .product-top { display: flex; gap: 2.5rem; align-items: flex-start; margin-top: 1.5rem; }
 .product-top--no-media { display: block; }
-/* No video: the name, the day count and the fact tiles keep a narrow
-   column, and the Did you know? box runs the page's full width, in line
-   with the details boxes under it. */
-.product-top--no-media .product-info > .product-header,
-.product-top--no-media .product-info > .product-facts { max-width: 640px; }
+/* No video: everything runs the page's full width and shares one left
+   and right edge: the date box, the fact tiles, Did you know? and the
+   details boxes. So wide, the date box is slimmer (its words on one
+   line where there is room) and the tiles spread across in one row. */
+@media (min-width: 700px) {
+  .product-top--no-media .days-hero { padding: 16px 24px; gap: 6px; }
+  .product-top--no-media .days-hero-number { font-size: 40px; }
+  .product-top--no-media .days-hero--discontinued:not(.days-hero--end) { flex-direction: row; flex-wrap: wrap; align-items: baseline; justify-content: flex-start; gap: 4px 16px; }
+  .product-top--no-media .days-hero--discontinued:not(.days-hero--end) .days-hero-caption { margin: 0 0 0 auto; }
+  .product-top--no-media .days-hero--end .days-hero-main,
+  .product-top--no-media .days-hero--end .end-line-half { padding: 16px 24px; }
+  /* Still on sale: the count and its words on one line, the bar and
+     its caption each on a line of their own beneath. */
+  .product-top--no-media .days-hero--fresh, .product-top--no-media .days-hero--aging, .product-top--no-media .days-hero--overdue { flex-direction: row; flex-wrap: wrap; align-items: baseline; justify-content: flex-start; gap: 2px 12px; font-size: 17px; }
+  .product-top--no-media .days-hero .days-hero-track { flex: 0 0 100%; margin-top: 10px; }
+  .product-top--no-media .days-hero--fresh .days-hero-caption, .product-top--no-media .days-hero--aging .days-hero-caption, .product-top--no-media .days-hero--overdue .days-hero-caption { flex: 0 0 100%; }
+  .product-top--no-media .key-facts-row[data-facts="1"] { grid-template-columns: 1fr; }
+}
+@media (min-width: 900px) {
+  .product-top--no-media .key-facts-row[data-facts="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .product-top--no-media .key-facts-row[data-facts="6"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
 .product-media { flex: 1.2; min-width: 0; }
 .product-info { flex: 1; min-width: 0; }
 .product-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-top: 0; }
@@ -5066,3 +5082,58 @@ button.x-sched-tool { width: 34px; padding: 0; font-size: 18px; line-height: 1; 
 .x-draft-for { padding: 2px 9px; border-radius: 999px; background: #0d1433; color: #ffd166; font-size: 12px; font-weight: 700; }
 .x-draft-for.is-past { background: #eceae4; color: #4a4741; }
 .admin-form select#x-card-style, #x-card-style { width: 100%; }
+
+/* Family page: each product is a card of its own in the list. A coloured
+   edge says what state it is in (green on sale, grey discontinued, the
+   sunset for the last of its line), the icon sits in a tinted tile, and
+   under the name is how long it was on sale, with a small bar measuring
+   that against the longest-lived in the family. Still a table underneath,
+   so sorting, filtering and screen readers work as before. */
+.league-table { border-collapse: separate; border-spacing: 0 10px; margin-top: 0.75rem; }
+.league-table th { padding: 0 16px; border-bottom: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; }
+.league-table th.league-rank { padding-left: 20px; }
+.league-row { --row-edge: #3d8a1a; --row-tile: #e6f2dc; --row-ink: #23490f; }
+.league-row--discontinued { --row-edge: #bdb9ae; --row-tile: #f1efe9; --row-ink: #4a4741; }
+.league-row--end { --row-edge: #ee8130; --row-tile: #1d1b19; --row-ink: #f7c653; }
+.league-table td { padding: 14px 16px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: #fff; transition: background-color 0.15s ease, border-color 0.15s ease; }
+.league-table td:first-child { padding-left: 20px; border-left: 1px solid var(--border); border-radius: 16px 0 0 16px; box-shadow: inset 5px 0 0 var(--row-edge); }
+.league-row--end td:first-child { box-shadow: none; background-image: linear-gradient(180deg, #f7c653, #ee8130 55%, #de4f3a); background-size: 5px 100%; background-repeat: no-repeat; }
+.league-table td:last-child { padding-right: 44px; border-right: 1px solid var(--border); border-radius: 0 16px 16px 0; position: relative; }
+.league-table td:last-child::after { content: "\203A"; position: absolute; right: 18px; top: 50%; transform: translateY(-54%); color: #b9b5ab; font-size: 24px; font-weight: 400; line-height: 1; transition: transform 0.15s ease, color 0.15s ease; }
+.league-table tbody tr { transition: transform 0.15s ease, filter 0.15s ease; }
+.league-table tbody tr:hover { background: none; transform: translateY(-2px); filter: drop-shadow(0 8px 16px rgba(20, 33, 61, 0.1)); }
+.league-table tbody tr:hover td { background-color: #fffaf5; border-color: #e6b995; }
+.league-table tbody tr:hover td:last-child::after { color: var(--accent); transform: translate(4px, -54%); }
+.league-rank { width: 34px; }
+.league-table td.league-rank { color: var(--text-secondary); font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.league-name-link { gap: 14px; }
+.league-name-link .placeholder-icon { box-sizing: content-box; padding: 10px; border-radius: 13px; background: var(--row-tile); color: var(--row-ink); filter: none; }
+.league-name-link img.placeholder-icon { background: #f6f4ee; }
+.league-name-words { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.league-name-link .league-name-words span { font-size: 17px; font-weight: 700; line-height: 1.25; letter-spacing: -0.005em; }
+.league-sub { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; color: var(--text-secondary); font-size: 13px; font-weight: 500; line-height: 1.3; }
+.league-meter { display: block; width: 132px; max-width: 100%; height: 5px; border-radius: 999px; background: #eceae4; overflow: hidden; }
+.league-name-link .league-meter-fill { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #f5b942, #e8752c); }
+.league-table td.league-launch { color: var(--text); font-size: 14px; font-weight: 600; }
+.league-table td.league-price { color: var(--text); font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.league-table td.league-price--none { color: #b9b5ab; font-weight: 500; }
+/* A phone: no header row, and each card stacks: name and price on top,
+   its status beneath. The launch date is in the line under the name. */
+@media (max-width: 640px) {
+  .league-table, .league-table tbody { display: block; }
+  .league-table thead { display: none; }
+  .league-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "rank name price" "rank status status"; align-items: center; gap: 10px 10px; margin: 0 0 10px; padding: 14px 14px 14px 16px; border: 1px solid var(--border); border-radius: 16px; background: #fff; box-shadow: inset 5px 0 0 var(--row-edge); }
+  .league-row--end { box-shadow: none; background: linear-gradient(180deg, #f7c653, #ee8130 55%, #de4f3a) 0 0 / 5px 100% no-repeat, #fff; }
+  .league-table .league-row td { display: block; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .league-table td.league-rank { grid-area: rank; align-self: start; width: auto; padding-top: 12px; }
+  .league-table td.league-name { grid-area: name; }
+  .league-table td.league-status { grid-area: status; }
+  .league-table td.league-price { grid-area: price; align-self: start; padding: 10px 0 0; font-size: 15px; }
+  .league-table .league-row td.league-launch, .league-table .league-row td.league-price--none { display: none; }
+  .league-table td:last-child::after { display: none; }
+  .league-table tbody tr:hover { transform: none; filter: none; }
+  .league-name-link { gap: 12px; }
+  .league-name-link .placeholder-icon { padding: 8px; }
+  .league-name-link .league-name-words span { font-size: 16px; }
+  .league-status .badge--end { display: inline-block; margin: 6px 0 0; }
+}

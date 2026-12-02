@@ -1084,7 +1084,8 @@
     '</a>';
   }
 
-  function leagueRowHtmlJS(product, statusInfo, rank, endOfLine) {
+  // Must match leagueRowHtml() and longestLifespan() in src/templates.js.
+  function leagueRowHtmlJS(product, statusInfo, rank, endOfLine, longest) {
     var status = statusKeyJS(product);
     var launch = launchDateJS(product);
     var days = statusInfo && status === 'current' ? statusInfo.daysSince : '';
@@ -1092,15 +1093,33 @@
     var discTs = product.discontinued && product.discontinued_date ? new Date(product.discontinued_date).getTime() : '';
     var lifespanDays = launch && product.discontinued && product.discontinued_date ? daysBetweenJS(launch, product.discontinued_date) : '';
     var decade = product.discontinued && product.discontinued_date ? Math.floor(new Date(product.discontinued_date).getFullYear() / 10) * 10 + 's' : '';
+    var today = new Date().toISOString().slice(0, 10);
+    var sub = '';
+    if (product.discontinued) {
+      sub = launch && product.discontinued_date && lifespanDays > 0
+        ? 'On sale for ' + lifespanTextJS(launch, product.discontinued_date)
+        : launch ? 'Released ' + formatDateJS(launch) : '';
+    } else if (launch) {
+      sub = launch > today ? 'Arrives ' + formatDateJS(launch) : 'On sale since ' + formatDateJS(launch);
+    }
+    var share = lifespanDays > 0 && longest > 0 ? Math.max(4, Math.round((lifespanDays / longest) * 100)) : 0;
+    var meter = share ? '<span class="league-meter" aria-hidden="true"><span class="league-meter-fill" style="width:' + share + '%"></span></span>' : '';
     return (
-      '<tr class="league-row' + (status === 'discontinued' ? ' league-row--discontinued' : '') + '" data-href="/products/' + product.slug + '/" data-category="' + escapeHtmlJS(product.category) + '" data-status="' + status + '" data-days="' + days + '" data-wait="' + (days !== '' ? statusInfo.ratio.toFixed(3) : '') + '" data-launch="' + launchTs + '" data-discontinued="' + discTs + '" data-lifespan="' + lifespanDays + '" data-decade="' + decade + '">' +
+      '<tr class="league-row' + (status === 'discontinued' ? ' league-row--discontinued' : '') + (endOfLine ? ' league-row--end' : '') + '" data-href="/products/' + product.slug + '/" data-category="' + escapeHtmlJS(product.category) + '" data-status="' + status + '" data-days="' + days + '" data-wait="' + (days !== '' ? statusInfo.ratio.toFixed(3) : '') + '" data-launch="' + launchTs + '" data-discontinued="' + discTs + '" data-lifespan="' + lifespanDays + '" data-decade="' + decade + '">' +
         '<td class="league-rank">' + rank + '</td>' +
-        '<td class="league-name"><a href="/products/' + product.slug + '/" class="league-name-link">' + productIconJS(product, 24) + '<span>' + escapeHtmlJS(product.name) + '</span></a></td>' +
+        '<td class="league-name"><a href="/products/' + product.slug + '/" class="league-name-link">' + productIconJS(product, 28) + '<div class="league-name-words"><span>' + escapeHtmlJS(product.name) + '</span>' + (sub ? '<small class="league-sub">' + sub + meter + '</small>' : '') + '</div></a></td>' +
         '<td class="league-status">' + badgeHtmlJS(product, statusInfo) + (endOfLine ? ' <span class="badge badge--end">End of the line</span>' : '') + '</td>' +
-        '<td class="league-launch">' + (launch ? formatDateJS(launch) : '\u2014') + '</td>' +
-        '<td class="league-price">' + (product.price ? escapeHtmlJS(formatPriceJS(product.price)) : '\u2014') + '</td>' +
+        '<td class="league-launch">' + (launch ? formatDateJS(launch) : '—') + '</td>' +
+        '<td class="league-price' + (product.price ? '' : ' league-price--none') + '">' + (product.price ? escapeHtmlJS(formatPriceJS(product.price)) : '—') + '</td>' +
       '</tr>'
     );
+  }
+  function longestLifespanJS(products) {
+    return (products || []).reduce(function (max, p) {
+      var launch = launchDateJS(p);
+      var d = launch && p.discontinued && p.discontinued_date ? daysBetweenJS(launch, p.discontinued_date) : 0;
+      return d > max ? d : max;
+    }, 0);
   }
 
   // Must match KEY_FACT_ICONS / keyFact() in src/templates.js.
@@ -3282,7 +3301,8 @@
       if (mode === 'category') {
         var tbodyEl = gridSection.querySelector('tbody') || gridSection;
         var familyProducts = items.map(function (i) { return i.product; });
-        tbodyEl.innerHTML = items.map(function (i, idx) { return leagueRowHtmlJS(i.product, i.status, idx + 1, isEndOfLineJS(i.product, familyProducts)); }).join('');
+        var longestLived = longestLifespanJS(familyProducts);
+        tbodyEl.innerHTML = items.map(function (i, idx) { return leagueRowHtmlJS(i.product, i.status, idx + 1, isEndOfLineJS(i.product, familyProducts), longestLived); }).join('');
 
         var timelineSection = document.getElementById('category-timeline-section');
         if (timelineSection) {

@@ -3308,7 +3308,11 @@ ${pageIntroHtml(pageContent, siteUrl, 'intro')}
   });
 }
 
-function leagueRowHtml(product, statusInfo, rank, endOfLine) {
+// One product on a family page, as a card-like row. Under its name: when
+// it was on sale and for how long, and for a discontinued product a
+// small bar showing its time on sale against the longest-lived in the
+// family (longest, in days). Must match leagueRowHtmlJS() in app.js.
+function leagueRowHtml(product, statusInfo, rank, endOfLine, longest) {
   const status = productStatusKey(product);
   const launch = launchDate(product);
   const days = statusInfo && status === 'current' ? statusInfo.daysSince : '';
@@ -3316,16 +3320,37 @@ function leagueRowHtml(product, statusInfo, rank, endOfLine) {
   const discTs = product.discontinued && product.discontinued_date ? new Date(product.discontinued_date).getTime() : '';
   const lifespanDays = launch && product.discontinued && product.discontinued_date ? daysBetween(launch, product.discontinued_date) : '';
   const decade = product.discontinued && product.discontinued_date ? `${Math.floor(new Date(product.discontinued_date).getFullYear() / 10) * 10}s` : '';
-  return `<tr class="league-row${status === 'discontinued' ? ' league-row--discontinued' : ''}" data-href="/products/${product.slug}/" data-category="${escapeHtml(product.category)}" data-status="${status}" data-days="${days}" data-wait="${days !== '' ? statusInfo.ratio.toFixed(3) : ''}" data-launch="${launchTs}" data-discontinued="${discTs}" data-lifespan="${lifespanDays}" data-decade="${decade}">
+  const today = new Date().toISOString().slice(0, 10);
+  let sub = '';
+  if (product.discontinued) {
+    sub = launch && product.discontinued_date && lifespanDays > 0
+      ? `On sale for ${lifespanText(launch, product.discontinued_date)}`
+      : launch ? `Released ${formatDate(launch)}` : '';
+  } else if (launch) {
+    sub = launch > today ? `Arrives ${formatDate(launch)}` : `On sale since ${formatDate(launch)}`;
+  }
+  const share = lifespanDays > 0 && longest > 0 ? Math.max(4, Math.round((lifespanDays / longest) * 100)) : 0;
+  const meter = share ? `<span class="league-meter" aria-hidden="true"><span class="league-meter-fill" style="width:${share}%"></span></span>` : '';
+  return `<tr class="league-row${status === 'discontinued' ? ' league-row--discontinued' : ''}${endOfLine ? ' league-row--end' : ''}" data-href="/products/${product.slug}/" data-category="${escapeHtml(product.category)}" data-status="${status}" data-days="${days}" data-wait="${days !== '' ? statusInfo.ratio.toFixed(3) : ''}" data-launch="${launchTs}" data-discontinued="${discTs}" data-lifespan="${lifespanDays}" data-decade="${decade}">
   <td class="league-rank">${rank}</td>
-  <td class="league-name"><a href="/products/${product.slug}/" class="league-name-link">${productIcon(product, 24)}<span>${escapeHtml(product.name)}</span></a></td>
+  <td class="league-name"><a href="/products/${product.slug}/" class="league-name-link">${productIcon(product, 28)}<div class="league-name-words"><span>${escapeHtml(product.name)}</span>${sub ? `<small class="league-sub">${sub}${meter}</small>` : ''}</div></a></td>
   <td class="league-status">${productBadge(product, statusInfo)}${endOfLine ? ' <span class="badge badge--end">End of the line</span>' : ''}</td>
-  <td class="league-launch">${launch ? formatDate(launch) : '\u2014'}</td>
-  <td class="league-price">${product.price ? escapeHtml(formatPrice(product.price)) : '\u2014'}</td>
+  <td class="league-launch">${launch ? formatDate(launch) : '—'}</td>
+  <td class="league-price${product.price ? '' : ' league-price--none'}">${product.price ? escapeHtml(formatPrice(product.price)) : '—'}</td>
 </tr>`;
 }
 
+// The longest any discontinued product in a list was on sale, in days.
+function longestLifespan(products) {
+  return (products || []).reduce((max, p) => {
+    const launch = launchDate(p);
+    const d = launch && p.discontinued && p.discontinued_date ? daysBetween(launch, p.discontinued_date) : 0;
+    return d > max ? d : max;
+  }, 0);
+}
+
 function leagueTableHtml(items, category) {
+  const longest = longestLifespan(items.map((i) => i.product));
   return `<table class="league-table" id="grid" data-mode="category" data-category-name="${escapeHtml(category)}">
   <thead>
     <tr>
@@ -3337,7 +3362,7 @@ function leagueTableHtml(items, category) {
     </tr>
   </thead>
   <tbody>
-    ${items.map((i, idx) => leagueRowHtml(i.product, i.status, idx + 1, isEndOfLine(i.product, items.map((x) => x.product)))).join('\n')}
+    ${items.map((i, idx) => leagueRowHtml(i.product, i.status, idx + 1, isEndOfLine(i.product, items.map((x) => x.product)), longest)).join('\n')}
   </tbody>
 </table>`;
 }
