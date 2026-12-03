@@ -1619,12 +1619,12 @@
       '</div>' +
       // Under the top block, at the page's full width (as productPage() in
       // src/templates.js).
-      (product.rumor_note ? '<div class="callout"><p class="callout-label">Notes</p><div class="callout-body">' + sanitizeRichTextJS(product.rumor_note) + '</div></div>' : '') +
+      (product.rumor_note ? '<div class="callout"><div class="callout-head"><p class="callout-label">Notes</p>' + (releaseHistorySection ? '<a class="jump-pill" href="#release-history">Release history <span aria-hidden="true">&darr;</span></a>' : '') + '</div><div class="callout-body">' + sanitizeRichTextJS(product.rumor_note) + '</div></div>' : '') +
       '<div class="detail-cards">' + specs + '</div>' +
       (product.discontinued ? '' : '<button class="wait-btn wait-btn--large" data-product-id="' + product.id + '" data-slug="' + product.slug + '" data-count="' + (product.waiting_count || 0) + '">Are you looking forward to a new ' + escapeHtmlJS(product.category) + '?</button>') +
       // Must stay in step with productPage() in src/templates.js: more in
       // the family first, then its release history.
-      relatedProductsHtmlJS(product, productsBySlug, !!releaseHistorySection) +
+      relatedProductsHtmlJS(product, productsBySlug, !!releaseHistorySection && !product.rumor_note) +
       (releaseHistorySection ? '<div id="release-history" class="category-timeline-section">' + releaseHistorySection + '</div>' : '') +
       // One generation means the table only repeats the tiles and the timeline.
       (productGenerationsJS(product).length < 2 ? '' : generationsSectionHtmlJS(product)) +
