@@ -5153,3 +5153,16 @@ button.x-sched-tool { width: 34px; padding: 0; font-size: 18px; line-height: 1; 
   .league-name-link .league-name-words > span { font-size: 16px; }
   .league-status .badge--end { display: inline-block; margin: 6px 0 0; }
 }
+
+/* "Release history ↓": a smaller, tidier pill. The sunset gradient, a
+   soft shadow, and the arrow in a small disc of its own. On a product
+   page it sits beside the Notes heading (beside "More in ..." when the
+   product has no notes). */
+.jump-pill { gap: 8px; padding: 5px 6px 5px 13px; border: 0; background: linear-gradient(135deg, #e8752c, #c2540c); font-size: 11px; line-height: 16px; font-weight: 800; letter-spacing: 0.07em; box-shadow: 0 2px 8px rgba(194, 84, 12, 0.22); transition: box-shadow 0.15s ease, filter 0.15s ease, transform 0.15s ease; }
+.jump-pill span { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: rgba(255, 255, 255, 0.22); font-size: 12px; line-height: 1; }
+.jump-pill:hover { background: linear-gradient(135deg, #e8752c, #c2540c); filter: brightness(0.94); box-shadow: 0 5px 14px rgba(194, 84, 12, 0.3); transform: translateY(-1px); }
+.jump-pill:active { transform: none; box-shadow: 0 1px 4px rgba(194, 84, 12, 0.25); }
+.callout-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 10px; }
+.callout-head .callout-label { margin: 0; }
+.callout-head .jump-pill { margin-left: 0; }
+@media (prefers-reduced-motion: reduce) { .jump-pill:hover { transform: none; } }

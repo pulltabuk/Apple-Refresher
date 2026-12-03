@@ -3889,7 +3889,7 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
     </div>
   </div>
 
-  ${product.rumor_note ? `<div class="callout"><p class="callout-label">Notes</p><div class="callout-body">${sanitizeRichText(product.rumor_note, siteUrl)}</div></div>` : ''}
+  ${product.rumor_note ? `<div class="callout"><div class="callout-head"><p class="callout-label">Notes</p>${releaseHistorySection ? jumpPillHtml('#release-history') : ''}</div><div class="callout-body">${sanitizeRichText(product.rumor_note, siteUrl)}</div></div>` : ''}
 
   <div class="detail-cards">
     ${specs}
@@ -3900,7 +3900,7 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
   </button>`}
 
 
-  ${relatedProductsHtml(product, productsBySlug, statusBySlug, !!releaseHistorySection)}
+  ${relatedProductsHtml(product, productsBySlug, statusBySlug, !!releaseHistorySection && !product.rumor_note)}
 
   ${releaseHistorySection ? `<div id="release-history" class="category-timeline-section">${releaseHistorySection}</div>` : ''}
 
