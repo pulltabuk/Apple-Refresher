@@ -3854,6 +3854,10 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
   ${timelineHtml}`
     : '';
 
+  // Notes run the page's full width. Long ones are set in two columns
+  // on a wide screen, so the lines stay a comfortable length to read.
+  // Must match public/app.js.
+  const notesLong = String(product.rumor_note || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().length > 700;
   const body = `
 <article class="product-page">
   ${breadcrumbsHtml([
@@ -3889,7 +3893,7 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
     </div>
   </div>
 
-  ${product.rumor_note ? `<div class="callout"><div class="callout-head"><p class="callout-label">Notes</p>${releaseHistorySection ? jumpPillHtml('#release-history') : ''}</div><div class="callout-body">${sanitizeRichText(product.rumor_note, siteUrl)}</div></div>` : ''}
+  ${product.rumor_note ? `<div class="callout"><div class="callout-head"><p class="callout-label">Notes</p>${releaseHistorySection ? jumpPillHtml('#release-history') : ''}</div><div class="callout-body${notesLong ? ' callout-body--cols' : ''}">${sanitizeRichText(product.rumor_note, siteUrl)}</div></div>` : ''}
 
   <div class="detail-cards">
     ${specs}

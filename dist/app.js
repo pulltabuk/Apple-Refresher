@@ -1619,7 +1619,7 @@
       '</div>' +
       // Under the top block, at the page's full width (as productPage() in
       // src/templates.js).
-      (product.rumor_note ? '<div class="callout"><div class="callout-head"><p class="callout-label">Notes</p>' + (releaseHistorySection ? '<a class="jump-pill" href="#release-history">Release history <span aria-hidden="true">&darr;</span></a>' : '') + '</div><div class="callout-body">' + sanitizeRichTextJS(product.rumor_note) + '</div></div>' : '') +
+      (product.rumor_note ? '<div class="callout"><div class="callout-head"><p class="callout-label">Notes</p>' + (releaseHistorySection ? '<a class="jump-pill" href="#release-history">Release history <span aria-hidden="true">&darr;</span></a>' : '') + '</div><div class="callout-body' + (String(product.rumor_note || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().length > 700 ? ' callout-body--cols' : '') + '">' + sanitizeRichTextJS(product.rumor_note) + '</div></div>' : '') +
       '<div class="detail-cards">' + specs + '</div>' +
       (product.discontinued ? '' : '<button class="wait-btn wait-btn--large" data-product-id="' + product.id + '" data-slug="' + product.slug + '" data-count="' + (product.waiting_count || 0) + '">Are you looking forward to a new ' + escapeHtmlJS(product.category) + '?</button>') +
       // Must stay in step with productPage() in src/templates.js: more in

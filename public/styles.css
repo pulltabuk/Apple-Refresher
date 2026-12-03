@@ -1837,7 +1837,14 @@ label.admin-btn { cursor: pointer; color: #fff; }
 .related-section .related-list { margin-top: 0; }
 
 /* Notes: a comfortable reading measure */
-.product-page .callout-body, .product-page .rich-text, .product-note { max-width: 68ch; }
+.product-page .rich-text, .product-note { max-width: 68ch; }
+/* Notes run the page's full width, in line with the tiles above. Long
+   notes are set in two columns on a wide screen, so each line stays a
+   comfortable length to read. */
+.product-page .callout-body { max-width: none; }
+@media (min-width: 900px) {
+  .product-page .callout-body--cols { column-count: 2; column-gap: 3rem; orphans: 3; widows: 3; }
+}
 
 /* ---------- 404 ---------- */
 .not-found { padding: 3rem 0 4rem; max-width: 60ch; }
