@@ -5116,10 +5116,20 @@ button.x-sched-tool { width: 34px; padding: 0; font-size: 18px; line-height: 1; 
 .league-name-link .placeholder-icon { box-sizing: content-box; padding: 10px; border-radius: 13px; background: var(--row-tile); color: var(--row-ink); filter: none; }
 .league-name-link img.placeholder-icon { background: #f6f4ee; }
 .league-name-words { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.league-name-link .league-name-words span { font-size: 17px; font-weight: 700; line-height: 1.25; letter-spacing: -0.005em; }
+.league-name-link .league-name-words > span { font-size: 17px; font-weight: 700; line-height: 1.25; letter-spacing: -0.005em; }
 .league-sub { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; color: var(--text-secondary); font-size: 13px; font-weight: 500; line-height: 1.3; }
 .league-meter { display: block; width: 132px; max-width: 100%; height: 5px; border-radius: 999px; background: #eceae4; overflow: hidden; }
 .league-name-link .league-meter-fill { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #f5b942, #e8752c); }
+/* A product on sale: the bar shows how far it is through the usual gap
+   between updates, green, amber or red as that gap runs out, with the
+   usual gap beside it. */
+.league-cycle { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.league-name-link .league-name-words .league-cycle-note { font-size: 12px; font-weight: 600; line-height: 1.3; letter-spacing: 0; color: var(--text-secondary); }
+.league-name-link .league-meter--fresh .league-meter-fill { background: #3d8a1a; }
+.league-name-link .league-meter--aging .league-meter-fill { background: #e39a1c; }
+.league-name-link .league-meter--overdue .league-meter-fill { background: #c8432f; }
+/* Notes now come before the details boxes: keep their gap the same. */
+.product-page .callout + .detail-cards { margin-top: 1.25rem; }
 .league-table td.league-launch { color: var(--text); font-size: 14px; font-weight: 600; }
 .league-table td.league-price { color: var(--text); font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .league-table td.league-price--none { color: #b9b5ab; font-weight: 500; }
@@ -5140,6 +5150,6 @@ button.x-sched-tool { width: 34px; padding: 0; font-size: 18px; line-height: 1; 
   .league-table tbody tr:hover { transform: none; filter: none; }
   .league-name-link { gap: 12px; }
   .league-name-link .placeholder-icon { padding: 8px; }
-  .league-name-link .league-name-words span { font-size: 16px; }
+  .league-name-link .league-name-words > span { font-size: 16px; }
   .league-status .badge--end { display: inline-block; margin: 6px 0 0; }
 }

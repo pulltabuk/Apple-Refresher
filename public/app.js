@@ -1085,7 +1085,7 @@
   }
 
   // Must match leagueRowHtml() and longestLifespan() in src/templates.js.
-  function leagueRowHtmlJS(product, statusInfo, rank, endOfLine, longest) {
+  function leagueRowHtmlJS(product, statusInfo, rank, endOfLine, longest, familyCycle) {
     var status = statusKeyJS(product);
     var launch = launchDateJS(product);
     var days = statusInfo && status === 'current' ? statusInfo.daysSince : '';
@@ -1104,6 +1104,12 @@
     }
     var share = lifespanDays > 0 && longest > 0 ? Math.max(4, Math.round((lifespanDays / longest) * 100)) : 0;
     var meter = share ? '<span class="league-meter" aria-hidden="true"><span class="league-meter-fill" style="width:' + share + '%"></span></span>' : '';
+    var cycle = status === 'current' && statusInfo && launch && launch <= today ? (statusInfo.hasCycle ? statusInfo.avgCycleDays : familyCycle || 0) : 0;
+    if (cycle > 0) {
+      var through = statusInfo.daysSince / cycle;
+      var tone = through < 0.5 ? 'fresh' : through < 1 ? 'aging' : 'overdue';
+      meter = '<span class="league-cycle"><span class="league-meter league-meter--' + tone + '" aria-hidden="true"><span class="league-meter-fill" style="width:' + Math.max(4, Math.min(100, Math.round(through * 100))) + '%"></span></span><span class="league-cycle-note">Updated about every ' + cycle.toLocaleString('en-GB') + ' days</span></span>';
+    }
     return (
       '<tr class="league-row' + (status === 'discontinued' ? ' league-row--discontinued' : '') + (endOfLine ? ' league-row--end' : '') + '" data-href="/products/' + product.slug + '/" data-category="' + escapeHtmlJS(product.category) + '" data-status="' + status + '" data-days="' + days + '" data-wait="' + (days !== '' ? statusInfo.ratio.toFixed(3) : '') + '" data-launch="' + launchTs + '" data-discontinued="' + discTs + '" data-lifespan="' + lifespanDays + '" data-decade="' + decade + '">' +
         '<td class="league-rank">' + rank + '</td>' +
@@ -1613,9 +1619,9 @@
       '</div>' +
       // Under the top block, at the page's full width (as productPage() in
       // src/templates.js).
+      (product.rumor_note ? '<div class="callout"><p class="callout-label">Notes</p><div class="callout-body">' + sanitizeRichTextJS(product.rumor_note) + '</div></div>' : '') +
       '<div class="detail-cards">' + specs + '</div>' +
       (product.discontinued ? '' : '<button class="wait-btn wait-btn--large" data-product-id="' + product.id + '" data-slug="' + product.slug + '" data-count="' + (product.waiting_count || 0) + '">Are you looking forward to a new ' + escapeHtmlJS(product.category) + '?</button>') +
-      (product.rumor_note ? '<div class="callout"><p class="callout-label">Notes</p><div class="callout-body">' + sanitizeRichTextJS(product.rumor_note) + '</div></div>' : '') +
       // Must stay in step with productPage() in src/templates.js: more in
       // the family first, then its release history.
       relatedProductsHtmlJS(product, productsBySlug, !!releaseHistorySection) +
@@ -3302,7 +3308,8 @@
         var tbodyEl = gridSection.querySelector('tbody') || gridSection;
         var familyProducts = items.map(function (i) { return i.product; });
         var longestLived = longestLifespanJS(familyProducts);
-        tbodyEl.innerHTML = items.map(function (i, idx) { return leagueRowHtmlJS(i.product, i.status, idx + 1, isEndOfLineJS(i.product, familyProducts), longestLived); }).join('');
+        var familyCycle = familyAvgCycleJS(familyProducts) || 0;
+        tbodyEl.innerHTML = items.map(function (i, idx) { return leagueRowHtmlJS(i.product, i.status, idx + 1, isEndOfLineJS(i.product, familyProducts), longestLived, familyCycle); }).join('');
 
         var timelineSection = document.getElementById('category-timeline-section');
         if (timelineSection) {
