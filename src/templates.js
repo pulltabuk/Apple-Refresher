@@ -3312,7 +3312,7 @@ ${pageIntroHtml(pageContent, siteUrl, 'intro')}
 // it was on sale and for how long, and for a discontinued product a
 // small bar showing its time on sale against the longest-lived in the
 // family (longest, in days). Must match leagueRowHtmlJS() in app.js.
-function leagueRowHtml(product, statusInfo, rank, endOfLine, longest) {
+function leagueRowHtml(product, statusInfo, rank, endOfLine, longest, familyCycle) {
   const status = productStatusKey(product);
   const launch = launchDate(product);
   const days = statusInfo && status === 'current' ? statusInfo.daysSince : '';
@@ -3330,7 +3330,16 @@ function leagueRowHtml(product, statusInfo, rank, endOfLine, longest) {
     sub = launch > today ? `Arrives ${formatDate(launch)}` : `On sale since ${formatDate(launch)}`;
   }
   const share = lifespanDays > 0 && longest > 0 ? Math.max(4, Math.round((lifespanDays / longest) * 100)) : 0;
-  const meter = share ? `<span class="league-meter" aria-hidden="true"><span class="league-meter-fill" style="width:${share}%"></span></span>` : '';
+  let meter = share ? `<span class="league-meter" aria-hidden="true"><span class="league-meter-fill" style="width:${share}%"></span></span>` : '';
+  // On sale: how far it is through the usual gap between updates (its
+  // own when it has had more than one release, else the family's), in
+  // the colour of its state, with the usual gap beside it.
+  const cycle = status === 'current' && statusInfo && launch && launch <= today ? (statusInfo.hasCycle ? statusInfo.avgCycleDays : familyCycle || 0) : 0;
+  if (cycle > 0) {
+    const through = statusInfo.daysSince / cycle;
+    const tone = through < 0.5 ? 'fresh' : through < 1 ? 'aging' : 'overdue';
+    meter = `<span class="league-cycle"><span class="league-meter league-meter--${tone}" aria-hidden="true"><span class="league-meter-fill" style="width:${Math.max(4, Math.min(100, Math.round(through * 100)))}%"></span></span><span class="league-cycle-note">Updated about every ${cycle.toLocaleString('en-GB')} days</span></span>`;
+  }
   return `<tr class="league-row${status === 'discontinued' ? ' league-row--discontinued' : ''}${endOfLine ? ' league-row--end' : ''}" data-href="/products/${product.slug}/" data-category="${escapeHtml(product.category)}" data-status="${status}" data-days="${days}" data-wait="${days !== '' ? statusInfo.ratio.toFixed(3) : ''}" data-launch="${launchTs}" data-discontinued="${discTs}" data-lifespan="${lifespanDays}" data-decade="${decade}">
   <td class="league-rank">${rank}</td>
   <td class="league-name"><a href="/products/${product.slug}/" class="league-name-link">${productIcon(product, 28)}<div class="league-name-words"><span>${escapeHtml(product.name)}</span>${sub ? `<small class="league-sub">${sub}${meter}</small>` : ''}</div></a></td>
@@ -3351,6 +3360,8 @@ function longestLifespan(products) {
 
 function leagueTableHtml(items, category) {
   const longest = longestLifespan(items.map((i) => i.product));
+  const cadence = familyCadence(items);
+  const familyCycle = cadence ? cadence.avg : 0;
   return `<table class="league-table" id="grid" data-mode="category" data-category-name="${escapeHtml(category)}">
   <thead>
     <tr>
@@ -3362,7 +3373,7 @@ function leagueTableHtml(items, category) {
     </tr>
   </thead>
   <tbody>
-    ${items.map((i, idx) => leagueRowHtml(i.product, i.status, idx + 1, isEndOfLine(i.product, items.map((x) => x.product)), longest)).join('\n')}
+    ${items.map((i, idx) => leagueRowHtml(i.product, i.status, idx + 1, isEndOfLine(i.product, items.map((x) => x.product)), longest, familyCycle)).join('\n')}
   </tbody>
 </table>`;
 }
@@ -3878,6 +3889,8 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
     </div>
   </div>
 
+  ${product.rumor_note ? `<div class="callout"><p class="callout-label">Notes</p><div class="callout-body">${sanitizeRichText(product.rumor_note, siteUrl)}</div></div>` : ''}
+
   <div class="detail-cards">
     ${specs}
   </div>
@@ -3886,7 +3899,6 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
     Are you looking forward to a new ${escapeHtml(product.category)}?
   </button>`}
 
-  ${product.rumor_note ? `<div class="callout"><p class="callout-label">Notes</p><div class="callout-body">${sanitizeRichText(product.rumor_note, siteUrl)}</div></div>` : ''}
 
   ${relatedProductsHtml(product, productsBySlug, statusBySlug, !!releaseHistorySection)}
 
