@@ -1855,7 +1855,7 @@ function daysUntil(dateStr) {
 
 // role: why it's on the homepage ({ kind, label }, FactsKit.pickHeroTiles),
 // shown as the tile's coloured header.
-function featuredCardHtml(product, statusInfo, productsBySlug, role) {
+function featuredCardHtml(product, statusInfo, productsBySlug, role, turn) {
   const daysInfo = statusInfo ? badgeDaysInfo(product, statusInfo) : null;
   const countHtml = daysInfo
     ? (daysInfo.days < 0
@@ -1920,7 +1920,7 @@ function featuredCardHtml(product, statusInfo, productsBySlug, role) {
       : '',
     predecessor ? `<div class="card-featured-detail"><span class="card-featured-detail-label">Previous model</span> ${escapeHtml(predecessor.name)}</div>` : '',
   ].filter(Boolean).join('\n');
-  return `<article class="card card--featured${role ? ` card--role-${role.kind}` : ''}" data-category="${escapeHtml(product.category)}">
+  return `<article class="card card--featured${role ? ` card--role-${role.kind}` : ''}" data-category="${escapeHtml(product.category)}"${turn ? ` data-featured-turn="${escapeHtml(product.slug)}"${turn.hidden ? ' hidden' : ''}` : ''}>
   <a class="card-link" href="/products/${product.slug}/">
     ${role ? `<span class="card-featured-role">${escapeHtml(role.label)}</span>` : ''}
     <span class="card-featured-label">Featured</span>
@@ -2645,6 +2645,11 @@ function heroRailHtml(items, earnings) {
 
 // The featured products' heading and row. app.js redraws the inside of
 // #hero-cards with the same markup (renderHeroCards), so keep in step.
+// The featured products take turns: each visit to the homepage shows the
+// next one (the count is kept in this browser). Runs straight after the
+// tiles, before anything is painted, so nothing is seen to swap.
+const FEATURED_TURN_SCRIPT = `<script>(function(){try{var c=document.querySelectorAll('#hero-cards [data-featured-turn]');if(c.length<2)return;var k='as-featured-turn',n=parseInt(localStorage.getItem(k),10);n=isNaN(n)?0:n+1;localStorage.setItem(k,String(n));for(var i=0;i<c.length;i++)c[i].hidden=i!==n%c.length;}catch(e){}})();</script>`;
+
 function heroFeaturedInnerHtml(cardsHtml) {
   return `<div class="hx-head"><h2 class="hx-title">Featured products</h2><a class="hx-head-link" href="/products/?sort=days-desc">See all longest waits <span aria-hidden="true">&rarr;</span></a></div><div class="hero-stack-cards">${cardsHtml}</div>`;
 }
@@ -2755,7 +2760,13 @@ function homePage({ heroItems, overdueItems, categoryLinks, totalCount, galleryP
   const stackItems = heroItems || [];
   const heroBoxes = stackItems.length;
   const eventBoxHtml = activeEvent ? eventHeroTileHtml(activeEvent, productsBySlug) : '';
-  const featuredCardsHtml = stackItems.map((i) => featuredCardHtml(i.product, i.status, productsBySlug, i.role)).join('\n');
+  // The Featured tile holds every marked product, one showing: the
+  // script after the section moves on to the next one on each visit
+  // (FEATURED_TURN_SCRIPT). Must match renderHeroCards() in app.js.
+  const featuredCardsHtml = stackItems.map((i) => (i.turns && i.turns.length > 1
+    ? i.turns.map((t) => featuredCardHtml(t.product, t.status, productsBySlug, t.role, { hidden: t.product.slug !== i.product.slug })).join('\n')
+    : featuredCardHtml(i.product, i.status, productsBySlug, i.role))).join('\n');
+  const hasTurns = stackItems.some((i) => i.turns && i.turns.length > 1);
   const countdowns = groupCountdowns(countdown);
   const spotItem = !activeEvent && countdowns.length ? countdowns[0] : null;
   const spotHtml = spotItem ? heroLaunchSpotHtml(spotItem)
@@ -2813,7 +2824,7 @@ function homePage({ heroItems, overdueItems, categoryLinks, totalCount, galleryP
       ${spotHtml}
       ${railHtml}
     </section>
-    <section class="hx-featured" id="hero-cards" data-count="${heroBoxes}">${heroBoxes ? heroFeaturedInnerHtml(featuredCardsHtml) : emptyState('products')}</section>
+    <section class="hx-featured" id="hero-cards" data-count="${heroBoxes}">${heroBoxes ? heroFeaturedInnerHtml(featuredCardsHtml) : emptyState('products')}</section>${hasTurns ? FEATURED_TURN_SCRIPT : ''}
   </div>
 </section>
 ${categoryLinksHtml}
@@ -4220,12 +4231,12 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
           <label class="admin-feature-slot">&#9733; Feature on the homepage
             <select id="featured_slot">
               <option value="0">Not featured</option>
-              <option value="1">Slot 1 (big tile)</option>
+              <option value="1">Slot 1</option>
               <option value="2">Slot 2</option>
               <option value="3">Slot 3</option>
             </select>
           </label>
-          <p class="admin-hint">The featured products take turns in the big homepage tile, a different one on each visit. A featured Apple Event takes the big tile.</p>
+          <p class="admin-hint">The featured products take turns in the homepage&rsquo;s &ldquo;Featured&rdquo; tile, a different one on each visit. One that is already showing as &ldquo;Most recently updated&rdquo; or &ldquo;Longest wait&rdquo; sits its turn out. With nothing featured, the tile shows a random product each day.</p>
           <div class="admin-subfield">
             <span class="admin-subfield-label">Icon for this product <span class="admin-optional">Optional</span></span>
             <div class="admin-icon-row">

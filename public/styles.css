@@ -5386,3 +5386,6 @@ body.is-admin .search-toggle { display: none; }
   .product-picker-option { flex-direction: column; align-items: flex-start; gap: 1px; padding: 10px 11px; }
 }
 
+/* Homepage: the featured products take turns in one tile; the ones
+   waiting are in the page but not shown. */
+.card--featured[hidden] { display: none !important; }
