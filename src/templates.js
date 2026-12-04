@@ -1350,6 +1350,7 @@ ${extraJsonLd ? `<script type="application/ld+json">${JSON.stringify(extraJsonLd
 <link rel="alternate" type="application/rss+xml" title="Apple Sunset — Recent Refreshes &amp; Discontinuations" href="/feed.xml">
 <link rel="icon" type="image/png" href="/favicon.png">
 <meta name="generated" content="${BUILT_AT}">
+<noscript><style>.site-search{display:inline-flex!important;position:static!important;transform:none!important}.search-toggle,.site-search-close{display:none!important}</style></noscript>
 </head>
 <body${bodyClass}>
 <header class="site-header-bg">
@@ -1357,6 +1358,7 @@ ${extraJsonLd ? `<script type="application/ld+json">${JSON.stringify(extraJsonLd
     <a class="site-title" href="/">
       <img src="/logo.png" alt="Apple Sunset" class="site-logo-img" width="300" height="300">
     </a>
+    <button type="button" class="search-toggle" id="search-toggle" aria-expanded="false" aria-controls="site-search" aria-label="Search the site" title="Search the site"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg></button>
     <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Menu">
       <span class="nav-toggle-bars" aria-hidden="true"><span></span><span></span><span></span></span>
       <span class="nav-toggle-text">Menu</span>
@@ -1372,11 +1374,12 @@ ${extraJsonLd ? `<script type="application/ld+json">${JSON.stringify(extraJsonLd
         <a href="/facts/">Facts</a>
         <a href="/gallery/">Photo Gallery</a>
       </div>
-      <form class="site-search" action="/products/" method="get">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-        <input type="search" name="search" placeholder="Search the site" aria-label="Search the site" autocomplete="off">
-      </form>
     </nav>
+    <form class="site-search" id="site-search" action="/products/" method="get" role="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+      <input type="search" name="search" placeholder="Search the site" aria-label="Search the site" autocomplete="off">
+      <button type="button" class="site-search-close" aria-label="Close search">&times;</button>
+    </form>
   </div>
 </header>
 <main>

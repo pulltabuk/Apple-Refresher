@@ -913,6 +913,47 @@
       if (siteSearchInput.value.trim()) siteSearchInput.dispatchEvent(new Event('input'));
     });
 
+    // The header shows a magnifying glass; the field opens when it is
+    // pressed (computers and phones alike), and closes on its own X,
+    // Escape, or a click elsewhere while it is empty.
+    var searchToggleBtn = document.getElementById('search-toggle');
+    var searchCloseBtn = siteSearchForm.querySelector('.site-search-close');
+    function setSearchOpen(open, refocus) {
+      siteSearchForm.classList.toggle('is-open', open);
+      if (searchToggleBtn) searchToggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) {
+        var nav = document.getElementById('site-nav');
+        var navBtn = document.getElementById('nav-toggle');
+        if (nav && nav.classList.contains('is-open')) {
+          nav.classList.remove('is-open');
+          if (navBtn) navBtn.setAttribute('aria-expanded', 'false');
+        }
+        siteSearchInput.focus();
+      } else {
+        closeSearchDropdown();
+        if (refocus && searchToggleBtn) searchToggleBtn.focus();
+      }
+    }
+    if (searchToggleBtn) {
+      searchToggleBtn.addEventListener('click', function () {
+        setSearchOpen(!siteSearchForm.classList.contains('is-open'), false);
+      });
+      if (searchCloseBtn) {
+        searchCloseBtn.addEventListener('click', function () {
+          siteSearchInput.value = '';
+          setSearchOpen(false, true);
+        });
+      }
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && siteSearchForm.classList.contains('is-open')) setSearchOpen(false, true);
+      });
+      document.addEventListener('click', function (e) {
+        if (!siteSearchForm.classList.contains('is-open')) return;
+        if (siteSearchForm.contains(e.target) || searchToggleBtn.contains(e.target)) return;
+        if (!siteSearchInput.value.trim()) setSearchOpen(false, false);
+      });
+    }
+
     siteSearchInput.addEventListener('keydown', function (e) {
       if (!activeDropdown) return;
       var links = activeDropdown.querySelectorAll('a');
@@ -4005,6 +4046,13 @@
     btn.addEventListener('click', function () {
       var open = nav.classList.toggle('is-open');
       btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      // One thing open at a time: the menu takes over from the search.
+      var search = document.querySelector('.site-search.is-open');
+      var searchBtn = document.getElementById('search-toggle');
+      if (open && search) {
+        search.classList.remove('is-open');
+        if (searchBtn) searchBtn.setAttribute('aria-expanded', 'false');
+      }
     });
     // Tapping a link closes it, and so does Escape.
     nav.addEventListener('click', function (e) {
