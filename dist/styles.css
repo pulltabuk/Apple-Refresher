@@ -5345,3 +5345,38 @@ body.is-admin .search-toggle { display: none; }
   .site-nav-links { column-gap: 0.7rem; }
   .site-nav-links a { font-size: 13.5px; }
 }
+
+/* Admin: "This product replaces" and "Replaced by" as a search box over
+   every product. The menu it stands in for stays in the page, unseen. */
+.product-picker-native { display: none !important; }
+.product-picker { position: relative; }
+.admin-form .product-picker-input { width: 100%; box-sizing: border-box; padding-right: 44px; }
+.admin-form .product-picker-input:focus { border-color: var(--accent); outline: 2px solid var(--accent-bg); }
+.product-picker-clear {
+  position: absolute; top: 50%; right: 8px; transform: translateY(-50%);
+  display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
+  border: 0; border-radius: 50%; background: #f1efe9; color: var(--text-secondary);
+  font: inherit; font-size: 18px; line-height: 1; cursor: pointer;
+}
+.product-picker-clear[hidden] { display: none; }
+.product-picker-clear:hover { background: var(--accent-bg); color: var(--accent-dark); }
+.product-picker-list {
+  position: absolute; z-index: 40; top: calc(100% + 6px); left: 0; right: 0;
+  max-height: 320px; overflow-y: auto; padding: 6px;
+  border: 1px solid var(--border); border-radius: 12px; background: #fff;
+  box-shadow: 0 10px 28px rgba(20, 33, 61, 0.16);
+}
+.product-picker-list[hidden] { display: none; }
+.product-picker-option {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  padding: 9px 11px; border-radius: 8px; font-size: 15px; font-weight: 500; color: var(--text); cursor: pointer;
+}
+.product-picker-option:hover, .product-picker-option.is-active { background: var(--accent-bg); }
+.product-picker-option.is-current .product-picker-name::after { content: " \2713"; color: var(--accent-dark); font-weight: 700; }
+.product-picker-name strong { font-weight: 800; color: var(--accent-dark); }
+.product-picker-meta { flex: none; font-size: 12px; font-weight: 500; color: var(--text-secondary); white-space: nowrap; }
+.product-picker-note { padding: 8px 11px 6px; font-size: 12.5px; font-weight: 500; color: var(--text-secondary); }
+@media (max-width: 560px) {
+  .product-picker-option { flex-direction: column; align-items: flex-start; gap: 1px; padding: 10px 11px; }
+}
+
