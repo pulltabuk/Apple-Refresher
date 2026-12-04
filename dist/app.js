@@ -2960,7 +2960,7 @@
   }
 
   // role: the tile's coloured header (FactsKit.pickHeroTiles).
-  function featuredCardHtmlJS(product, statusInfo, allProducts, role) {
+  function featuredCardHtmlJS(product, statusInfo, allProducts, role, turn) {
     var daysInfo = statusInfo ? badgeDaysInfoJS(product, statusInfo) : null;
     var countHtml = daysInfo
       ? (daysInfo.days < 0
@@ -3003,7 +3003,8 @@
       detailRows.push('<div class="card-featured-detail"><span class="card-featured-detail-label">' + (expectedPassed ? 'Refresh was expected' : 'Next refresh expected') + '</span> ' + nextExpected + '</div>');
     }
     if (predecessor) detailRows.push('<div class="card-featured-detail"><span class="card-featured-detail-label">Previous model</span> ' + escapeHtmlJS(predecessor.name) + '</div>');
-    return '<article class="card card--featured' + (role ? ' card--role-' + role.kind : '') + '" data-category="' + escapeHtmlJS(product.category) + '">' +
+    return '<article class="card card--featured' + (role ? ' card--role-' + role.kind : '') + '" data-category="' + escapeHtmlJS(product.category) + '"' +
+      (turn ? ' data-featured-turn="' + escapeHtmlJS(product.slug) + '"' + (turn.hidden ? ' hidden' : '') : '') + '>' +
       '<a class="card-link" href="/products/' + product.slug + '/">' +
         (role ? '<span class="card-featured-role">' + escapeHtmlJS(role.label) + '</span>' : '') +
         '<span class="card-featured-label">Featured</span>' +
@@ -3168,7 +3169,7 @@
       if (!window.FactsKit || !window.FactsKit.pickHeroTiles) return;
       var tileCurrent = releasedOnly.filter(function (i) { return !comingSoon(i.product); });
       var tileEveryone = tileCurrent.concat(products.filter(function (p) { return p.discontinued; }).map(function (p) { return { product: p, status: null }; }));
-      var heroItems = window.FactsKit.pickHeroTiles(tileCurrent, tileEveryone, Date.now());
+      var heroItems = window.FactsKit.pickHeroTiles(tileCurrent, tileEveryone, Date.now(), featuredOrder);
 
       // Must match eventHeroTileHtml() in src/templates.js. The artwork's
       // colour comes from the built tile when it shows the same event (a
@@ -3187,7 +3188,16 @@
             products: products.map(function (p) { return { name: p.name, slug: p.slug }; }),
           })
         : '';
-      var cardsHtml = heroItems.map(function (i) { return featuredCardHtmlJS(i.product, i.status, products, i.role); }).join('');
+      // Must match homePage(): the Featured tile holds every marked
+      // product. The one showing is this visit's (the page's own script
+      // chose it before anything was drawn), kept while it still qualifies.
+      var showingEl = heroCardsSection.querySelector('[data-featured-turn]:not([hidden])');
+      var showing = showingEl ? showingEl.getAttribute('data-featured-turn') : '';
+      var cardsHtml = heroItems.map(function (i) {
+        if (!i.turns || i.turns.length < 2) return featuredCardHtmlJS(i.product, i.status, products, i.role);
+        var keep = i.turns.some(function (t) { return t.product.slug === showing; }) ? showing : i.product.slug;
+        return i.turns.map(function (t) { return featuredCardHtmlJS(t.product, t.status, products, t.role, { hidden: t.product.slug !== keep }); }).join('');
+      }).join('');
       // Must match heroFeaturedInnerHtml() in src/templates.js.
       var heroHtml = '<div class="hx-head"><h2 class="hx-title">Featured products</h2><a class="hx-head-link" href="/products/?sort=days-desc">See all longest waits <span aria-hidden="true">&rarr;</span></a></div>' +
         '<div class="hero-stack-cards">' + cardsHtml + '</div>';

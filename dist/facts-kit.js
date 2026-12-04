@@ -3425,9 +3425,12 @@
   // both use this, so they always agree. Left to right, one product each:
   //  - Most recently updated: the newest release;
   //  - Longest wait: the most days since a release;
-  //  - Featured: a random pick from any product (on sale or
-  //    discontinued, nothing still to come), a new one at 6am UK each
-  //    day, when the site rebuilds (daily-build).
+  //  - Featured: the products marked "Feature on the homepage" in admin
+  //    take turns here, a different one on each visit (the tile carries
+  //    them all as `turns`; the page shows one). With none marked, it is
+  //    a random pick from any product (on sale or discontinued, nothing
+  //    still to come), a new one at 6am UK each day (daily-build).
+  // featuredOrder: the ids of the marked products in their slot order.
   // current: [{ product, status }] on sale now, nothing still to come.
   // everyone: the same plus discontinued products ({ product, status: null }).
   function heroRotationDay(now) {
@@ -3435,7 +3438,7 @@
     const ukDate = new Date(t + tzOffsetMs('Europe/London', t)).toISOString().slice(0, 10);
     return Math.round(Date.parse(ukDate) / 86400000);
   }
-  function pickHeroTiles(current, everyone, now) {
+  function pickHeroTiles(current, everyone, now, featuredOrder) {
     const day = heroRotationDay(now);
     const used = {};
     const tiles = [];
@@ -3455,7 +3458,17 @@
       ? i.status.daysSince >= 0
       : i.product.discontinued && i.product.discontinued_date && ((i.product.refresh_history || []).length || i.product.original_launch_date)))
       .sort((a, b) => (a.product.slug < b.product.slug ? -1 : a.product.slug > b.product.slug ? 1 : 0));
-    if (pool.length) {
+    // The marked products, in slot order then by name. One already in
+    // another tile (the newest release, say) sits its turn out.
+    const order = (featuredOrder || []).map(String);
+    const rank = (i) => { const at = order.indexOf(String(i.product.id)); return at === -1 ? order.length : at; };
+    const marked = pool.filter((i) => i.product.featured).sort((a, b) => rank(a) - rank(b) || byName(a, b));
+    if (marked.length) {
+      const turns = marked.map((i) => Object.assign({}, i, { role: { kind: 'featured', label: 'Featured' } }));
+      const first = turns[((day % turns.length) + turns.length) % turns.length];
+      used[first.product.slug] = true;
+      tiles.push(Object.assign({}, first, { turns }));
+    } else if (pool.length) {
       // Each product takes its turn: the pool is shuffled afresh for each
       // run through it, so every one comes up once before any repeats.
       const n = pool.length;

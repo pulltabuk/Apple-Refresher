@@ -529,11 +529,13 @@ async function main() {
   // for testing.
   // The homepage's three tiles (FactsKit.pickHeroTiles, which app.js's
   // live refresh uses too): the most recently updated, the longest wait,
-  // and a random product of the day (a new one at 6am UK). Nothing still
-  // to come: that's in "Coming up".
+  // and the products marked featured in admin taking turns (or, with
+  // none marked, a random product of the day). Nothing still to come:
+  // that's in "Coming up".
   const tileCurrent = released.filter((i) => !comingSoon(i.product));
-  const heroItems = FactsKit.pickHeroTiles(tileCurrent, tileCurrent.concat(discontinuedItems), Date.now());
-  const heroSlugs = heroItems.map((i) => i.product.slug);
+  const heroItems = FactsKit.pickHeroTiles(tileCurrent, tileCurrent.concat(discontinuedItems), Date.now(), featuredOrder);
+  // Every product that can show in a tile, the featured ones' turns included.
+  const heroSlugs = [...new Set(heroItems.flatMap((i) => [i].concat(i.turns || []).map((t) => t.product.slug)))];
   // Today's pick is saved (site_content row 'daily_fact'), so a rebuild
   // later the same day, after publishing a change, keeps the same fact.
   const factDate = process.env.FACT_DATE || today;
