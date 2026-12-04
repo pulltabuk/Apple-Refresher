@@ -5323,9 +5323,15 @@ body.is-admin .search-toggle { display: none; }
   .site-search .site-search-dropdown { left: 0; right: 0; width: auto; }
   /* The links and the glass fade out while the field is open, so it
      never sits half over a word; they come back when it closes. */
-  .site-nav-links, .search-toggle { transition: opacity 0.15s ease, visibility 0.15s; }
+  /* Coming back: a slower fade in, starting as the field fades away. */
+  .site-nav-links, .search-toggle { transition: opacity 0.3s ease 0.08s, visibility 0s; }
   .site-header.search-open .site-nav-links,
-  .site-header.search-open .search-toggle { opacity: 0; visibility: hidden; }
+  .site-header.search-open .search-toggle { opacity: 0; visibility: hidden; transition: opacity 0.15s ease, visibility 0s 0.15s; }
+  .site-search.is-open.is-closing { animation: site-search-close 0.2s ease-in forwards; pointer-events: none; }
+}
+@keyframes site-search-close {
+  from { opacity: 1; transform: translateY(-50%) scaleX(1); }
+  to { opacity: 0; transform: translateY(-50%) scaleX(0.9); }
 }
 @media (max-width: 860px) {
   .search-toggle { width: 44px; height: 42px; margin-left: auto; border-radius: 10px; }

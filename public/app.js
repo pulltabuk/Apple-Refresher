@@ -918,8 +918,25 @@
     // Escape, or a click anywhere else.
     var searchToggleBtn = document.getElementById('search-toggle');
     var searchCloseBtn = siteSearchForm.querySelector('.site-search-close');
+    var searchClosing = null;
     function setSearchOpen(open, refocus) {
-      siteSearchForm.classList.toggle('is-open', open);
+      var wasOpen = siteSearchForm.classList.contains('is-open');
+      if (searchClosing) { clearTimeout(searchClosing); searchClosing = null; }
+      siteSearchForm.classList.remove('is-closing');
+      // On a computer the field fades away while the links fade back in,
+      // rather than vanishing; it leaves the page once that is done.
+      var gently = !open && wasOpen && window.matchMedia &&
+        window.matchMedia('(min-width: 861px)').matches &&
+        !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (gently) {
+        siteSearchForm.classList.add('is-closing');
+        searchClosing = setTimeout(function () {
+          searchClosing = null;
+          siteSearchForm.classList.remove('is-open', 'is-closing');
+        }, 200);
+      } else {
+        siteSearchForm.classList.toggle('is-open', open);
+      }
       // The bar's links step aside while the field is open (computers).
       var bar = siteSearchForm.closest('.site-header');
       if (bar) bar.classList.toggle('search-open', open);
@@ -939,7 +956,7 @@
     }
     if (searchToggleBtn) {
       searchToggleBtn.addEventListener('click', function () {
-        setSearchOpen(!siteSearchForm.classList.contains('is-open'), false);
+        setSearchOpen(!siteSearchForm.classList.contains('is-open') || siteSearchForm.classList.contains('is-closing'), false);
       });
       if (searchCloseBtn) {
         searchCloseBtn.addEventListener('click', function () {
@@ -948,10 +965,10 @@
         });
       }
       document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && siteSearchForm.classList.contains('is-open')) setSearchOpen(false, true);
+        if (e.key === 'Escape' && siteSearchForm.classList.contains('is-open') && !siteSearchForm.classList.contains('is-closing')) setSearchOpen(false, true);
       });
       document.addEventListener('click', function (e) {
-        if (!siteSearchForm.classList.contains('is-open')) return;
+        if (!siteSearchForm.classList.contains('is-open') || siteSearchForm.classList.contains('is-closing')) return;
         if (siteSearchForm.contains(e.target) || searchToggleBtn.contains(e.target)) return;
         setSearchOpen(false, false);
       });
