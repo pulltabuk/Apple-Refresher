@@ -5316,6 +5316,11 @@ body.is-admin .search-toggle { display: none; }
     animation: site-search-open 0.16s ease-out;
   }
   .site-search .site-search-dropdown { left: 0; right: 0; width: auto; }
+  /* The links and the glass fade out while the field is open, so it
+     never sits half over a word; they come back when it closes. */
+  .site-nav-links, .search-toggle { transition: opacity 0.15s ease, visibility 0.15s; }
+  .site-header.search-open .site-nav-links,
+  .site-header.search-open .search-toggle { opacity: 0; visibility: hidden; }
 }
 @media (max-width: 860px) {
   .search-toggle { width: 44px; height: 42px; margin-left: auto; border-radius: 10px; }
@@ -5323,7 +5328,10 @@ body.is-admin .search-toggle { display: none; }
   .site-search.is-open { order: 5; flex: 0 0 100%; width: 100%; box-sizing: border-box; margin: 0.6rem 0 0; }
   .site-search input { font-size: 16px; }
 }
-@media (prefers-reduced-motion: reduce) { .site-search.is-open { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .site-search.is-open { animation: none; }
+  .site-nav-links, .search-toggle { transition: none; }
+}
 /* Just above tablet width the links, the logo and the glass share a
    tight bar: draw them a touch smaller so the links stay on one row. */
 @media (min-width: 861px) and (max-width: 960px) {
