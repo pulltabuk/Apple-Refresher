@@ -2424,6 +2424,7 @@
     }
     selectEl.value = value || '';
     selectEl.dataset.prev = selectEl.value;
+    if (selectEl.pickerSync) selectEl.pickerSync();
   }
   // Picking "Show other families…" refills that list with every product,
   // keeping the choice it had; nothing else sees the pick.
@@ -2438,6 +2439,215 @@
     }
     el.dataset.prev = el.value;
   }, true);
+
+  // --- Product pickers. "This product replaces" and "Replaced by" are
+  // search boxes over every product in every family: type any part of
+  // a name ("ci" finds the Macintosh IIci) and pick from the list. The
+  // menu underneath stays as the field the rest of the form reads; the
+  // picker only sets it, then says it changed.
+  function productPicker(selectEl) {
+    const noneText = selectEl.id === 'previous_model' ? 'Not set' : 'None';
+    const newText = 'Nothing: it\u2019s an all-new product';
+    selectEl.classList.add('product-picker-native');
+    const wrap = document.createElement('div');
+    wrap.className = 'product-picker';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'product-picker-input';
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.placeholder = noneText + '. Type any part of a name to search';
+    input.setAttribute('role', 'combobox');
+    input.setAttribute('aria-autocomplete', 'list');
+    input.setAttribute('aria-expanded', 'false');
+    input.setAttribute('aria-label', selectEl.id === 'previous_model' ? 'This product replaces' : 'Replaced by');
+    const clear = document.createElement('button');
+    clear.type = 'button';
+    clear.className = 'product-picker-clear';
+    clear.textContent = '\u00d7';
+    clear.setAttribute('aria-label', 'Clear this choice');
+    clear.hidden = true;
+    const list = document.createElement('div');
+    list.className = 'product-picker-list';
+    list.id = selectEl.id + '-picker-list';
+    list.setAttribute('role', 'listbox');
+    list.hidden = true;
+    input.setAttribute('aria-controls', list.id);
+    wrap.appendChild(input);
+    wrap.appendChild(clear);
+    wrap.appendChild(list);
+    selectEl.insertAdjacentElement('afterend', wrap);
+
+    let active = -1;
+    const options = () => Array.prototype.slice.call(list.querySelectorAll('.product-picker-option'));
+    const labelOf = (value) => {
+      if (!value || value === '__all__') return '';
+      if (value === NEW_LINE) return newText;
+      const p = cachedProducts.find((q) => q.slug === value);
+      return p ? p.name : value;
+    };
+    const sync = () => {
+      if (document.activeElement !== input || list.hidden) input.value = labelOf(selectEl.value);
+      clear.hidden = !selectEl.value || selectEl.value === '__all__';
+    };
+    selectEl.pickerSync = sync;
+    const close = () => {
+      list.hidden = true;
+      active = -1;
+      input.setAttribute('aria-expanded', 'false');
+      input.removeAttribute('aria-activedescendant');
+    };
+    const choose = (value) => {
+      close();
+      if (value !== selectEl.value) {
+        fillProductSelect(selectEl, value);
+        selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      sync();
+    };
+    const norm = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    // Every word typed has to be somewhere in the name or family. Best
+    // first: a name that starts with it, then names where each typed
+    // word starts or ends a word ("ci" ends "IIci"), then anywhere; the
+    // product's own family ahead of others. When some names match at the
+    // start or end of a word, the ones that only have it buried inside a
+    // word ("ci" in every "Macintosh") are left out.
+    const find = (typed) => {
+      const family = (document.getElementById('category').value || '').trim().toLowerCase();
+      const words = norm(typed).split(' ').filter(Boolean);
+      const whole = words.join(' ');
+      const out = [];
+      cachedProducts.forEach((p) => {
+        if (p.id === editingId || !p.slug) return;
+        const name = norm(p.name);
+        const hay = name + ' ' + norm(p.category);
+        const squashed = hay.replace(/ /g, '');
+        if (!words.every((w) => hay.indexOf(w) !== -1 || squashed.indexOf(w) !== -1)) return;
+        const same = (p.category || '').trim().toLowerCase() === family;
+        let score = 3;
+        if (words.length) {
+          const parts = hay.split(' ');
+          if (name === whole) score = 0;
+          else if (name.indexOf(whole) === 0) score = 1;
+          else if (words.every((w) => parts.some((t) => t.indexOf(w) === 0 || t.slice(-w.length) === w))) score = 2;
+        }
+        out.push({ p, same, score });
+      });
+      if (out.some((x) => x.score < 3)) return sorted(out.filter((x) => x.score < 3));
+      return sorted(out);
+    };
+    const sorted = (out) => {
+      out.sort((a, b) => a.score - b.score || (b.same ? 1 : 0) - (a.same ? 1 : 0) || a.p.name.localeCompare(b.p.name, undefined, { numeric: true }));
+      return out;
+    };
+    const row = (value, nameText, metaText, typed) => {
+      const opt = document.createElement('div');
+      opt.className = 'product-picker-option' + (value === (selectEl.value || '') ? ' is-current' : '');
+      opt.setAttribute('role', 'option');
+      opt.id = list.id + '-' + options().length;
+      opt.dataset.value = value;
+      const name = document.createElement('span');
+      name.className = 'product-picker-name';
+      // Each word typed, in bold where it sits in the name: at the start
+      // or end of a word if it is there, otherwise wherever it first is.
+      const lower = nameText.toLowerCase();
+      const spans = [];
+      norm(typed).split(' ').filter(Boolean).forEach((w) => {
+        let at = -1;
+        const re = /[a-z0-9]+/g;
+        let m;
+        while (at === -1 && (m = re.exec(lower))) {
+          if (m[0].indexOf(w) === 0) at = m.index;
+          else if (m[0].slice(-w.length) === w) at = m.index + m[0].length - w.length;
+        }
+        if (at === -1) at = lower.indexOf(w);
+        if (at !== -1 && !spans.some((x) => at < x[1] && at + w.length > x[0])) spans.push([at, at + w.length]);
+      });
+      spans.sort((a, b) => a[0] - b[0]);
+      let from = 0;
+      spans.forEach((x) => {
+        name.appendChild(document.createTextNode(nameText.slice(from, x[0])));
+        const hit = document.createElement('strong');
+        hit.textContent = nameText.slice(x[0], x[1]);
+        name.appendChild(hit);
+        from = x[1];
+      });
+      name.appendChild(document.createTextNode(nameText.slice(from)));
+      opt.appendChild(name);
+      if (metaText) {
+        const meta = document.createElement('span');
+        meta.className = 'product-picker-meta';
+        meta.textContent = metaText;
+        opt.appendChild(meta);
+      }
+      list.appendChild(opt);
+    };
+    const note = (text) => {
+      const n = document.createElement('div');
+      n.className = 'product-picker-note';
+      n.textContent = text;
+      list.appendChild(n);
+    };
+    const setActive = (i) => {
+      const all = options();
+      active = all.length ? Math.max(0, Math.min(i, all.length - 1)) : -1;
+      all.forEach((o, n) => { o.classList.toggle('is-active', n === active); o.setAttribute('aria-selected', n === active ? 'true' : 'false'); });
+      if (active === -1) { input.removeAttribute('aria-activedescendant'); return; }
+      input.setAttribute('aria-activedescendant', all[active].id);
+      all[active].scrollIntoView({ block: 'nearest' });
+    };
+    const draw = (typed) => {
+      list.innerHTML = '';
+      const found = find(typed);
+      const metaOf = (x) => [x.p.category || '', x.p.discontinued ? 'Discontinued' : 'On sale'].filter(Boolean).join(' \u00b7 ');
+      if (!norm(typed)) {
+        // Nothing typed: the two plain answers, then this family.
+        row('', noneText, '', '');
+        if (selectEl.id === 'previous_model') row(NEW_LINE, newText, '', '');
+        const mine = found.filter((x) => x.same);
+        mine.forEach((x) => row(x.p.slug, x.p.name, metaOf(x), ''));
+        note(mine.length ? 'Showing this product\u2019s family. Type to search every family.' : 'Type any part of a name to search every product.');
+        setActive(-1);
+      } else {
+        found.slice(0, 40).forEach((x) => row(x.p.slug, x.p.name, metaOf(x), typed));
+        if (!found.length) note('No product has \u201c' + typed.trim() + '\u201d in its name.');
+        else if (found.length > 40) note('Showing the first 40 of ' + found.length + '. Type a little more to narrow it.');
+        setActive(found.length ? 0 : -1);
+      }
+      list.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+    };
+    input.addEventListener('focus', () => { input.select(); draw(''); });
+    input.addEventListener('input', () => draw(input.value));
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        // Never the whole form: Enter picks the highlighted product.
+        e.preventDefault();
+        const all = options();
+        if (!list.hidden && all.length && active > -1) choose(all[active].dataset.value);
+        return;
+      }
+      if (e.key === 'Escape') { if (!list.hidden) { e.stopPropagation(); close(); sync(); } return; }
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      e.preventDefault();
+      if (list.hidden) { draw(''); return; }
+      setActive(active + (e.key === 'ArrowDown' ? 1 : -1));
+    });
+    input.addEventListener('blur', () => { setTimeout(() => { if (document.activeElement !== input) { close(); sync(); } }, 120); });
+    // Pressing a row must not take the cursor out of the box first.
+    list.addEventListener('mousedown', (e) => e.preventDefault());
+    list.addEventListener('click', (e) => {
+      const opt = e.target.closest('.product-picker-option');
+      if (opt) { choose(opt.dataset.value); input.blur(); }
+    });
+    clear.addEventListener('click', () => { choose(''); input.focus(); });
+    // Inside a label: a click here is for the picker, not the hidden menu.
+    wrap.addEventListener('click', (e) => e.preventDefault());
+    selectEl.addEventListener('change', sync);
+    sync();
+  }
+  productPicker(document.getElementById('previous_model'));
+  productPicker(document.getElementById('replaced_by'));
 
   function updateProductOptionsByCategory() {
     fillProductSelect(document.getElementById('replaced_by'));
