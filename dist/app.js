@@ -3127,6 +3127,9 @@
   }
 
   var heroData = null;
+  // Whether the built page's own script counted this visit towards the
+  // featured products' turns (it does when two or more take turns).
+  var featuredTurnCounted = !!heroCardsSection && heroCardsSection.querySelectorAll('[data-featured-turn]').length > 1;
   function renderHeroCards() {
     if (!heroData || !Array.isArray(heroData.products)) return;
     {
@@ -3189,13 +3192,28 @@
           })
         : '';
       // Must match homePage(): the Featured tile holds every marked
-      // product. The one showing is this visit's (the page's own script
-      // chose it before anything was drawn), kept while it still qualifies.
+      // product, one showing (the page's own script chose it before
+      // anything was drawn).
+      // Whose turn it is comes from this visit's count, read against the
+      // list as it is now: a product marked or unmarked in admin joins or
+      // leaves the turns straight away, without waiting for a rebuild.
       var showingEl = heroCardsSection.querySelector('[data-featured-turn]:not([hidden])');
       var showing = showingEl ? showingEl.getAttribute('data-featured-turn') : '';
       var cardsHtml = heroItems.map(function (i) {
         if (!i.turns || i.turns.length < 2) return featuredCardHtmlJS(i.product, i.status, products, i.role);
-        var keep = i.turns.some(function (t) { return t.product.slug === showing; }) ? showing : i.product.slug;
+        var visit = NaN;
+        try {
+          visit = parseInt(localStorage.getItem('as-featured-turn'), 10);
+          // The built page had nothing taking turns, so nothing counted
+          // this visit: count it here, once.
+          if (!featuredTurnCounted) {
+            featuredTurnCounted = true;
+            visit = isNaN(visit) ? 0 : visit + 1;
+            localStorage.setItem('as-featured-turn', String(visit));
+          }
+        } catch (e) { /* storage off: stay with the one showing */ }
+        var keep = !isNaN(visit) ? i.turns[visit % i.turns.length].product.slug
+          : i.turns.some(function (t) { return t.product.slug === showing; }) ? showing : i.product.slug;
         return i.turns.map(function (t) { return featuredCardHtmlJS(t.product, t.status, products, t.role, { hidden: t.product.slug !== keep }); }).join('');
       }).join('');
       // Must match heroFeaturedInnerHtml() in src/templates.js.
