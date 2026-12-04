@@ -1796,6 +1796,99 @@
   var searchInput = document.getElementById('search-input');
   var noResults = document.getElementById('no-results');
   var activeFilters = {};
+  // Product lines on All products: one row of line chips (iPhone, Mac,
+  // iPod...), and a line's families underneath only once it is picked.
+  // Keep in step with PRODUCT_LINES and productLine() in src/templates.js.
+  var PRODUCT_LINES_JS = [
+    ['iPhone', /^iphone/i],
+    ['iPad', /^ipad/i],
+    ['Mac', /^(imac|emac|mac( |$)|macbook|powerbook|ibook|power mac|xserve)/i],
+    ['Watch', /^apple watch/i],
+    ['AirPods', /^airpods/i],
+    ['iPod', /^ipod/i],
+    ['TV & Home', /^(apple tv|homepod|apple home|siri remote|airport|time capsule)/i],
+    ['Classic', /^(apple (1|i{1,3}(e|c|gs|\+| plus)?)( |$)|lisa|macintosh|newton|pippin|performa|quadra|centris)/i]
+  ];
+  function productLineJS(family) {
+    var name = String(family || '').trim();
+    for (var i = 0; i < PRODUCT_LINES_JS.length; i++) {
+      if (PRODUCT_LINES_JS[i][1].test(name)) return PRODUCT_LINES_JS[i][0];
+    }
+    return 'More';
+  }
+  var lineBar = document.querySelector('[data-line-bar]');
+  var activeLine = 'all';
+  function familyButtons() {
+    var bar = document.querySelector('.filter-bar[data-filter-key="category"]');
+    return bar ? Array.prototype.slice.call(bar.querySelectorAll('.filter-btn')) : [];
+  }
+  // Lights a line's chip and shows that line's families under the row
+  // (no second row for "All", or for a line with a single family).
+  function showLine(line, bringIntoView) {
+    if (!lineBar) return;
+    var chips = Array.prototype.slice.call(lineBar.querySelectorAll('.line-chip'));
+    var chip = chips.filter(function (c) { return !c.hidden && c.getAttribute('data-line') === line; })[0];
+    activeLine = chip ? line : 'all';
+    chips.forEach(function (c) {
+      var on = c.getAttribute('data-line') === activeLine;
+      c.classList.toggle('active', on);
+      c.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    if (bringIntoView && chip && lineBar.scrollWidth > lineBar.clientWidth) {
+      lineBar.scrollLeft = Math.max(0, chip.offsetLeft - lineBar.offsetLeft - 16);
+    }
+    var row = document.querySelector('[data-family-row]');
+    if (!row) return;
+    var families = 0;
+    var total = 0;
+    familyButtons().forEach(function (b) {
+      if (b.getAttribute('data-filter-value') === 'all') return;
+      var mine = b.getAttribute('data-line') === activeLine;
+      b.hidden = !mine;
+      if (!mine) return;
+      families++;
+      var n = b.querySelector('.filter-btn-count');
+      total += n ? (parseInt(n.textContent, 10) || 0) : 0;
+    });
+    var allBtn = row.querySelector('.filter-btn[data-filter-value="all"]');
+    if (allBtn) {
+      var label = allBtn.querySelector('[data-family-all-label]');
+      var count = allBtn.querySelector('.filter-btn-count');
+      if (label) label.textContent = activeLine === 'More' || activeLine === 'all' ? 'All' : 'All ' + activeLine;
+      if (count) count.textContent = String(total);
+    }
+    row.hidden = activeLine === 'all' || families < 2;
+  }
+  if (lineBar) {
+    lineBar.addEventListener('click', function (e) {
+      var chip = e.target && e.target.closest ? e.target.closest('.line-chip') : null;
+      if (!chip) return;
+      var line = chip.getAttribute('data-line');
+      // Tapping the line you're in goes back to everything.
+      if (chip.classList.contains('active')) {
+        if (line === 'all') return;
+        line = 'all';
+      }
+      activeFilters.category = 'all';
+      familyButtons().forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-filter-value') === 'all'); });
+      showLine(line);
+      if (searchInput) searchInput.value = '';
+      updateStatusBarCounts();
+      dropEmptyStatus();
+      applyFilters();
+    });
+  }
+  // Moving to a line or family with nothing in the picked status (say
+  // "Current" then iPod) goes back to "All" rather than an empty list.
+  function dropEmptyStatus() {
+    var bar = document.querySelector('.filter-bar[data-filter-key="status"]');
+    var on = bar && bar.querySelector('.filter-btn.active');
+    if (!on || on.getAttribute('data-filter-value') === 'all') return;
+    var n = on.querySelector('.filter-btn-count');
+    if (!n || parseInt(n.textContent, 10) > 0) return;
+    activeFilters.status = 'all';
+    bar.querySelectorAll('.filter-btn').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-filter-value') === 'all'); });
+  }
   // /products/?released=2026-11-13: only the products that last came out
   // that day (the homepage's "+2" beside Apple's last release). A
   // note above the list says so, with a way back to the whole list.
@@ -1852,7 +1945,7 @@
   // one-day view before the pill does its own work, so the list shows
   // what the pills say.
   document.addEventListener('click', function (e) {
-    if (!releasedFilter || !e.target || !e.target.closest || !e.target.closest('.filter-bar .filter-btn')) return;
+    if (!releasedFilter || !e.target || !e.target.closest || !e.target.closest('.filter-bar .filter-btn, .line-chip')) return;
     releasedFilter = '';
     dropReleasedFromUrl();
   }, true);
@@ -1911,6 +2004,7 @@
           var want = activeFilters[key];
           if (want !== 'all' && card.getAttribute('data-' + key) !== want) show = false;
         });
+        if (activeLine !== 'all' && productLineJS(card.getAttribute('data-category')) !== activeLine) show = false;
         if (releasedFilter && card.getAttribute('data-released') !== releasedFilter) show = false;
       }
       if (paginated) {
@@ -1954,6 +2048,11 @@
       var value = activeFilters[key];
       if (value && value !== 'all') params.set(URL_FILTER_PARAMS[key], value); else params.delete(URL_FILTER_PARAMS[key]);
     });
+    // A line on its own is ?line=Mac; a family (?family=iMac) says its
+    // line already.
+    if (lineBar) {
+      if (activeLine !== 'all' && (!activeFilters.category || activeFilters.category === 'all')) params.set('line', activeLine); else params.delete('line');
+    }
     // The search and the order too, so coming back from a product (Back,
     // or a swipe) finds the list exactly as it was left.
     var typed = searchInput ? searchInput.value.trim() : '';
@@ -1979,8 +2078,11 @@
       activeFilters[key] = want;
       bar.querySelectorAll('.filter-btn').forEach(function (b) { b.classList.toggle('active', b === hit); });
     });
-    var familyPicker = document.querySelector('[data-family-select]');
-    if (familyPicker) familyPicker.value = activeFilters.category && activeFilters.category !== 'all' ? activeFilters.category : '';
+    if (lineBar) {
+      var family = activeFilters.category;
+      showLine(family && family !== 'all' ? productLineJS(family) : (params.get('line') || 'all'), true);
+      updateStatusBarCounts();
+    }
     var allGrid = document.getElementById('grid');
     var released = params.get('released') || '';
     releasedFilter = allGrid && allGrid.getAttribute('data-mode') === 'all' && /^\d{4}-\d{2}-\d{2}$/.test(released) ? released : '';
@@ -2238,6 +2340,8 @@
     var category = activeFilters.category;
     var cards = Array.prototype.slice.call(document.querySelectorAll('#grid .card, #grid .league-row'));
     var scoped = (!category || category === 'all') ? cards : cards.filter(function (c) { return c.getAttribute('data-category') === category; });
+    if (activeLine !== 'all') scoped = scoped.filter(function (c) { return productLineJS(c.getAttribute('data-category')) === activeLine; });
+    var plain = statusBar.hasAttribute('data-plain-counts');
     var totalCount = scoped.length;
     var currentCount = scoped.filter(function (c) { return c.getAttribute('data-status') === 'current'; }).length;
     var discontinuedCount = scoped.filter(function (c) { return c.getAttribute('data-status') === 'discontinued'; }).length;
@@ -2247,7 +2351,7 @@
       var countEl = btn.querySelector('.filter-btn-count');
       if (!countEl) return;
       var count = value === 'all' ? totalCount : (value === 'current' ? currentCount : discontinuedCount);
-      countEl.textContent = '(' + count + ')';
+      countEl.textContent = plain ? String(count) : '(' + count + ')';
     });
   }
 
@@ -2279,19 +2383,23 @@
             if (key !== 'category' || value === 'all') return;
             btn.classList.remove('active');
             activeFilters[key] = 'all';
+            var allBtn = bar.querySelector('.filter-btn[data-filter-value="all"]');
+            if (allBtn) allBtn.classList.add('active');
           } else {
             bar.querySelectorAll('.filter-btn').forEach(function (b) { b.classList.remove('active'); });
             btn.classList.add('active');
             activeFilters[key] = value;
           }
-          // "All" is the reset for the whole row, not just its own group.
-          if (key === 'status' && value === 'all') {
+          // "All" is the reset for the whole row, not just its own group
+          // (not on All products, where the lines have an "All" of their own).
+          if (key === 'status' && value === 'all' && !lineBar) {
             activeFilters.category = 'all';
             var categoryBar = document.querySelector('.filter-bar[data-filter-key="category"]');
             if (categoryBar) categoryBar.querySelectorAll('.filter-btn').forEach(function (b) { b.classList.remove('active'); });
           }
           if (searchInput) searchInput.value = '';
           updateStatusBarVisibility();
+          if (lineBar) { updateStatusBarCounts(); if (key === 'category') dropEmptyStatus(); }
           applyFilters();
         });
       });
@@ -2302,32 +2410,6 @@
   wireFilterBars();
   if (isPaginatedGrid()) filtersFromUrl();
 
-  // The mobile family picker drives the same buttons the desktop chips
-  // use, so there is one source of truth for what is filtered.
-  (function familySelect() {
-    var select = document.querySelector('[data-family-select]');
-    var bar = document.querySelector('.filter-bar[data-filter-key="category"]');
-    if (!select || !bar) return;
-    select.addEventListener('change', function () {
-      var active = bar.querySelector('.filter-btn.active');
-      if (!select.value) {
-        if (active) active.click();
-        return;
-      }
-      var target = Array.prototype.find.call(bar.querySelectorAll('.filter-btn'), function (b) {
-        return b.getAttribute('data-filter-value') === select.value;
-      });
-      if (target && !target.classList.contains('active')) target.click();
-    });
-    // Keep the picker in step when a chip or the status "All" resets it.
-    document.addEventListener('click', function (e) {
-      if (!e.target.closest || !e.target.closest('.filter-btn')) return;
-      setTimeout(function () {
-        var active = bar.querySelector('.filter-btn.active');
-        select.value = active ? active.getAttribute('data-filter-value') : '';
-      }, 0);
-    });
-  })();
   var everythingBtn = document.getElementById('everything-btn');
   if (everythingBtn) {
     everythingBtn.addEventListener('click', function () {
@@ -3335,12 +3417,22 @@
         var categories = [];
         items.forEach(function (i) { if (categories.indexOf(i.product.category) === -1) categories.push(i.product.category); });
         categories.sort(function (a, b) { return a.localeCompare(b); });
-        // Must match filterBar('category', ...) in allProductsPage(): no
-        // "All" button, every category starts unselected.
-        categoryBar.innerHTML = categories.map(function (c) {
+        // Must match the family row in allProductsPage(): an "All" button,
+        // then every family, each marked with its line.
+        categoryBar.innerHTML = '<button type="button" class="filter-btn active" data-filter-value="all"><span data-family-all-label>All</span> <span class="filter-btn-count">' + items.length + '</span></button>' +
+          categories.map(function (c) {
             var count = items.filter(function (i) { return i.product.category === c; }).length;
-            return '<button class="filter-btn" data-filter-value="' + escapeHtmlJS(c) + '">' + escapeHtmlJS(c) + ' <span class="filter-btn-count">(' + count + ')</span></button>';
+            return '<button type="button" class="filter-btn" data-filter-value="' + escapeHtmlJS(c) + '" data-line="' + escapeHtmlJS(productLineJS(c)) + '">' + escapeHtmlJS(c) + ' <span class="filter-btn-count">' + count + '</span></button>';
           }).join('');
+      }
+      if (lineBar) {
+        lineBar.querySelectorAll('.line-chip').forEach(function (chip) {
+          var line = chip.getAttribute('data-line');
+          var count = line === 'all' ? items.length : items.filter(function (i) { return productLineJS(i.product.category) === line; }).length;
+          var countEl = chip.querySelector('.line-chip-count');
+          if (countEl) countEl.textContent = String(count);
+          chip.hidden = line !== 'all' && !count;
+        });
       }
       var decadeBar = document.querySelector('.filter-bar[data-filter-key="decade"]');
       if (decadeBar) {
@@ -3371,6 +3463,7 @@
         activeFilters[key] = value;
         bar.querySelectorAll('.filter-btn').forEach(function (b) { b.classList.toggle('active', b === hit); });
       });
+      if (lineBar) { showLine(activeLine); updateStatusBarCounts(); }
       applySort(true);
       applyFilters(true);
     }).catch(function () {});
