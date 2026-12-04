@@ -560,35 +560,68 @@
     // account tagged in the last week is offered but not pre-pressed
     // (see X_ACCOUNTS in facts-kit.js for why).
     let recentTags = {};
+    // The sources of the draft being edited in the composer, so its
+    // suggested tags come with it from the drafts list.
+    let composerSources = [];
     // box: where the buttons go. post(): the post as it stands.
     // setPost(text): put it back changed. context(): { text, sources,
     // link } to find suggestions from. Returns a function that redraws.
-    function tagButtons(box, post, setPost, context) {
+    // The row is always there: the accounts suggested for this post
+    // first (its sources, and anyone it names), then every other account
+    // on the list behind "More accounts". openWhenEmpty(): true to show
+    // them all straight away when nothing is suggested (the composer,
+    // once there is a post to tag).
+    function tagButtons(box, post, setPost, context, openWhenEmpty) {
       let lastKey = null;
+      let open = null;
       return function draw() {
-        const found = window.FactsKit.xTagSuggestions(context());
+        const isOn = (handle, tagged) => tagged.some((t) => t.toLowerCase() === handle.toLowerCase());
         const tagged = window.FactsKit.xTagged(post());
-        const key = found.map((f) => f.handle).join(',') + '|' + tagged.join(',').toLowerCase();
+        const suggested = window.FactsKit.xTagSuggestions(context());
+        const rest = (window.FactsKit.X_ACCOUNTS || [])
+          .filter((a) => !suggested.some((f) => f.handle === a.handle))
+          .map((a) => ({ handle: a.handle, name: a.name, why: 'other' }));
+        // One already in the post stays in view, to switch off again.
+        const found = suggested.concat(rest.filter((a) => isOn(a.handle, tagged)));
+        const others = rest.filter((a) => !isOn(a.handle, tagged));
+        const showAll = open == null ? !!(openWhenEmpty && openWhenEmpty()) && !suggested.length : open;
+        const key = found.map((f) => f.handle).join(',') + '|' + tagged.join(',').toLowerCase() + '|' + showAll;
         if (key === lastKey) return;
         lastKey = key;
         box.innerHTML = '';
-        box.hidden = !found.length;
-        if (!found.length) return;
+        box.hidden = false;
         const lead = document.createElement('span');
         lead.className = 'x-tag-lead';
-        lead.textContent = 'Tag:';
+        lead.textContent = suggested.length ? 'Suggested tags:' : 'Tag:';
         box.appendChild(lead);
-        found.forEach((f) => {
-          const on = tagged.some((t) => t.toLowerCase() === f.handle.toLowerCase());
+        const more = document.createElement('button');
+        more.type = 'button';
+        more.className = 'x-tag-more';
+        more.setAttribute('aria-expanded', showAll ? 'true' : 'false');
+        more.textContent = showAll ? 'Show fewer' : found.length ? 'More accounts (' + others.length + ')' : 'Choose accounts (' + others.length + ')';
+        more.addEventListener('click', () => { open = !showAll; lastKey = null; draw(); });
+        found.concat(showAll ? others : []).forEach((f, i) => {
+          if (i === found.length) {
+            if (found.length) {
+              const gap = document.createElement('span');
+              gap.className = 'x-tag-break';
+              box.appendChild(gap);
+              const all = document.createElement('span');
+              all.className = 'x-tag-lead';
+              all.textContent = 'Others:';
+              box.appendChild(all);
+            }
+          }
+          const on = isOn(f.handle, tagged);
           const chip = document.createElement('span');
-          chip.className = 'x-tag-chip' + (on ? ' is-on' : '');
+          chip.className = 'x-tag-chip' + (on ? ' is-on' : '') + (f.why === 'other' ? ' x-tag-chip--other' : '');
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'x-tag-btn';
           btn.setAttribute('aria-pressed', on ? 'true' : 'false');
           btn.textContent = (on ? '\u2713 ' : '+ ') + '@' + f.handle;
           const days = recentTags[f.handle.toLowerCase()];
-          btn.title = f.name + (f.why === 'named' ? ', named in the post' : ', one of its sources') + (days != null ? '. Tagged ' + (days === 0 ? 'today' : days === 1 ? 'yesterday' : days + ' days ago') : '');
+          btn.title = f.name + (f.why === 'named' ? ', named in the post' : f.why === 'other' ? ', not a source of this post' : ', one of its sources') + (days != null ? '. Tagged ' + (days === 0 ? 'today' : days === 1 ? 'yesterday' : days + ' days ago') : '');
           btn.addEventListener('click', () => {
             setPost(on ? window.FactsKit.xRemoveTag(post(), f.handle) : window.FactsKit.xAddTag(post(), f.handle));
             lastKey = null;
@@ -606,15 +639,16 @@
           chip.appendChild(see);
           box.appendChild(chip);
         });
+        if (others.length) box.appendChild(more);
         const count = window.FactsKit.xTagged(post()).length;
         const note = document.createElement('span');
         note.className = 'x-tag-note' + (count > 2 ? ' is-over' : '');
-        note.textContent = count > 2 ? 'More than two tags can look like spam to X.' : 'A tag is a credit: one or two at most.';
+        note.textContent = count > 2 ? 'More than two tags can look like spam to X.' : 'Press an account to tag it, press again to take it out. One or two at most.';
         box.appendChild(note);
       };
     }
     const drawComposerTags = tagButtons($x('x-tag-row'), () => $x('x-text').value, (t) => { $x('x-text').value = t; refresh(); },
-      () => ({ text: $x('x-text').value, link: $x('x-link-on').checked ? $x('x-link').value.trim() : '', sources: [] }));
+      () => ({ text: $x('x-text').value, link: $x('x-link-on').checked ? $x('x-link').value.trim() : '', sources: composerSources }), () => !!$x('x-text').value.trim());
     // The post's link when it goes to another site (an article being
     // shared): the card then forwards there instead of to this site.
     const outsideLink = () => {
@@ -853,6 +887,7 @@
         : window.FactsKit.xFitText(idea.text, { products: cachedProducts, link: idea.link });
       $x('x-link').value = idea.link || '';
       $x('x-link-on').checked = !!idea.link;
+      composerSources = Array.isArray(idea.sources) ? idea.sources : [];
       $x('x-card-label').value = idea.kind || 'Did you know?';
       cardLabelOwn = !!idea.kind;
       $x('x-card-source').value = '';
@@ -1062,6 +1097,7 @@
       $x('x-after').hidden = true;
       // The last post's Buffer message and draft go with it.
       composerDraft = null;
+      composerSources = [];
       $x('x-buffer-note').hidden = true;
       $x('x-buffer-when').hidden = true;
       dropPhotos();
@@ -1881,7 +1917,7 @@
         send('schedule', at);
       });
       editBtn.addEventListener('click', () => {
-        useIdea({ kind: label, text: wordsOnly(), link: d.link || '' });
+        useIdea({ kind: label, text: wordsOnly(), link: d.link || '', sources: d.sources || [] });
         // Its card comes with it, to change there.
         $x('x-card-headline').value = fields.headline;
         $x('x-card-line').value = fields.line;
