@@ -2830,6 +2830,38 @@ ${pageIntroHtml(pageContent, siteUrl, 'footer')}`;
   });
 }
 
+// Product lines: the All products page shows nine or so lines (iPhone,
+// Mac, iPod...) and a line's families only once it is picked, rather
+// than every family at once. A family joins the first line whose rule
+// its name matches; anything else lands in "More". Keep in step with
+// PRODUCT_LINES_JS and productLineJS() in public/app.js.
+const PRODUCT_LINES = [
+  { name: 'iPhone', icon: 'iPhone', test: /^iphone/i },
+  { name: 'iPad', icon: 'iPad', test: /^ipad/i },
+  { name: 'Mac', icon: 'Mac', test: /^(imac|emac|mac( |$)|macbook|powerbook|ibook|power mac|xserve)/i },
+  { name: 'Watch', icon: 'Apple Watch', test: /^apple watch/i },
+  { name: 'AirPods', icon: 'AirPods', test: /^airpods/i },
+  { name: 'iPod', icon: 'iPod', test: /^ipod/i },
+  { name: 'TV & Home', icon: 'Apple TV', test: /^(apple tv|homepod|apple home|siri remote|airport|time capsule)/i },
+  { name: 'Classic', icon: 'Classic', test: /^(apple (1|i{1,3}(e|c|gs|\+| plus)?)( |$)|lisa|macintosh|newton|pippin|performa|quadra|centris)/i },
+  { name: 'More', icon: 'More', test: null },
+];
+function productLine(family) {
+  const name = String(family || '').trim();
+  const hit = PRODUCT_LINES.find((l) => l.test && l.test.test(name));
+  return hit ? hit.name : 'More';
+}
+// The little drawings on the line chips: the built-in family shapes, so
+// the row reads as one set (families' own uploaded icons vary in style).
+const LINE_ICON_EXTRA = {
+  Classic: '<rect x="11" y="6" width="18" height="24" rx="2.5"/><rect x="14.5" y="9.5" width="11" height="9" rx="1.5"/><path d="M21 23.5h4.5"/><path d="M13 34h14"/>',
+  More: '<circle cx="12" cy="20" r="1.6"/><circle cx="20" cy="20" r="1.6"/><circle cx="28" cy="20" r="1.6"/>',
+};
+function lineIcon(key) {
+  const shape = LINE_ICON_EXTRA[key] || CATEGORY_ICONS[key] || CATEGORY_ICONS.Other;
+  return `<svg viewBox="0 0 40 40" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shape}</svg>`;
+}
+
 function allProductsPage({ items, pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
   const categories = [...new Set(items.map((i) => i.product.category))].sort((a, b) => a.localeCompare(b));
   const categoryCounts = categories.map((c) => items.filter((i) => i.product.category === c).length);
@@ -2837,30 +2869,31 @@ function allProductsPage({ items, pageContent, siteUrl, supabaseUrl, supabaseAno
     const s = i.product.discontinued ? 'discontinued' : 'current';
     return s === v;
   }).length);
+  const lines = PRODUCT_LINES.map((l) => ({ ...l, count: items.filter((i) => productLine(i.product.category) === l.name).length })).filter((l) => l.count);
   const body = items.length
     ? `
 <h1>${pageHeading(pageContent, 'All products')}</h1>
 ${pageStandardLine(pageContent, `<p class="page-intro">Everything on the site, current and discontinued, in one searchable place.</p>`)}
 ${pageIntroHtml(pageContent, siteUrl, 'intro')}
-<div class="filter-panel">
-  <div class="filter-group">
-    <span class="filter-group-label">Show</span>
-    ${filterBar('status', STATUS_VALUES, STATUS_LABELS, statusCounts, items.length, true, 'All')}
+<div class="browse-panel">
+  <div class="line-bar" data-line-bar role="group" aria-label="Product line">
+    <button type="button" class="line-chip active" data-line="all" aria-pressed="true"><span class="line-chip-name">All</span><span class="line-chip-count">${items.length}</span></button>
+    ${lines.map((l) => `<button type="button" class="line-chip" data-line="${escapeHtml(l.name)}" aria-pressed="false"><span class="line-chip-icon">${lineIcon(l.icon)}</span><span class="line-chip-name">${escapeHtml(l.name)}</span><span class="line-chip-count">${l.count}</span></button>`).join('\n    ')}
   </div>
-  <div class="filter-group">
-    <span class="filter-group-label">Category</span>
-    ${filterBar('category', categories, null, categoryCounts, items.length, false)}
-    <div class="family-select-wrap">
-      <select class="family-select" data-family-select aria-label="Filter by category">
-        <option value="">All categories</option>
-        ${categories.map((c, i) => `<option value="${escapeHtml(c)}">${escapeHtml(c)} (${categoryCounts[i]})</option>`).join('\n        ')}
-      </select>
+  <div class="family-row" data-family-row hidden>
+    <div class="filter-bar" data-filter-key="category" role="group" aria-label="Family">
+      <button type="button" class="filter-btn active" data-filter-value="all"><span data-family-all-label>All</span> <span class="filter-btn-count">${items.length}</span></button>
+      ${categories.map((c, i) => `<button type="button" class="filter-btn" data-filter-value="${escapeHtml(c)}" data-line="${escapeHtml(productLine(c))}">${escapeHtml(c)} <span class="filter-btn-count">${categoryCounts[i]}</span></button>`).join('\n      ')}
     </div>
   </div>
-</div>
-<div class="controls-row controls-row--below-filters">
-  <input type="search" id="search-input" class="search-input" placeholder="Search products…" aria-label="Search products">
-  ${sortSelect(PRODUCT_SORT_OPTIONS)}
+  <div class="browse-tools">
+    <div class="filter-bar browse-seg" data-filter-key="status" data-plain-counts role="group" aria-label="Show">
+      <button type="button" class="filter-btn active" data-filter-value="all">All <span class="filter-btn-count">${items.length}</span></button>
+      ${STATUS_VALUES.map((v, i) => `<button type="button" class="filter-btn" data-filter-value="${v}">${STATUS_LABELS[i]} <span class="filter-btn-count">${statusCounts[i]}</span></button>`).join('\n      ')}
+    </div>
+    <input type="search" id="search-input" class="search-input" placeholder="Search products…" aria-label="Search products">
+    ${sortSelect(PRODUCT_SORT_OPTIONS)}
+  </div>
 </div>
 <h2 id="sort-heading" class="sort-heading">Coming soon first, then the longest waits, discontinued last</h2>
 <p id="no-results" class="page-intro" style="display:none;">No products match your search.</p>

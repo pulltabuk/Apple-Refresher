@@ -2342,76 +2342,9 @@ body.is-admin .site-search { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .post-composer { animation: none; } }
 
-/* All Products / Discontinued filters.
-   Two labelled groups in brand colours. Every chip is visible at once,
-   wrapping onto a second line when needed rather than hiding off the
-   edge of the screen. On phones the families become a single picker. */
-.filter-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin: 1rem 0 1.5rem;
-  padding: 16px 18px;
-  background: var(--accent-bg);
-  border: 1px solid #efd9c7;
-  border-radius: 14px;
-}
-.filter-group { display: flex; align-items: flex-start; gap: 12px; }
-.filter-group-label {
-  flex: 0 0 64px;
-  padding-top: 7px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--accent-dark);
-}
-.filter-panel .filter-bar { display: flex; flex-wrap: wrap; gap: 7px; margin: 0; }
-.filter-panel .filter-btn {
-  background: #fff;
-  border: 1px solid var(--accent);
-  color: var(--accent-dark);
-  font-size: 13px;
-  font-weight: 600;
-  padding: 6px 13px;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-.filter-panel .filter-btn:hover { background: var(--accent); color: #fff; }
-.filter-panel .filter-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-.filter-panel .filter-btn.active .filter-btn-count,
-.filter-panel .filter-btn:hover .filter-btn-count { color: rgba(255, 255, 255, 0.85); }
-.filter-panel .filter-btn-count { color: var(--accent); font-weight: 500; }
-.filter-panel .filter-btn:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 2px; }
-
-.family-select-wrap { display: none; flex: 1; }
-.family-select {
-  width: 100%;
-  padding: 11px 40px 11px 14px;
-  font: inherit;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--accent-dark);
-  background-color: #fff;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239c4009' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 14px center;
-  background-size: 17px;
-  border: 1px solid var(--accent);
-  border-radius: 999px;
-  -webkit-appearance: none;
-  appearance: none;
-}
-
 /* The decade filter on the Discontinued page gets the same treatment */
 .filter-bar[data-filter-key="decade"] { display: flex; flex-wrap: wrap; gap: 7px; }
 
-@media (max-width: 700px) {
-  .filter-panel { padding: 14px; gap: 10px; }
-  .filter-group { flex-direction: column; gap: 6px; }
-  .filter-group-label { flex: none; padding-top: 0; }
-  .filter-panel .filter-bar[data-filter-key="category"] { display: none; }
-  .family-select-wrap { display: block; width: 100%; }
-}
 
 /* The first group needs no rule above it, and Current reads as the live
    set, so it takes the brand colour while Discontinued stays muted. */
@@ -2889,13 +2822,6 @@ main:has(> .intro-hero) { padding-bottom: 1.75rem; }
   .intro-hero-cards .card--featured .card-name-row img { width: 72px; height: 72px; }
   .intro-hero-cards .card--featured .card-name { font-size: 32px; line-height: 1.15; }
 }
-/* Category filter: pills lined up in even columns, name left, count right */
-@media (min-width: 701px) { .filter-panel .filter-bar[data-filter-key="category"] { display: grid; } }
-.filter-panel .filter-bar[data-filter-key="category"] { flex: 1; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 7px; }
-.filter-panel .filter-bar[data-filter-key="category"] .filter-btn { justify-content: space-between; width: 100%; box-sizing: border-box; white-space: nowrap; }
-/* Products: search and sort sit under the filter pills, just above the tiles */
-.controls-row--below-filters { margin: 0 0 1.25rem; }
-
 /* Homepage: under the waiting list, one centred pill to every product.
    Computers drop the row of category pills (phones keep the picker). */
 .see-all.overdue-more { margin: 1.25rem 0 0; }
@@ -5173,3 +5099,155 @@ button.x-sched-tool { width: 34px; padding: 0; font-size: 18px; line-height: 1; 
 .callout-head .callout-label { margin: 0; }
 .callout-head .jump-pill { margin-left: 0; }
 @media (prefers-reduced-motion: reduce) { .jump-pill:hover { transform: none; } }
+
+/* All products: one card to browse by. A row of product lines (iPhone,
+   Mac, iPod...), the picked line's families underneath, then one row
+   for show / search / sort. Forty-odd family pills at once was a wall. */
+.browse-panel {
+  margin: 1rem 0 1.25rem;
+  padding: 14px 16px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: 0 6px 20px rgba(20, 33, 61, 0.06);
+}
+.line-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+.line-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 4px 11px 4px 4px;
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.line-chip[hidden] { display: none; }
+.line-chip[data-line="all"] { padding: 4px 15px; }
+.line-chip-icon {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  background: var(--accent-bg);
+  color: var(--accent-dark);
+}
+/* The numbers ride along on phones, where the row is swiped; on a
+   computer the ten chips only fit one row without them, and the count
+   for the picked line shows in the row underneath. */
+.line-chip-count { display: none; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.line-chip:hover { border-color: var(--accent); }
+.line-chip.active { background: var(--navy); border-color: var(--navy); color: #fff; }
+.line-chip.active .line-chip-count { color: rgba(255, 255, 255, 0.72); }
+.line-chip.active .line-chip-icon { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.line-chip:focus-visible,
+.browse-panel .filter-btn:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 2px; }
+
+.family-row { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.family-row[hidden] { display: none; }
+.family-row .filter-bar { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; }
+.family-row .filter-btn {
+  flex: none;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  background: #faf8f3;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+.family-row .filter-btn[hidden] { display: none; }
+.family-row .filter-btn .filter-btn-count { color: var(--text-secondary); font-weight: 500; opacity: 1; }
+.family-row .filter-btn:hover { background: var(--accent-bg); border-color: var(--accent); color: var(--accent-dark); }
+.family-row .filter-btn:hover .filter-btn-count { color: var(--accent-dark); }
+.family-row .filter-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.family-row .filter-btn.active .filter-btn-count { color: rgba(255, 255, 255, 0.82); }
+
+.browse-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.browse-seg.filter-bar {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 0;
+  margin: 0;
+  padding: 3px;
+  border-radius: 999px;
+  background: #f1efe9;
+}
+.browse-seg .filter-btn {
+  padding: 7px 14px;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.browse-seg .filter-btn .filter-btn-count { color: inherit; font-weight: 500; opacity: 0.75; }
+.browse-seg .filter-btn:hover { background: rgba(255, 255, 255, 0.6); color: var(--text); }
+.browse-seg .filter-btn.active,
+.browse-seg .filter-btn.active:hover { background: #fff; color: var(--text); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14); }
+.browse-tools .search-input {
+  flex: 1 1 220px;
+  max-width: none;
+  padding: 9px 15px;
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+}
+.browse-tools .sort-select { border: 1.5px solid var(--border); border-radius: 999px; padding: 9px 14px; }
+.browse-tools .search-input:focus,
+.browse-tools .sort-select:focus { border-color: var(--accent); outline: none; }
+
+@media (max-width: 700px) {
+  .browse-panel { padding: 12px; border-radius: 16px; }
+  /* Lines and families each stay on one row you swipe along, fading at
+     the right edge to show there is more. */
+  .line-bar,
+  .family-row .filter-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 0 -12px;
+    padding: 0 30px 0 12px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent);
+  }
+  .line-bar::-webkit-scrollbar,
+  .family-row .filter-bar::-webkit-scrollbar { display: none; }
+  .line-bar { gap: 8px; }
+  .line-chip { gap: 7px; min-height: 44px; padding: 4px 13px 4px 5px; }
+  .line-chip[data-line="all"] { padding: 4px 16px; }
+  .line-chip-icon { width: 30px; height: 30px; }
+  .line-chip-count { display: inline; }
+  .family-row { margin-top: 10px; padding-top: 10px; }
+  .family-row .filter-bar { gap: 6px; }
+  .family-row .filter-btn { min-height: 40px; padding: 6px 13px; font-size: 13px; }
+  .browse-tools { gap: 8px; margin-top: 10px; }
+  .browse-seg.filter-bar { display: flex; width: 100%; box-sizing: border-box; }
+  .browse-seg .filter-btn { flex: 1 1 auto; justify-content: center; min-height: 40px; padding: 7px 8px; }
+  .browse-tools .search-input { flex: 1 1 0; width: auto; min-width: 0; }
+  .browse-tools .sort-select-wrap { flex: 0 0 40%; width: auto; min-width: 0; }
+  .browse-tools .sort-select { width: 100%; min-width: 0; }
+}
+/* A tablet (touch, wider than a phone): the lines are one swiped row too. */
+@media (min-width: 701px) and (hover: none) {
+  .line-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-right: 30px;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent);
+  }
+  .line-bar::-webkit-scrollbar { display: none; }
+}
