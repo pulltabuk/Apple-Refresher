@@ -915,11 +915,14 @@
 
     // The header shows a magnifying glass; the field opens when it is
     // pressed (computers and phones alike), and closes on its own X,
-    // Escape, or a click elsewhere while it is empty.
+    // Escape, or a click anywhere else.
     var searchToggleBtn = document.getElementById('search-toggle');
     var searchCloseBtn = siteSearchForm.querySelector('.site-search-close');
     function setSearchOpen(open, refocus) {
       siteSearchForm.classList.toggle('is-open', open);
+      // The bar's links step aside while the field is open (computers).
+      var bar = siteSearchForm.closest('.site-header');
+      if (bar) bar.classList.toggle('search-open', open);
       if (searchToggleBtn) searchToggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
       if (open) {
         var nav = document.getElementById('site-nav');
@@ -950,7 +953,7 @@
       document.addEventListener('click', function (e) {
         if (!siteSearchForm.classList.contains('is-open')) return;
         if (siteSearchForm.contains(e.target) || searchToggleBtn.contains(e.target)) return;
-        if (!siteSearchInput.value.trim()) setSearchOpen(false, false);
+        setSearchOpen(false, false);
       });
     }
 
