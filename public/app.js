@@ -923,17 +923,18 @@
       var wasOpen = siteSearchForm.classList.contains('is-open');
       if (searchClosing) { clearTimeout(searchClosing); searchClosing = null; }
       siteSearchForm.classList.remove('is-closing');
-      // On a computer the field fades away while the links fade back in,
-      // rather than vanishing; it leaves the page once that is done.
+      // The field draws back to the glass (site-search-close in
+      // styles.css) rather than vanishing; it leaves the page once that
+      // is done. The times match the animations there.
       var gently = !open && wasOpen && window.matchMedia &&
-        window.matchMedia('(min-width: 861px)').matches &&
         !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var closeMs = gently && window.matchMedia('(min-width: 861px)').matches ? 340 : 280;
       if (gently) {
         siteSearchForm.classList.add('is-closing');
         searchClosing = setTimeout(function () {
           searchClosing = null;
           siteSearchForm.classList.remove('is-open', 'is-closing');
-        }, 200);
+        }, closeMs);
       } else {
         siteSearchForm.classList.toggle('is-open', open);
       }
