@@ -5441,3 +5441,42 @@ body.is-admin .search-toggle { display: none; }
 }
 .admin-thumb .admin-thumb-move-btn:hover:not([disabled]) { border-color: var(--accent); color: var(--accent-dark); background: var(--accent-bg); }
 .admin-thumb .admin-thumb-move-btn[disabled] { opacity: 0.3; cursor: default; }
+
+/* Admin, X posts: the heading at the top chooses what the page shows:
+   the drafts to review, the composer, or what is scheduled. */
+.x-views-head { margin: 0 0 18px; }
+.x-views-title { margin: 0 0 10px; font-size: 17px; }
+.x-views { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.x-view-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 12px 14px;
+  border: 1px solid #e5ded2;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+.x-view-btn:hover { border-color: var(--accent); }
+.x-view-btn.active { border-color: var(--accent); background: var(--accent-bg); box-shadow: inset 0 0 0 1px var(--accent); }
+.x-view-name { font-size: 15px; font-weight: 700; }
+.x-view-btn.active .x-view-name { color: var(--accent-dark); }
+.x-view-sub { font-size: 12.5px; color: var(--text-secondary); line-height: 1.35; }
+.x-views-head .x-intro { margin: 10px 0 0; }
+#tab-x [data-x-panel][hidden] { display: none; }
+#tab-x .x-compose { margin-top: 0; }
+.x-buffer-when-note { flex: 1 1 100%; }
+.x-buffer-when-note:empty { display: none; }
+/* Send buttons: Post to X and Post now on Buffer each on a row of their
+   own, the other two side by side. */
+.x-actions--send .admin-btn#x-buffer-now-btn { flex: 1 0 100%; }
+@media (max-width: 640px) {
+  .x-views { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .x-view-btn { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 10px; padding: 11px 14px; }
+  .x-view-sub { text-align: right; }
+}

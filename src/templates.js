@@ -4606,9 +4606,26 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
   </div>
 
   <div id="tab-x" class="admin-tab-panel" style="display:none;">
-    <p class="admin-hint x-intro">Posts for the Apple Sunset X account only. Nothing here is saved or shown on the website.</p>
+    <div class="x-views-head">
+      <h3 class="x-views-title">X posts: what would you like to do?</h3>
+      <div class="x-views" role="tablist" aria-label="X posts">
+        <button type="button" class="x-view-btn active" role="tab" aria-selected="true" aria-controls="x-drafts" data-x-view="drafts">
+          <span class="x-view-name">Review drafts</span>
+          <span class="x-view-sub" id="x-view-drafts-sub">Made for you each morning</span>
+        </button>
+        <button type="button" class="x-view-btn" role="tab" aria-selected="false" aria-controls="x-compose" data-x-view="compose">
+          <span class="x-view-name">Create a post</span>
+          <span class="x-view-sub">Write your own, or start from an idea</span>
+        </button>
+        <button type="button" class="x-view-btn" role="tab" aria-selected="false" aria-controls="x-sched" data-x-view="sched">
+          <span class="x-view-name">Scheduled</span>
+          <span class="x-view-sub" id="x-view-sched-sub">Waiting in Buffer to go out</span>
+        </button>
+      </div>
+      <p class="admin-hint x-intro">Posts for the Apple Sunset X account only. Nothing here is saved or shown on the website.</p>
+    </div>
 
-    <section class="x-sched" id="x-sched" aria-labelledby="x-sched-title">
+    <section class="x-sched" id="x-sched" data-x-panel="sched" aria-labelledby="x-sched-title" hidden>
       <div class="x-sched-top">
         <div class="x-sched-head">
           <h3 class="x-sched-title" id="x-sched-title">Scheduled on X</h3>
@@ -4622,7 +4639,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
       <div class="x-sched-body" id="x-sched-body"></div>
     </section>
 
-    <section class="x-drafts" id="x-drafts" aria-labelledby="x-drafts-title">
+    <section class="x-drafts" id="x-drafts" data-x-panel="drafts" aria-labelledby="x-drafts-title">
       <div class="x-drafts-head">
         <h3 class="admin-form-section" id="x-drafts-title">Drafts to review</h3>
         <button type="button" id="x-drafts-make" class="admin-btn admin-btn--small">Make drafts now</button>
@@ -4631,7 +4648,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
       <div id="x-drafts-list" class="x-drafts-list"></div>
     </section>
 
-    <div class="x-compose">
+    <div class="x-compose" id="x-compose" data-x-panel="compose" hidden>
       <div class="x-compose-main">
         <section class="x-step" aria-labelledby="x-step-1">
           <h3 class="x-step-title" id="x-step-1"><span class="x-step-num">1</span>Start from</h3>
@@ -4754,12 +4771,14 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
           <p id="x-over" class="x-over" hidden><span id="x-over-text"></span> <button type="button" id="x-over-tags" class="admin-btn admin-btn--small">Remove the hashtags</button></p>
           <div class="x-actions x-actions--send">
             <button type="button" id="x-post-btn" class="admin-btn admin-btn--primary">Post to X</button>
+            <button type="button" id="x-buffer-now-btn" class="admin-btn">Post now on Buffer</button>
             <button type="button" id="x-buffer-queue-btn" class="admin-btn">Add to Buffer queue</button>
             <button type="button" id="x-buffer-schedule-btn" class="admin-btn">Schedule in Buffer&hellip;</button>
           </div>
           <div id="x-buffer-when" class="x-buffer-when" hidden>
             <input type="datetime-local" id="x-buffer-at" aria-label="When to post">
             <button type="button" id="x-buffer-at-btn" class="admin-btn admin-btn--primary">Schedule</button>
+            <span class="admin-hint x-buffer-when-note" aria-live="polite"></span>
           </div>
           <p id="x-buffer-note" class="admin-hint" hidden></p>
           <p id="x-photos-send-note" class="admin-hint" hidden>Your photos go out with the two Buffer buttons. &ldquo;Post to X&rdquo; can&rsquo;t carry pictures: add them in X once it opens.</p>
