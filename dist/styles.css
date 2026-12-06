@@ -1236,13 +1236,15 @@ label.admin-btn { cursor: pointer; color: #fff; }
   display: flex; align-items: center; justify-content: center; padding: 0;
   border: none; background: rgba(255, 255, 255, 0.9); color: #1a1a1a; cursor: pointer;
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.14);
-  opacity: 0; transition: opacity 200ms ease, transform 200ms ease;
+  transition: opacity 200ms ease, background-color 150ms ease;
 }
 .gp-arrow svg { width: 20px; height: 20px; }
 .gp-arrow--prev { left: 12px; }
 .gp-arrow--next { right: 12px; }
-.gp-viewport:hover .gp-arrow:not(:disabled), .gp-arrow:focus-visible { opacity: 1; }
-.gp-arrow:disabled { opacity: 0 !important; pointer-events: none; }
+/* Always in view (not only while the mouse is over the photo). At the
+   first or last photo the arrow stays, greyed out, and does nothing. */
+.gp-arrow:hover { background: #fff; }
+.gp-arrow[aria-disabled="true"] { opacity: 0.45; cursor: default; box-shadow: none; }
 @media (hover: none) { .gp-arrow { display: none; } }
 
 .gp-footer { display: flex; align-items: center; gap: 14px; margin-top: 14px; }
@@ -1298,7 +1300,7 @@ label.admin-btn { cursor: pointer; color: #fff; }
 .gp-viewer-arrow svg { width: 22px; height: 22px; }
 .gp-viewer-arrow--prev { left: 20px; }
 .gp-viewer-arrow--next { right: 20px; }
-.gp-viewer-arrow:disabled { visibility: hidden; }
+.gp-viewer-arrow[aria-disabled="true"] { cursor: default; }
 @media (hover: none) { .gp-viewer-arrow { display: none; } }
 .gp-progress--viewer {
   position: absolute; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom)); width: min(240px, 50vw);
@@ -1308,7 +1310,9 @@ label.admin-btn { cursor: pointer; color: #fff; }
 .gp-viewer--open .gp-viewer-counter,
 .gp-viewer--open .gp-viewer-arrow,
 .gp-viewer--open .gp-progress--viewer { opacity: calc(var(--gp-dim)); }
-.gp-viewer--zoomed .gp-viewer-arrow, .gp-viewer--zoomed .gp-progress--viewer, .gp-viewer--zoomed .gp-viewer-counter { opacity: 0; }
+.gp-viewer--open .gp-viewer-arrow[aria-disabled="true"] { opacity: calc(var(--gp-dim) * 0.3); }
+.gp-viewer--zoomed .gp-viewer-arrow, .gp-viewer--zoomed .gp-viewer-arrow[aria-disabled="true"], .gp-viewer--zoomed .gp-progress--viewer, .gp-viewer--zoomed .gp-viewer-counter { opacity: 0; }
+.gp-viewer--zoomed .gp-viewer-arrow { pointer-events: none; }
 .gallery-photo-copyright { margin-top: 1.5rem; padding: 1.25rem 0; border-top: 1px solid var(--border); text-align: center; }
 .gallery-photo-copyright p { font-size: 13px; color: var(--text-secondary); margin: 0 0 12px; }
 .gallery-photo-nav {
