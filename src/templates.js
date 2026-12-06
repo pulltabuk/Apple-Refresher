@@ -4130,6 +4130,7 @@ function datePrecisionFieldHtml(prefix, label, hint) {
 
 function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
   const body = `
+<script>if (window.parent !== window) document.documentElement.classList.add('admin-embed');</script>
 <h1>Admin</h1>
 
 <section id="login-section">
@@ -4770,6 +4771,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
           <p id="x-link-note" class="admin-hint" hidden></p>
           <p id="x-over" class="x-over" hidden><span id="x-over-text"></span> <button type="button" id="x-over-tags" class="admin-btn admin-btn--small">Remove the hashtags</button></p>
           <div class="x-actions x-actions--send">
+            <button type="button" id="x-share-btn" class="admin-btn admin-btn--primary" hidden>Share to X with card</button>
             <button type="button" id="x-post-btn" class="admin-btn admin-btn--primary">Post to X</button>
             <button type="button" id="x-buffer-now-btn" class="admin-btn">Post now on Buffer</button>
             <button type="button" id="x-buffer-queue-btn" class="admin-btn">Add to Buffer queue</button>
@@ -5019,60 +5021,8 @@ ${supabaseUrl ? `<link rel="preconnect" href="${escapeHtml(supabaseUrl)}" crosso
 
   <section id="up-x" hidden>
     <button type="button" id="up-x-back" class="up-back-link" hidden>&lsaquo; Back to Did you know?</button>
-    <p class="up-muted up-home-intro">Posts for the Apple Sunset X account only. Nothing here goes on the website.</p>
-    <div class="up-card">
-      <button type="button" id="up-x-ideas" class="gallery-action gallery-action--primary gallery-action--block">Ideas from my data</button>
-      <div id="up-x-idea-list" class="up-fact-list"></div>
-      <textarea id="up-x-topic" class="up-fact-edit up-fact-edit--short" placeholder="Or an idea for Claude, e.g. the first iPod" aria-label="Idea for Claude"></textarea>
-      <button type="button" id="up-x-claude" class="gallery-action gallery-action--block">Write with Claude</button>
-      <p class="up-hint" id="up-x-claude-note"></p>
-      <textarea id="up-x-claude-request" class="up-fact-edit" rows="5" readonly hidden aria-label="The request for Claude"></textarea>
-    </div>
-    <div class="up-card">
-      <h2>Your post</h2>
-      <textarea id="up-x-text" class="up-fact-edit" placeholder="Write or paste your post here" aria-label="Your post"></textarea>
-      <label class="up-check"><input type="checkbox" id="up-x-tags" checked> Add hashtags</label>
-      <label class="up-check"><input type="checkbox" id="up-x-link-on"> Add a link</label>
-      <input type="url" id="up-x-link" class="up-search" placeholder="https://applesunset.com/" autocomplete="off" aria-label="Link">
-      <label class="up-check"><input type="checkbox" id="up-x-card-on" checked> Add a card image</label>
-      <img id="up-x-card" class="up-fact-preview up-x-card-img" alt="The card image" hidden>
-      <p class="up-hint up-hint--error" id="up-x-card-note" hidden></p>
-      <details class="up-x-card-edit" id="up-x-card-edit">
-        <summary class="gallery-action gallery-action--block">Edit the card</summary>
-        <div class="up-x-card-fields" id="up-x-card-fields">
-          <span class="up-label">Card heading <span class="up-hint">the small line at the top, picked from your post (e.g. On this day, Launch day, Did you know?) until you type your own</span></span>
-          <input type="text" id="up-x-card-label" class="up-search" value="Did you know?" autocomplete="off" aria-label="Card heading">
-          <span class="up-label">Card title <span class="up-hint">optional, above the headline, e.g. iPhone 16</span></span>
-          <input type="text" id="up-x-card-title" class="up-search" autocomplete="off" maxlength="40" aria-label="Card title">
-          <span class="up-label">Card icon <span class="up-hint">what is this post about? Tap one. The Apple Sunset logo always sits small in the corner.</span></span>
-          <select id="up-x-card-icon" hidden><option value="auto">Automatic</option></select>
-          <div class="icon-picker" id="up-x-card-icon-picker"></div>
-          <p class="up-hint icon-picker-auto" id="up-x-card-icon-auto"></p>
-          <input type="text" id="up-x-card-emoji" class="up-search" autocomplete="off" maxlength="16" placeholder="Or type or paste any other emoji" aria-label="Any other emoji for the card">
-          <span class="up-label">Card headline <span class="up-hint">the large text, e.g. 1,433 days. Leave empty for none.</span></span>
-          <input type="text" id="up-x-card-headline" class="up-search" autocomplete="off" maxlength="60" aria-label="Card headline">
-          <span class="up-label">Card line <span class="up-hint">the smaller text below it</span></span>
-          <textarea id="up-x-card-line" class="up-fact-edit up-fact-edit--short" aria-label="Card line"></textarea>
-        </div>
-      </details>
-      <div class="up-x-preview-head">
-        <p class="up-hint">How it will look on X (you can edit it here):</p>
-        <button type="button" id="up-x-preview-reset" class="gallery-action" hidden>Reset</button>
-      </div>
-      <textarea id="up-x-preview" class="up-fact-edit up-x-preview" placeholder="Your post will appear here." aria-label="The post as it will look on X"></textarea>
-      <div class="up-x-emoji-row" id="up-x-emoji-row"><button type="button" class="up-x-emoji" data-emoji="🍎" aria-label="Add 🍎">🍎</button><button type="button" class="up-x-emoji" data-emoji="📱" aria-label="Add 📱">📱</button><button type="button" class="up-x-emoji" data-emoji="💻" aria-label="Add 💻">💻</button><button type="button" class="up-x-emoji" data-emoji="⌚" aria-label="Add ⌚">⌚</button><button type="button" class="up-x-emoji" data-emoji="🎧" aria-label="Add 🎧">🎧</button><button type="button" class="up-x-emoji" data-emoji="📅" aria-label="Add 📅">📅</button><button type="button" class="up-x-emoji" data-emoji="⏳" aria-label="Add ⏳">⏳</button><button type="button" class="up-x-emoji" data-emoji="🎉" aria-label="Add 🎉">🎉</button><button type="button" class="up-x-emoji" data-emoji="🔥" aria-label="Add 🔥">🔥</button><button type="button" class="up-x-emoji" data-emoji="👀" aria-label="Add 👀">👀</button><button type="button" class="up-x-emoji" data-emoji="🤔" aria-label="Add 🤔">🤔</button><button type="button" class="up-x-emoji" data-emoji="💯" aria-label="Add 💯">💯</button><button type="button" class="up-x-emoji" data-emoji="🚀" aria-label="Add 🚀">🚀</button><button type="button" class="up-x-emoji" data-emoji="✨" aria-label="Add ✨">✨</button><button type="button" class="up-x-emoji" data-emoji="👇" aria-label="Add 👇">👇</button></div>
-      <p class="up-hint" id="up-x-preview-note" hidden>Edited by hand, so the boxes above no longer change it. Reset rebuilds it from them.</p>
-      <p class="up-fact-count" id="up-x-count"></p>
-      <p class="up-hint" id="up-x-link-note" hidden></p>
-      <div class="up-fact-actions">
-        <button type="button" id="up-x-share" class="gallery-action gallery-action--primary gallery-action--wide">Share to X with card</button>
-        <button type="button" id="up-x-post" class="gallery-action">Post text only</button>
-        <button type="button" id="up-x-copy" class="gallery-action">Copy text</button>
-      </div>
-      <p id="up-x-over" class="up-x-over" hidden><span id="up-x-over-text"></span> <button type="button" id="up-x-over-tags" class="gallery-action">Remove the hashtags</button></p>
-      <p class="up-hint" id="up-x-note">Share to X with card opens the share sheet: pick X and the card and text go in together. If the text doesn’t appear in X, it’s been copied, so just paste it.</p>
-      <button type="button" id="up-x-done" class="gallery-action gallery-action--block">Done: clear and go back</button>
-    </div>
+    <p class="up-muted" id="up-x-loading">Loading X posts&hellip;</p>
+    <iframe id="up-x-frame" class="up-x-frame" title="X posts"></iframe>
   </section>
 
   <section id="up-products" hidden>

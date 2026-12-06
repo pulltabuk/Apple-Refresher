@@ -843,378 +843,59 @@
   $('up-go-x').addEventListener('click', openXPosts);
   $('up-go-events').addEventListener('click', () => openEvents());
 
-  // --- X posts: for the X account only, nothing is saved or published on
-  // the site. Ideas come from the products; the card goes to the X app
-  // through the share sheet.
-  let xIdeas = [];
-  let xShown = 0;
-  let xCardFile = null;
-  let xCardTimer = null;
-
-  // Post to X carries the card as the link's preview (see xCardLink in
-  // facts-kit.js), so the card is saved to storage once the wording
-  // settles, and Post to X waits for it. The share sheet attaches the
-  // image itself, so it keeps the plain link.
-  let xCardKey = null;
-  let xCardFor = '';
-  let xUploadTimer = null;
-  let xProductsLoading = false;
-  // The card's headline and line: guessed from the post until either is
-  // typed in, then exactly what was typed.
-  let xCardFieldsOwn = false;
-  // The card's heading ("On this day", "Launch day"): picked from the
-  // post until it's typed or an idea brings its own.
-  let xCardLabelOwn = false;
-  const xCardFields = () => ({
-    headline: $('up-x-card-headline').value,
-    line: $('up-x-card-line').value,
-    title: $('up-x-card-title').value,
-    icon: $('up-x-card-emoji').value.trim() || $('up-x-card-icon').value,
-  });
-  function xGuessCardFields() {
-    // "Automatic" says which icon it will use.
-    const text = $('up-x-text').value.trim();
-    $('up-x-card-icon-auto').textContent = text ? 'Auto uses: ' + window.FactsKit.cardAutoIconName(text) : '';
-    if (xCardFieldsOwn && xCardLabelOwn) return;
-    // A post linking to a product's page is about that product: its name
-    // is the card's title when the words don't give one.
-    const linkNow = $('up-x-link-on').checked ? $('up-x-link').value.trim() : '';
-    const linkedTo = linkNow ? allProducts.find((p) => p.slug && linkNow.indexOf('/products/' + p.slug + '/') !== -1) : null;
-    const guess = window.FactsKit.cardGuess(text, { about: linkedTo ? linkedTo.name : '' });
-    if (!xCardLabelOwn) $('up-x-card-label').value = text ? guess.label : 'Did you know?';
-    if (xCardFieldsOwn) return;
-    $('up-x-card-headline').value = guess.headline;
-    $('up-x-card-line').value = guess.line;
-    $('up-x-card-title').value = guess.title;
-  }
-  // The X box: built from the fields until it's edited by hand.
-  let xPreviewOwn = false;
-  const xPostBox = () => $('up-x-preview').value.trim();
-  // For the share sheet, which attaches the card itself: the box with
-  // its card link turned back into the plain page link.
-  const xShareText = () => xPostBox().replace(/\/c\/[0-9a-z]+\//gi, '/');
-  const xCardSig = () => ($('up-x-card-label').value.trim() || 'Did you know?') + '\n' + $('up-x-text').value.trim() + '\n' + JSON.stringify(xCardFields());
-  const xWantsCard = () => $('up-x-card-on').checked && !!$('up-x-text').value.trim();
-  const xCardReady = () => !xWantsCard() || (xCardKey && xCardFor === xCardSig());
-
-  function xFullText(withCardLink) {
-    const link = $('up-x-link-on').checked ? $('up-x-link').value.trim() : '';
-    return window.FactsKit.xPostText($('up-x-text').value, {
-      hashtags: $('up-x-tags').checked,
-      products: allProducts,
-      link: withCardLink && xWantsCard() && xCardReady() && xCardLinkOk ? window.FactsKit.xCardLink(window.location.origin, xCardKey, link) : link,
+  // --- X posts: the admin's own X posts page, shown here in a frame, so
+  // the phone and the computer are always the same: the drafts to review,
+  // the composer, and what is scheduled in Buffer. A fact or an event from
+  // another screen is handed over to its composer.
+  const xFrame = $('up-x-frame');
+  let xFrameReady = null;
+  function xLoadFrame() {
+    if (xFrameReady) return xFrameReady;
+    xFrameReady = new Promise((resolve) => {
+      xFrame.addEventListener('load', () => {
+        const win = xFrame.contentWindow;
+        const doc = xFrame.contentDocument;
+        // As tall as its page, so this screen scrolls as one.
+        const fit = () => { xFrame.style.height = Math.max(320, Math.ceil(doc.body.getBoundingClientRect().height)) + 'px'; };
+        try { new ResizeObserver(fit).observe(doc.body); } catch (err) { setInterval(fit, 500); }
+        fit();
+        // Ready once the admin is signed in with the products loaded (or,
+        // failing that, after a while: it then shows whatever it has).
+        let tries = 0;
+        const wait = setInterval(() => {
+          tries++;
+          const ready = win.AdminX && doc.documentElement.hasAttribute('data-admin-ready');
+          if (!ready && tries < 80) return;
+          clearInterval(wait);
+          $('up-x-loading').hidden = true;
+          xFrame.classList.add('is-ready');
+          fit();
+          resolve(ready ? win.AdminX : null);
+        }, 150);
+      }, { once: true });
+      xFrame.src = '/admin/?app=x#x';
     });
+    return xFrameReady;
   }
 
-  let xCardLinkOk = false;
-  function xPrepareCard() {
-    clearTimeout(xUploadTimer);
-    if (!xWantsCard() || xCardReady()) return;
-    const sig = xCardSig();
-    xUploadTimer = setTimeout(async () => {
-      const label = $('up-x-card-label').value.trim() || 'Did you know?';
-      const key = await window.FactsKit.uploadXCard(client, $('up-x-text').value.trim(), label, xCardFields());
-      if (sig !== xCardSig()) return;
-      // Open the card link the way X will before it's used.
-      const check = key ? await window.FactsKit.checkXCardLink(window.location.origin, key) : { ok: false, reason: 'the card didn\u2019t save' };
-      if (sig !== xCardSig()) return;
-      xCardKey = key || 'none';
-      xCardFor = sig;
-      xCardLinkOk = check.ok;
-      const note = $('up-x-link-note');
-      note.hidden = false;
-      note.classList.toggle('up-hint--error', !check.ok);
-      note.textContent = check.ok
-        ? 'Card link checked: it opens and shows the card on X.'
-        : 'The card link isn\u2019t working (' + check.reason + '), so Post to X uses the plain link. Share to X with card still attaches the card.';
-      $('up-x-post').textContent = 'Post to X';
-      xRefresh();
-    }, 900);
-  }
-
-  let xCardProductsAsked = false;
-  function xRefresh() {
-    const text = $('up-x-text').value.trim();
-    // The card's guess names the product, which needs the product list:
-    // guess again once it has arrived.
-    if (text && !xCardProductsAsked) {
-      xCardProductsAsked = true;
-      window.FactsKit.ensureCardProducts().then(() => { if (!xCardFieldsOwn) xRefresh(); });
-    }
-    // The product list gives the product's family hashtag (#iPhone).
-    if (text && !allProducts.length && !xProductsLoading) {
-      xProductsLoading = true;
-      client.from('products').select('*').then(({ data }) => { if (data && data.length) { allProducts = data; xRefresh(); } });
-    }
-    xGuessCardFields();
-    if (!xPreviewOwn) {
-      $('up-x-preview').value = text ? xFullText(true) : '';
-    } else if (xCardKey && xCardReady()) {
-      // Edited by hand: only keep its card link pointing at the latest card.
-      const box = $('up-x-preview');
-      const swapped = xCardLinkOk && xWantsCard() ? box.value.replace(/(\/c\/)[0-9a-z]+\//gi, '$1' + xCardKey + '/') : box.value.replace(/\/c\/[0-9a-z]+\//gi, '/');
-      if (swapped !== box.value) box.value = swapped;
-    }
-    if (!xWantsCard() || !xCardReady()) $('up-x-link-note').hidden = true;
-    xPrepareCard();
-    xUpdateCount();
-    $('up-x-link').hidden = !$('up-x-link-on').checked;
-    const wantCard = $('up-x-card-on').checked && !!text;
-    // The card shows straight under the post; its settings fold away
-    // under "Edit the card".
-    $('up-x-card-edit').hidden = !$('up-x-card-on').checked;
-    $('up-x-card').hidden = !wantCard;
-    if (!wantCard) $('up-x-card-note').hidden = true;
-    $('up-x-share').textContent = $('up-x-card-on').checked ? 'Share to X with card' : 'Share to X';
-    clearTimeout(xCardTimer);
-    xCardFile = null;
-    if (wantCard) {
-      xCardTimer = setTimeout(async () => {
-        const label = $('up-x-card-label').value.trim() || 'Did you know?';
-        const card = await window.FactsKit.xCardPreview(text, label, xCardFields());
-        $('up-x-card').src = card.url;
-        $('up-x-card-note').hidden = !card.lineCut;
-        $('up-x-card-note').textContent = card.lineCut ? 'The card\u2019s text is too long, so it is cut short (\u2026). Shorten the headline or the line to show it all.' : '';
-        xCardFile = await window.FactsKit.factImageFile(text, label, xCardFields());
-      }, 300);
-    }
-  }
-
-  // The count and buttons follow whatever is in the X box, as that is
-  // what gets posted.
-  // Takes the hashtags out: from the X box itself when it's been edited
-  // by hand (the tick box no longer changes it), otherwise by unticking.
-  $('up-x-over-tags').addEventListener('click', () => {
-    if (xPreviewOwn) {
-      $('up-x-preview').value = window.FactsKit.xWithoutHashtags($('up-x-preview').value);
-      $('up-x-preview').dispatchEvent(new Event('input', { bubbles: true }));
-    } else {
-      $('up-x-tags').checked = false;
-      $('up-x-tags').dispatchEvent(new Event('change', { bubbles: true }));
-      $('up-x-tags').dispatchEvent(new Event('input', { bubbles: true }));
-    }
-    xUpdateCount();
-  });
-
-  function xUpdateCount() {
-    const post = xPostBox();
-    const len = window.FactsKit.xPostLength(post);
-    $('up-x-count').textContent = post ? len + ' / 280 characters' + window.FactsKit.xLengthNote(post, $('up-x-tags').checked) : '';
-    $('up-x-count').classList.toggle('up-fact-count--over', len > 280);
-    ['up-x-share', 'up-x-post', 'up-x-copy'].forEach((id) => { $(id).disabled = !post || len > 280; });
-    const overNote = window.FactsKit.xOverNote(post);
-    $('up-x-over').hidden = !overNote;
-    if (overNote) {
-      $('up-x-over-text').textContent = overNote.text.replace('Post to X is off', 'Sharing is off');
-      $('up-x-over-tags').hidden = !overNote.tagsFix;
-    }
-    if (post && !xCardReady()) { $('up-x-post').disabled = true; $('up-x-post').textContent = 'Preparing card\u2026'; }
-    else if ($('up-x-post').textContent === 'Preparing card\u2026') $('up-x-post').textContent = 'Post to X';
-    $('up-x-preview-reset').hidden = !xPreviewOwn;
-    $('up-x-preview-note').hidden = !xPreviewOwn;
-    // Tall enough to show the whole post, hashtags and link included.
-    const box = $('up-x-preview');
-    box.style.height = 'auto';
-    box.style.height = (box.scrollHeight + 2) + 'px';
-  }
-
-  function xUseIdea(idea) {
-    if ($('up-x-text').value.trim() && !window.confirm('Replace the post you are writing with this idea?')) return;
-    // A fact arrives whole, exactly as written; other ideas are shortened
-    // if need be, so they never arrive over X's 280.
-    $('up-x-text').value = idea.kind === 'Did you know?' ? String(idea.text || '').trim()
-      : window.FactsKit.xFitText(idea.text, { products: allProducts, link: idea.link });
-    $('up-x-link').value = idea.link || '';
-    $('up-x-link-on').checked = !!idea.link;
-    $('up-x-card-label').value = idea.kind || 'Did you know?';
-    xCardLabelOwn = !!idea.kind;
-    xCardFieldsOwn = false;
-    xPreviewOwn = false;
-    $('up-x-card-emoji').value = '';
-    $('up-x-card-icon').value = 'auto';
-    xMarkIcon();
-    // An event's idea brings its own card: artwork, name and countdown.
-    if (window.FactsKit.applyIdeaCard(idea, {
-      title: $('up-x-card-title'), headline: $('up-x-card-headline'), line: $('up-x-card-line'),
-      emoji: $('up-x-card-emoji'), select: $('up-x-card-icon'), picker: $('up-x-card-icon-picker'),
-    }, xRefresh)) {
-      xCardFieldsOwn = true;
-      $('up-x-card-on').checked = true;
-    }
-    $('up-x-idea-list').innerHTML = '';
-    xRefresh();
-    $('up-x-text').scrollIntoView({ block: 'center' });
-  }
-
-  function xShowIdeas() {
-    const box = $('up-x-idea-list');
-    box.innerHTML = '';
-    if (!xIdeas.length) {
-      box.textContent = 'No ideas yet: add some products and dates first.';
-      return;
-    }
-    for (let i = 0; i < Math.min(5, xIdeas.length); i++) {
-      const idea = xIdeas[(xShown + i) % xIdeas.length];
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'up-fact-pick';
-      const kind = document.createElement('span');
-      kind.className = 'up-x-kind';
-      kind.textContent = idea.kind;
-      btn.appendChild(kind);
-      btn.appendChild(document.createTextNode(idea.text));
-      btn.addEventListener('click', () => xUseIdea(idea));
-      box.appendChild(btn);
-    }
-    xShown = (xShown + 5) % xIdeas.length;
-    $('up-x-ideas').textContent = xIdeas.length > 5 ? 'More ideas' : 'Ideas from my data';
-  }
-
-  // Where the X screen's back link and Done return to: the Did you know?
-  // screen or an event, or the menu when opened from there.
+  // Where the X screen's back link returns to: the Did you know? screen
+  // or an event. Opened from the menu it has none (the Menu button does).
   let xReturnTo = null;
-
-  async function openXPosts() {
+  function xOpen(returnTo, backText) {
     show('x');
-    xReturnTo = null;
-    $('up-x-back').hidden = true;
-    xRefresh();
+    xReturnTo = returnTo || null;
+    $('up-x-back').hidden = !returnTo;
+    if (backText) $('up-x-back').textContent = backText;
+    return xLoadFrame();
   }
-
-  // From the Did you know? screen: the post filled in, with its card, and
-  // a way back.
-  function xFromFact(idea) {
-    show('x');
-    xReturnTo = openFacts;
-    $('up-x-back').textContent = '\u2039 Back to Did you know?';
-    $('up-x-back').hidden = false;
-    $('up-x-text').value = '';
-    $('up-x-card-on').checked = true;
-    $('up-x-tags').checked = true;
-    xUseIdea(idea);
+  function openXPosts() { return xOpen(null); }
+  // From another screen: the post filled in, with its card, in the composer.
+  async function xFromIdea(idea, returnTo, backText) {
+    const adminX = await xOpen(returnTo, backText);
+    if (adminX) adminX.use(idea);
   }
+  function xFromFact(idea) { return xFromIdea(idea, openFacts, '\u2039 Back to Did you know?'); }
   $('up-x-back').addEventListener('click', () => (xReturnTo || openFacts)());
-
-  let xEventIdeaCount = 0;
-  $('up-x-ideas').addEventListener('click', async () => {
-    $('up-x-ideas').disabled = true;
-    if (!xIdeas.length) {
-      if (!allProducts.length) {
-        const { data } = await client.from('products').select('*');
-        allProducts = data || [];
-      }
-      xIdeas = window.FactsKit.xPostIdeas(allProducts, window.location.origin);
-      for (let i = xIdeas.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [xIdeas[i], xIdeas[j]] = [xIdeas[j], xIdeas[i]];
-      }
-      xShown = 0;
-      xEventIdeaCount = 0;
-    }
-    // A coming, live or just-held Apple Event goes first, read afresh
-    // each time so it has the latest announced products.
-    const { data: events } = await client.from('apple_events').select('*');
-    const eventIdeas = window.FactsKit.eventPostIdeas(events || [], window.location.origin);
-    xIdeas = eventIdeas.concat(xIdeas.slice(xEventIdeaCount));
-    xEventIdeaCount = eventIdeas.length;
-    $('up-x-ideas').disabled = false;
-    xShowIdeas();
-  });
-
-  // The saved "Social Media Posts" chat, set in the admin's X posts tab
-  // (site_content 'claude-chat'). With one saved, the request is copied
-  // and that chat opens, for it to be pasted into; a link can't fill it in.
-  let claudeChatLink = '';
-  client.from('site_content').select('body').eq('id', 'claude-chat').maybeSingle()
-    .then((res) => { claudeChatLink = (res && res.data && res.data.body) || ''; }, () => {});
-  $('up-x-claude').addEventListener('click', () => {
-    const prompt = window.FactsKit.xPostPrompt($('up-x-topic').value.trim());
-    const target = window.FactsKit.claudePostTarget(prompt, claudeChatLink);
-    const box = $('up-x-claude-request');
-    box.hidden = true;
-    const copied = navigator.clipboard && navigator.clipboard.writeText
-      ? navigator.clipboard.writeText(prompt)
-      : Promise.reject(new Error('No clipboard'));
-    copied.catch(() => {
-      if (!target.pasted) return;
-      box.value = prompt;
-      box.hidden = false;
-      $('up-x-claude-note').textContent = 'Your chat is opening, but the request couldn\u2019t be copied for you. Copy it from the box below and paste it into the chat.';
-    });
-    $('up-x-claude-note').textContent = target.pasted
-      ? 'Your \u201cSocial Media Posts\u201d chat is opening. The request is copied: paste it into the chat and send. Check its sources, then copy the post you like into the box below.'
-      : 'Claude is writing 5 posts, each checked against two sources (the request is also copied). Check its sources, then copy the one you like into the box below.';
-    window.open(target.url, '_blank');
-  });
-
-  ['up-x-text', 'up-x-link'].forEach((id) => $(id).addEventListener('input', xRefresh));
-  $('up-x-card-label').addEventListener('input', () => { xCardLabelOwn = true; xRefresh(); });
-  ['up-x-card-headline', 'up-x-card-line', 'up-x-card-title', 'up-x-card-emoji'].forEach((id) => $(id).addEventListener('input', () => { xCardFieldsOwn = true; xRefresh(); }));
-  window.FactsKit.mountIconPicker($('up-x-card-icon-picker'), $('up-x-card-icon'), $('up-x-card-emoji'), xRefresh);
-  const xMarkIcon = () => { if ($('up-x-card-icon-picker').markPicked) $('up-x-card-icon-picker').markPicked(); };
-  $('up-x-preview').addEventListener('input', () => { xPreviewOwn = true; xUpdateCount(); });
-  $('up-x-preview-reset').addEventListener('click', () => { xPreviewOwn = false; xRefresh(); });
-  ['up-x-tags', 'up-x-link-on', 'up-x-card-on'].forEach((id) => $(id).addEventListener('change', xRefresh));
-
-  // Emoji buttons: added where the cursor is in the X box (the end, if
-  // it hasn't been tapped into), which then counts as edited by hand.
-  let xCaret = null;
-  ['select', 'keyup', 'click'].forEach((ev) => $('up-x-preview').addEventListener(ev, () => {
-    xCaret = [$('up-x-preview').selectionStart, $('up-x-preview').selectionEnd];
-  }));
-  document.querySelectorAll('#up-x-emoji-row .up-x-emoji').forEach((btn) => btn.addEventListener('click', () => {
-    const box = $('up-x-preview');
-    if (!box.value.trim()) return;
-    const [start, end] = xCaret || [box.value.length, box.value.length];
-    box.setRangeText(btn.dataset.emoji, start, end, 'end');
-    xCaret = [box.selectionStart, box.selectionEnd];
-    xPreviewOwn = true;
-    xUpdateCount();
-  }));
-
-  // Done: clear the post and go back where it came from.
-  $('up-x-done').addEventListener('click', () => {
-    const returnTo = $('up-x-back').hidden ? null : xReturnTo;
-    ['up-x-text', 'up-x-link', 'up-x-card-title', 'up-x-card-emoji', 'up-x-card-headline', 'up-x-card-line', 'up-x-topic'].forEach((id) => { $(id).value = ''; });
-    $('up-x-link-on').checked = false;
-    $('up-x-card-icon').value = 'auto';
-    xMarkIcon();
-    $('up-x-card-label').value = 'Did you know?';
-    $('up-x-card-edit').open = false;
-    $('up-x-idea-list').innerHTML = '';
-    xCardFieldsOwn = false;
-    xCardLabelOwn = false;
-    xPreviewOwn = false;
-    xCaret = null;
-    xRefresh();
-    if (returnTo) returnTo();
-    else show('home');
-  });
-
-  $('up-x-share').addEventListener('click', async () => {
-    const text = xShareText();
-    const btn = $('up-x-share');
-    // Copied first, in case the app picked from the share sheet drops it.
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(() => {});
-    if ($('up-x-card-on').checked && !xCardFile) {
-      clearTimeout(xCardTimer);
-      const label = $('up-x-card-label').value.trim() || 'Did you know?';
-      xCardFile = await window.FactsKit.factImageFile($('up-x-text').value.trim(), label, xCardFields());
-    }
-    const withCard = $('up-x-card-on').checked && xCardFile && navigator.canShare && navigator.canShare({ files: [xCardFile] });
-    if (navigator.share) {
-      try {
-        await navigator.share(withCard ? { text, files: [xCardFile] } : { text });
-        return;
-      } catch (err) {
-        if (err && err.name === 'AbortError') return;
-      }
-    }
-    if (!withCard) { openInX(text); return; }
-    flash(btn, 'Copied: open X and paste');
-  });
-  $('up-x-post').addEventListener('click', () => openInX(xPostBox()));
-  $('up-x-copy').addEventListener('click', () => copyText(xPostBox(), $('up-x-copy')));
 
   // --- Product facts & notes: a product's "Did you know?" and its Notes,
   // written here or researched with Claude, then saved and published.
@@ -2287,14 +1968,7 @@
       announced_products: products,
       summary: window.FactsKit.summaryFromEditor($('up-ev-summary')) || null,
     });
-    show('x');
-    xReturnTo = () => show('event');
-    $('up-x-back').textContent = '‹ Back to the event';
-    $('up-x-back').hidden = false;
-    $('up-x-text').value = '';
-    $('up-x-card-on').checked = true;
-    $('up-x-tags').checked = true;
-    xUseIdea(window.FactsKit.eventPostIdea(ev, { origin: window.location.origin }));
+    xFromIdea(window.FactsKit.eventPostIdea(ev, { origin: window.location.origin }), () => show('event'), '‹ Back to the event');
   });
 
 
