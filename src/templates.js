@@ -4609,13 +4609,13 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
     <div class="x-views-head">
       <h3 class="x-views-title">X posts: what would you like to do?</h3>
       <div class="x-views" role="tablist" aria-label="X posts">
-        <button type="button" class="x-view-btn active" role="tab" aria-selected="true" aria-controls="x-drafts" data-x-view="drafts">
-          <span class="x-view-name">Review drafts</span>
-          <span class="x-view-sub" id="x-view-drafts-sub">Made for you each morning</span>
-        </button>
         <button type="button" class="x-view-btn" role="tab" aria-selected="false" aria-controls="x-compose" data-x-view="compose">
           <span class="x-view-name">Create a post</span>
           <span class="x-view-sub">Write your own, or start from an idea</span>
+        </button>
+        <button type="button" class="x-view-btn active" role="tab" aria-selected="true" aria-controls="x-drafts" data-x-view="drafts">
+          <span class="x-view-name">Review drafts</span>
+          <span class="x-view-sub" id="x-view-drafts-sub">Made for you each morning</span>
         </button>
         <button type="button" class="x-view-btn" role="tab" aria-selected="false" aria-controls="x-sched" data-x-view="sched">
           <span class="x-view-name">Scheduled</span>
