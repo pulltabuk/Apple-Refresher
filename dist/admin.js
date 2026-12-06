@@ -792,11 +792,29 @@
       }
     }
 
+    // The page is three views, chosen at the top: the drafts to review,
+    // the composer, and what is scheduled. One shows at a time. It opens
+    // on the drafts, or on the composer when there are none (unless a
+    // view has been picked by then).
+    let xViewPicked = false;
+    let xViewOpened = false;
+    function showXView(name, picked) {
+      if (picked) xViewPicked = true;
+      document.querySelectorAll('#tab-x [data-x-panel]').forEach((el) => { el.hidden = el.getAttribute('data-x-panel') !== name; });
+      document.querySelectorAll('#tab-x .x-view-btn').forEach((b) => {
+        const on = b.getAttribute('data-x-view') === name;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+    }
+    document.querySelectorAll('#tab-x .x-view-btn').forEach((b) => b.addEventListener('click', () => showXView(b.getAttribute('data-x-view'), true)));
+
     // Other tabs (Facts) hand a fact over to post: switch here and fill it in.
     window.AdminX = {
       use(idea) {
         const tabBtn = document.querySelector('.admin-tab-btn[data-tab="x"]');
         if (tabBtn) tabBtn.click();
+        showXView('compose', true);
         useIdea(idea);
         window.scrollTo({ top: 0, behavior: 'smooth' });
       },
@@ -805,6 +823,7 @@
       shareArticle(info) {
         const tabBtn = document.querySelector('.admin-tab-btn[data-tab="x"]');
         if (tabBtn) tabBtn.click();
+        showXView('compose', true);
         window.scrollTo({ top: 0 });
         if (info.title) useArticle(info);
         else { $x('x-article').value = info.url; $x('x-article-btn').click(); }
@@ -1398,11 +1417,49 @@
     const whenText = (iso) => new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     // A time picker's local "2026-10-24T09:00" as a real moment.
     const pickedTime = (value) => (value ? new Date(value).toISOString() : '');
+    // A moment as a time picker wants it: local "2026-10-24T09:00".
+    function pickStamp(t) {
+      const pad = (n) => String(n).padStart(2, '0');
+      return t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate()) + 'T' + pad(t.getHours()) + ':' + pad(t.getMinutes());
+    }
     function defaultPickTime() {
       const t = new Date(Date.now() + 2 * 3600000);
       t.setMinutes(0, 0, 0);
-      const pad = (n) => String(n).padStart(2, '0');
-      return t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate()) + 'T' + pad(t.getHours()) + ':00';
+      return pickStamp(t);
+    }
+    // "Post now on Buffer": Buffer sends at a set time, so now means today,
+    // ten minutes from now, with the time filled in ready to press Schedule.
+    const SOON_MS = 10 * 60000;
+    const soonTime = () => new Date(Math.ceil((Date.now() + SOON_MS) / 60000) * 60000);
+    // The row with the time box and its Schedule button. soon() opens it
+    // set to ten minutes from now; pick(value) opens it for choosing a
+    // time (or closes it, if that is what it is showing). A "soon" time
+    // left untouched is worked out again when Schedule is pressed, so it
+    // is never in the past by then.
+    function whenRow(row, onSchedule) {
+      const input = row.querySelector('input');
+      const go = row.querySelector('button');
+      const hint = row.querySelector('.x-buffer-when-note');
+      const set = (value, soon) => {
+        row.hidden = false;
+        input.value = value;
+        if (soon) input.dataset.soon = '1'; else delete input.dataset.soon;
+        if (hint) hint.textContent = soon ? 'Today, about 10 minutes from now. Press Schedule to send it.' : '';
+      };
+      input.addEventListener('input', () => { delete input.dataset.soon; if (hint) hint.textContent = ''; });
+      go.addEventListener('click', () => {
+        const at = input.dataset.soon ? soonTime().toISOString() : pickedTime(input.value);
+        if (!at) { input.focus(); return; }
+        row.hidden = true;
+        onSchedule(at);
+      });
+      return {
+        soon() { set(pickStamp(soonTime()), true); go.focus(); },
+        pick(value) {
+          if (!row.hidden && !input.dataset.soon) { row.hidden = true; return; }
+          set(input.value && !input.dataset.soon ? input.value : value, false);
+        },
+      };
     }
 
     // The draft (from the list below) being finished in the composer, so
@@ -1460,17 +1517,9 @@
     ['input', 'change'].forEach((type) => $x('tab-x').addEventListener(type, forgetBufferNote));
     ['x-card-icon-picker', 'x-emoji-row', 'x-over-tags', 'x-preview-reset'].forEach((id) => $x(id).addEventListener('click', forgetBufferNote));
     $x('x-buffer-queue-btn').addEventListener('click', () => sendComposer('queue'));
-    $x('x-buffer-schedule-btn').addEventListener('click', () => {
-      const row = $x('x-buffer-when');
-      row.hidden = !row.hidden;
-      if (!row.hidden && !$x('x-buffer-at').value) $x('x-buffer-at').value = defaultPickTime();
-    });
-    $x('x-buffer-at-btn').addEventListener('click', () => {
-      const at = pickedTime($x('x-buffer-at').value);
-      if (!at) { $x('x-buffer-at').focus(); return; }
-      $x('x-buffer-when').hidden = true;
-      sendComposer('schedule', at);
-    });
+    const composerWhen = whenRow($x('x-buffer-when'), (at) => sendComposer('schedule', at));
+    $x('x-buffer-now-btn').addEventListener('click', () => composerWhen.soon());
+    $x('x-buffer-schedule-btn').addEventListener('click', () => composerWhen.pick(defaultPickTime()));
 
     // --- Scheduled on X: what's waiting in Buffer to go out, read live from
     // Buffer (so posts scheduled in Buffer itself show too), by day, with
@@ -1649,6 +1698,8 @@
           (last && up.length > 1 ? stat(escX(dayName(last.dueAt) === 'Today' || dayName(last.dueAt) === 'Tomorrow' ? dayName(last.dueAt) : dateText(last.dueAt)), 'last one goes out, ' + escX(clockText(last.dueAt))) : '')
         : '<p class="x-sched-msg">Nothing scheduled right now. Posts you queue or schedule in Buffer show up here.</p>';
       if (failed.length) stats.insertAdjacentHTML('beforeend', stat(String(failed.length), 'didn\u2019t go out', 'x-sched-stat--failed'));
+      $x('x-view-sched-sub').textContent = (up.length ? up.length + (up.length === 1 ? ' post' : ' posts') + ' waiting to go out' : 'Nothing scheduled') +
+        (failed.length ? ', ' + failed.length + ' didn\u2019t go out' : '');
       body.innerHTML = '';
       if (failed.length) {
         const box = document.createElement('div');
@@ -1750,6 +1801,12 @@
       }
       const note = await loadRunNote().catch(() => '');
       status.textContent = (data.length ? data.length + ' draft' + (data.length === 1 ? '' : 's') + ' waiting. ' : 'No drafts waiting. ') + note;
+      $x('x-view-drafts-sub').textContent = data.length ? data.length + (data.length === 1 ? ' draft' : ' drafts') + ' waiting for you' : 'None waiting';
+      // Nothing to review when the page opens: open on the composer
+      // instead. Only then: the view never changes by itself later (when
+      // the last draft is sent, say).
+      if (!xViewPicked && !xViewOpened && !data.length) showXView('compose');
+      xViewOpened = true;
       list.innerHTML = '';
       data.forEach((d) => list.appendChild(draftItem(d)));
     }
@@ -1852,6 +1909,7 @@
       actions.className = 'x-actions x-draft-actions';
       const btn = (labelText, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'admin-btn' + (cls ? ' ' + cls : ''); b.textContent = labelText; actions.appendChild(b); return b; };
       const queueBtn = btn('Add to Buffer queue', 'admin-btn--primary');
+      const nowBtn = btn('Post now on Buffer');
       const schedBtn = btn('Schedule\u2026');
       const editBtn = btn('Edit in composer');
       const rejectBtn = btn('Reject', 'admin-btn--ghost');
@@ -1859,7 +1917,7 @@
       const when = document.createElement('div');
       when.className = 'x-buffer-when';
       when.hidden = true;
-      when.innerHTML = '<input type="datetime-local" aria-label="When to post"> <button type="button" class="admin-btn admin-btn--primary">Schedule</button>';
+      when.innerHTML = '<input type="datetime-local" aria-label="When to post"> <button type="button" class="admin-btn admin-btn--primary">Schedule</button> <span class="admin-hint x-buffer-when-note" aria-live="polite"></span>';
       main.appendChild(when);
       const note = document.createElement('p');
       note.className = 'admin-hint x-draft-note';
@@ -1872,7 +1930,7 @@
       // The card, drawn here as it will go out.
       window.FactsKit.xCardPreview(draftWords, label, fields).then((p) => { img.src = p.url; }).catch(() => { img.hidden = true; });
 
-      const busy = (on) => { [queueBtn, schedBtn, editBtn, rejectBtn].forEach((b) => { b.disabled = on; }); };
+      const busy = (on) => { [queueBtn, nowBtn, schedBtn, editBtn, rejectBtn].forEach((b) => { b.disabled = on; }); };
       async function send(mode, dueAt) {
         busy(true);
         note.classList.remove('x-card-note');
@@ -1903,20 +1961,13 @@
         schedBtn.classList.add('admin-btn--primary');
         schedBtn.textContent = 'Schedule for ' + new Date(postOn + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + '\u2026';
       }
-      schedBtn.addEventListener('click', () => {
-        when.hidden = !when.hidden;
-        const input = when.querySelector('input');
-        // A draft written for a day still to come opens on that day, at
-        // nine in the morning.
-        if (!when.hidden && !input.value) input.value = postOn && postOn > todayIso ? postOn + 'T09:00' : defaultPickTime();
-      });
-      when.querySelector('button').addEventListener('click', () => {
-        const at = pickedTime(when.querySelector('input').value);
-        if (!at) return;
-        when.hidden = true;
-        send('schedule', at);
-      });
+      const draftWhen = whenRow(when, (at) => send('schedule', at));
+      nowBtn.addEventListener('click', () => draftWhen.soon());
+      // A draft written for a day still to come opens on that day, at
+      // nine in the morning.
+      schedBtn.addEventListener('click', () => draftWhen.pick(postOn && postOn > todayIso ? postOn + 'T09:00' : defaultPickTime()));
       editBtn.addEventListener('click', () => {
+        showXView('compose', true);
         useIdea({ kind: label, text: wordsOnly(), link: d.link || '', sources: d.sources || [] });
         // Its card comes with it, to change there.
         $x('x-card-headline').value = fields.headline;
