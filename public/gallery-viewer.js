@@ -227,6 +227,15 @@
     return b;
   }
 
+  // At the first or last photo an arrow stays where it is, greyed out,
+  // and does nothing: it is not taken away, so a press on that spot is
+  // never passed on to the photo underneath (which would enlarge it).
+  function setAtEnd(btn, atEnd) {
+    if (!btn) return;
+    if (atEnd) btn.setAttribute('aria-disabled', 'true'); else btn.removeAttribute('aria-disabled');
+  }
+  function isAtEnd(btn) { return btn.getAttribute('aria-disabled') === 'true'; }
+
   function progress(count) {
     var bar = document.createElement('div');
     bar.className = 'gp-progress';
@@ -252,7 +261,9 @@
 
   // --- Full-screen viewer ---
 
-  function openViewer(photos, startIndex, onClose) {
+  // target(): the photo's place on the page (the carousel), which the
+  // enlarged photo shrinks back into when the viewer closes.
+  function openViewer(photos, startIndex, onClose, target) {
     var lastFocus = document.activeElement;
     var overlay = document.createElement('div');
     overlay.className = 'gp-viewer';
@@ -312,7 +323,7 @@
     function current() { return frames[slider.index]; }
 
     function applyZoom(f, animate) {
-      f.img.style.transition = animate && !reduceMotion ? 'transform 380ms ' + EASE : 'none';
+      f.img.style.transition = animate && !reduceMotion ? 'transform 380ms ' + EASE + ', opacity 260ms ease' : 'none';
       f.img.style.transform = 'translate3d(' + f.x + 'px, ' + f.y + 'px, 0) scale(' + f.scale + ')';
       overlay.classList.toggle('gp-viewer--zoomed', f.scale > 1.01);
     }
@@ -369,8 +380,8 @@
       onChange: function (index, animate) {
         counter.textContent = (index + 1) + ' / ' + photos.length;
         if (bar) bar.set(index, animate);
-        if (prevBtn) prevBtn.disabled = index === 0;
-        if (nextBtn) nextBtn.disabled = index === photos.length - 1;
+        setAtEnd(prevBtn, index === 0);
+        setAtEnd(nextBtn, index === photos.length - 1);
         frames.forEach(function (f, i) { if (i !== index) resetZoom(f, false); });
       },
       onTap: handleTap,
@@ -453,8 +464,8 @@
       zoomAt(f, f.scale * Math.exp(-e.deltaY / 200), e.clientX, e.clientY, false);
     }, { passive: false });
 
-    if (prevBtn) prevBtn.addEventListener('click', function () { slider.goTo(slider.index - 1); });
-    if (nextBtn) nextBtn.addEventListener('click', function () { slider.goTo(slider.index + 1); });
+    if (prevBtn) prevBtn.addEventListener('click', function () { if (!isAtEnd(prevBtn)) slider.goTo(slider.index - 1); });
+    if (nextBtn) nextBtn.addEventListener('click', function () { if (!isAtEnd(nextBtn)) slider.goTo(slider.index + 1); });
     closeBtn.addEventListener('click', function () { close(0); });
 
     function onKey(e) {
@@ -471,34 +482,87 @@
       }
     }
 
+    // Where the enlarged photo has to go to sit exactly over its place
+    // on the page: the move, the scale, and how much of it to crop (the
+    // page shows a square cut from the middle). Null if that place is
+    // out of view, or the photo has not loaded.
+    function landing(f) {
+      var el = target && target();
+      if (!el || !f.img.naturalWidth) return null;
+      var home = el.getBoundingClientRect();
+      if (home.width < 40 || home.height < 40 || home.bottom < 40 || home.top > window.innerHeight - 40) return null;
+      var w = f.img.offsetWidth;
+      var h = f.img.offsetHeight;
+      if (!w || !h) return null;
+      var fit = Math.min(w / f.img.naturalWidth, h / f.img.naturalHeight);
+      var scale = Math.max(home.width / (f.img.naturalWidth * fit), home.height / (f.img.naturalHeight * fit));
+      var now = f.img.getBoundingClientRect();
+      return {
+        x: home.left + home.width / 2 - (now.left + now.width / 2 - f.x),
+        y: home.top + home.height / 2 - (now.top + now.height / 2 - f.y),
+        scale: scale,
+        cropX: Math.max(0, (w - home.width / scale) / 2),
+        cropY: Math.max(0, (h - home.height / scale) / 2),
+        radius: (parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0) / scale,
+      };
+    }
+
     var closed = false;
     function close(dy) {
       if (closed) return;
       closed = true;
       document.removeEventListener('keydown', onKey);
-      overlay.classList.remove('gp-viewer--open');
       var f = current();
-      f.img.style.transition = reduceMotion ? 'none' : 'transform 320ms ' + EASE;
-      f.img.style.transform = 'translate3d(0, ' + (dy ? (dy > 0 ? 1 : -1) * 120 : 0) + 'px, 0) scale(0.94)';
+      // The page underneath moves to this photo first, so it is already
+      // showing the right one as it comes back into view.
+      if (onClose) onClose(slider.index);
+      overlay.classList.remove('gp-viewer--open');
+      overlay.style.pointerEvents = 'none';
+      var ms = 300;
+      var home = dy || reduceMotion ? null : landing(f);
+      if (home) {
+        // The photo shrinks back into its place on the page while the
+        // backdrop fades, so there is no jump when the viewer goes.
+        ms = 360;
+        f.img.style.transition = 'none';
+        f.img.style.boxShadow = 'none';
+        f.img.style.clipPath = 'inset(0px 0px round 0px)';
+        void f.img.offsetWidth;
+        f.img.style.transition = 'transform ' + ms + 'ms ' + EASE + ', clip-path ' + ms + 'ms ' + EASE;
+        f.img.style.transform = 'translate3d(' + home.x + 'px, ' + home.y + 'px, 0) scale(' + home.scale + ')';
+        f.img.style.clipPath = 'inset(' + home.cropY + 'px ' + home.cropX + 'px round ' + home.radius + 'px)';
+      } else {
+        // Dragged away, or its place is out of view: it fades as it goes.
+        f.img.style.transition = reduceMotion ? 'none' : 'transform ' + ms + 'ms ' + EASE + ', opacity ' + ms + 'ms ease';
+        f.img.style.transform = 'translate3d(0, ' + (dy ? dy + (dy > 0 ? 1 : -1) * 90 : 0) + 'px, 0) scale(' + (dy ? 0.86 : 0.94) + ')';
+        f.img.style.opacity = '0';
+      }
       var finish = function () {
         overlay.remove();
         document.documentElement.classList.remove('gp-viewer-lock');
-        if (onClose) onClose(slider.index);
+        document.body.style.paddingRight = bodyPad;
         if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
       };
       if (reduceMotion) finish();
-      else setTimeout(finish, 300);
+      else setTimeout(finish, ms + 20);
     }
 
     document.body.appendChild(overlay);
+    // Locking the page takes its scrollbar away (where the scrollbar has
+    // a width of its own): the same space is kept as padding, so the page
+    // does not shift sideways when the viewer opens and closes.
+    var scrollbar = window.innerWidth - document.documentElement.clientWidth;
+    var bodyPad = document.body.style.paddingRight;
+    if (scrollbar > 0) document.body.style.paddingRight = ((parseFloat(getComputedStyle(document.body).paddingRight) || 0) + scrollbar) + 'px';
     document.documentElement.classList.add('gp-viewer-lock');
     slider.goTo(startIndex, false);
-    frames.forEach(function (f) { f.img.style.transform = 'scale(0.94)'; });
-    // Next frame: fade the backdrop in and let the photo grow into place.
+    frames.forEach(function (f) { f.img.style.transform = 'scale(0.94)'; f.img.style.opacity = '0'; });
+    // Next frame: fade the backdrop in and let the photo fade and grow
+    // into place.
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
         overlay.classList.add('gp-viewer--open');
-        frames.forEach(function (f) { applyZoom(f, true); });
+        frames.forEach(function (f) { applyZoom(f, true); f.img.style.opacity = '1'; });
       });
     });
     document.addEventListener('keydown', onKey);
@@ -617,21 +681,24 @@
           }
         }
         if (counter) counter.textContent = (index + 1) + ' / ' + imgs.length;
-        if (prevBtn) prevBtn.disabled = index === 0;
-        if (nextBtn) nextBtn.disabled = index === imgs.length - 1;
+        setAtEnd(prevBtn, index === 0);
+        setAtEnd(nextBtn, index === imgs.length - 1);
         warm(imgs, index);
       },
       onTap: function (e, index) {
         if (e.target.closest('.gp-arrow')) return;
-        openViewer(photos, index, function (lastIndex) { slider.goTo(lastIndex, false); });
+        enlarge(index);
       },
     });
-    if (prevBtn) prevBtn.addEventListener('click', function () { slider.goTo(slider.index - 1); });
-    if (nextBtn) nextBtn.addEventListener('click', function () { slider.goTo(slider.index + 1); });
+    function enlarge(index) {
+      openViewer(photos, index, function (lastIndex) { slider.goTo(lastIndex, false); }, function () { return viewport; });
+    }
+    if (prevBtn) prevBtn.addEventListener('click', function () { if (!isAtEnd(prevBtn)) slider.goTo(slider.index - 1); });
+    if (nextBtn) nextBtn.addEventListener('click', function () { if (!isAtEnd(nextBtn)) slider.goTo(slider.index + 1); });
     viewport.addEventListener('keydown', function (e) {
       if (e.key === 'ArrowLeft') { e.preventDefault(); slider.goTo(slider.index - 1); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); slider.goTo(slider.index + 1); }
-      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openViewer(photos, slider.index, function (i) { slider.goTo(i, false); }); }
+      else if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('.gp-arrow')) { e.preventDefault(); enlarge(slider.index); }
     });
     container.gpSlider = slider;
   }
