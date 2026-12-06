@@ -739,6 +739,8 @@
       $x('x-count').textContent = post ? len + ' / 280 characters' + window.FactsKit.xLengthNote(post, $x('x-tags').checked) : '';
       $x('x-count').classList.toggle('is-over', len > 280);
       $x('x-post-btn').disabled = !post || len > 280 || !cardReady();
+      $x('x-share-btn').disabled = !post || len > 280;
+      $x('x-share-btn').textContent = wantsCard() ? 'Share to X with card' : 'Share to X';
       const overNote = window.FactsKit.xOverNote(post);
       $x('x-over').hidden = !overNote;
       if (overNote) {
@@ -1137,6 +1139,34 @@
       if (whole && sentThisPost) dropPhotos();
     });
 
+    // In the phone web app: the share sheet takes the card image and the
+    // words into the X app together (Post to X can only carry the words).
+    if (navigator.share && document.documentElement.classList.contains('admin-embed')) {
+      $x('x-share-btn').hidden = false;
+      // Sharing is the main way to post from the phone.
+      $x('x-post-btn').classList.remove('admin-btn--primary');
+      $x('x-share-btn').addEventListener('click', async () => {
+        const origin = window.location.origin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        // The card goes as the picture itself, so its link is the plain one.
+        const text = postText().replace(new RegExp(origin + '/c/[0-9a-z]+/', 'gi'), window.location.origin + '/');
+        if (!text) return;
+        // Copied first, in case the app picked from the share sheet drops it.
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(() => {});
+        let file = null;
+        if (wantsCard()) {
+          try { file = await window.FactsKit.factImageFile($x('x-text').value.trim(), $x('x-card-label').value.trim() || 'Did you know?', cardFields()); } catch (err) { file = null; }
+        }
+        const withCard = file && navigator.canShare && navigator.canShare({ files: [file] });
+        try {
+          await navigator.share(withCard ? { text, files: [file] } : { text });
+          sentThisPost = true;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+          $x('x-buffer-note').hidden = false;
+          $x('x-buffer-note').textContent = 'Copied: open X and paste it in.';
+        }
+      });
+    }
     $x('x-post-btn').addEventListener('click', () => {
       sentThisPost = true;
       window.open('https://x.com/intent/post?text=' + encodeURIComponent(postText()), '_blank', 'noopener');
@@ -3279,6 +3309,9 @@
     }
     cachedProducts = data;
     if (window.FactsKit && window.FactsKit.setCardProducts) window.FactsKit.setCardProducts(data);
+    // The phone web app, which shows the X posts page in a frame, waits
+    // for this before handing a post over.
+    document.documentElement.setAttribute('data-admin-ready', '1');
     await loadFeaturedOrder();
     await loadNextEarnings();
     updateCategoryOptions();

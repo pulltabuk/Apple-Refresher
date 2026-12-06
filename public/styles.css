@@ -5480,3 +5480,14 @@ body.is-admin .search-toggle { display: none; }
   .x-view-btn { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 10px; padding: 11px 14px; }
   .x-view-sub { text-align: right; }
 }
+
+/* The admin shown inside the phone web app (its X posts screen is this
+   page in a frame): only the X posts page itself, none of the site's
+   header, the tabs or the Publish row, and the web app's own background
+   showing through. */
+html.admin-embed, html.admin-embed body { background: transparent; min-height: 0; }
+html.admin-embed .site-header, html.admin-embed .site-footer-bg, html.admin-embed main > h1,
+html.admin-embed .admin-topbar, html.admin-embed #publish-status, html.admin-embed .x-views-title { display: none !important; }
+html.admin-embed main { max-width: none; margin: 0; padding: 0 1px 6px; }
+.x-actions--send .admin-btn#x-share-btn { flex: 1 0 100%; padding-top: 12px; padding-bottom: 12px; font-size: 16px; }
+.x-actions--send #x-share-btn[hidden] { display: none; }

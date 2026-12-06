@@ -264,20 +264,6 @@ body {
 
 /* X posts */
 .up-x-kind { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent-dark); margin-bottom: 3px; }
-.up-x-preview { white-space: pre-wrap; font: inherit; font-size: 15px; line-height: 1.5; margin: 0; padding: 12px 14px; background: #fff; border: 1px solid var(--border); border-radius: 12px; overflow-wrap: anywhere; min-height: 150px; }
-.up-x-card-fields { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 12px; background: var(--accent-bg); }
-.up-x-card-fields[hidden], .up-x-card-edit[hidden], .up-x-preview-head [hidden], #up-x-card-note[hidden], #up-x-preview-note[hidden] { display: none; }
-.up-x-card-img { border: 1px solid var(--border); }
-.up-x-card-edit > summary { list-style: none; }
-.up-x-card-edit > summary::-webkit-details-marker { display: none; }
-.up-x-card-edit > summary::after { content: '\25BE'; font-size: 13px; transition: transform 0.15s; }
-.up-x-card-edit[open] > summary::after { transform: rotate(180deg); }
-.up-x-card-edit[open] > summary { margin-bottom: 10px; }
-.up-x-card-fields .up-label .up-hint { font-weight: 400; }
-.up-x-card-fields .up-search, .up-x-card-fields .up-fact-edit, .up-x-card-fields .up-select { margin: 0; }
-.up-x-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.up-x-preview-head .up-hint { margin: 0; }
-.up-x-preview-head .gallery-action { min-height: 36px; padding: 0 14px; font-size: 14px; }
 
 /* Facts: when a newly published fact goes on the homepage */
 .up-select { display: block; width: 100%; box-sizing: border-box; margin-top: 8px; padding: 12px; font: inherit; font-size: 16px; border: 1px solid #d8d4ca; border-radius: 12px; background: #fff; }
@@ -298,10 +284,6 @@ body {
 .up-back-link { border: none; background: none; padding: 4px 2px 12px; font: inherit; font-size: 15px; font-weight: 600; color: var(--accent-dark); cursor: pointer; }
 .up-back-link[hidden] { display: none; }
 
-.up-x-emoji-row { display: flex; flex-wrap: wrap; gap: 6px; }
-.up-x-emoji { font-size: 22px; line-height: 1; padding: 6px 7px; border: 1px solid var(--border); border-radius: 10px; background: #fff; -webkit-tap-highlight-color: transparent; }
-.up-x-emoji:active { background: var(--accent-bg); }
-#up-x-done { margin-top: 6px; }
 
 /* Card icon picker (admin X posts and the phone app) */
 .icon-picker { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -349,5 +331,8 @@ body {
 .up-rt-editor a { color: var(--accent-dark); }
 
 /* X posts: why sharing is off, with a quick fix */
-.up-x-over { display: flex; flex-direction: column; gap: 8px; margin: 0; font-size: 14px; font-weight: 600; color: var(--error); }
-.up-x-over[hidden] { display: none; }
+
+/* X posts: the admin's X posts page in a frame, as tall as its content
+   (upload.js sizes it), so the screen scrolls as one. */
+.up-x-frame { display: block; width: 100%; height: 320px; border: 0; background: transparent; opacity: 0; transition: opacity 0.2s ease; }
+.up-x-frame.is-ready { opacity: 1; }
