@@ -6215,35 +6215,60 @@
 
   let draggedGalleryIndex = null;
 
+  // Moves a photo to another place in the album's order. `focus` names
+  // the button to keep the keyboard on (the same photo's arrow), so it
+  // can be pressed again and again to walk a photo along.
+  function moveGalleryImage(from, to, focus) {
+    if (to < 0 || to >= currentGalleryImageUrls.length || from === to) return;
+    const [moved] = currentGalleryImageUrls.splice(from, 1);
+    currentGalleryImageUrls.splice(to, 0, moved);
+    renderGalleryImageThumbs();
+    const cell = focus && galleryImageThumbsEl.children[to];
+    if (!cell) return;
+    const btn = cell.querySelector(focus);
+    const other = cell.querySelector('.admin-thumb-move-btn:not([disabled])');
+    if (btn && !btn.disabled) btn.focus();
+    else if (other) other.focus();
+  }
+
   function renderGalleryImageThumbs() {
     galleryImageThumbsEl.innerHTML = '';
+    const total = currentGalleryImageUrls.length;
+    const orderHint = document.getElementById('gallery-image-order-hint');
+    if (orderHint) orderHint.hidden = total < 2;
     currentGalleryImageUrls.forEach((url, i) => {
       const wrap = document.createElement('div');
       wrap.className = 'admin-thumb admin-thumb--reorderable' + (i === 0 ? ' admin-thumb--main' : '');
       wrap.draggable = true;
-      wrap.setAttribute('aria-label', i === 0 ? 'Main photo, drag to reorder' : 'Drag to reorder');
+      wrap.setAttribute('aria-label', 'Photo ' + (i + 1) + ' of ' + total + (i === 0 ? ', the main photo' : ''));
 
-      wrap.addEventListener('dragstart', () => {
+      wrap.addEventListener('dragstart', (e) => {
         draggedGalleryIndex = i;
         wrap.classList.add('admin-thumb--dragging');
+        if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(i)); } catch (err) { /* ignore */ } }
       });
       wrap.addEventListener('dragend', () => {
         wrap.classList.remove('admin-thumb--dragging');
         draggedGalleryIndex = null;
+        Array.prototype.forEach.call(galleryImageThumbsEl.children, (c) => c.classList.remove('admin-thumb--over'));
       });
+      // The photo under the one being dragged is marked, so it is clear
+      // where it will land.
       wrap.addEventListener('dragover', (e) => {
         e.preventDefault();
+        if (draggedGalleryIndex !== null && draggedGalleryIndex !== i) wrap.classList.add('admin-thumb--over');
       });
+      wrap.addEventListener('dragleave', () => wrap.classList.remove('admin-thumb--over'));
       wrap.addEventListener('drop', (e) => {
         e.preventDefault();
         if (draggedGalleryIndex === null || draggedGalleryIndex === i) return;
-        const [moved] = currentGalleryImageUrls.splice(draggedGalleryIndex, 1);
-        currentGalleryImageUrls.splice(i, 0, moved);
-        renderGalleryImageThumbs();
+        moveGalleryImage(draggedGalleryIndex, i);
       });
 
       const img = document.createElement('img');
       smallPhoto(img, url);
+      img.alt = '';
+      img.draggable = false;
       wrap.appendChild(img);
 
       if (i === 0) {
@@ -6256,13 +6281,9 @@
         mainBtn.type = 'button';
         mainBtn.className = 'admin-thumb-main-btn';
         mainBtn.textContent = '\u2605';
-        mainBtn.setAttribute('aria-label', 'Set as main photo');
-        mainBtn.title = 'Set as main photo';
-        mainBtn.addEventListener('click', () => {
-          const [moved] = currentGalleryImageUrls.splice(i, 1);
-          currentGalleryImageUrls.unshift(moved);
-          renderGalleryImageThumbs();
-        });
+        mainBtn.setAttribute('aria-label', 'Make photo ' + (i + 1) + ' the main photo');
+        mainBtn.title = 'Make this the main photo';
+        mainBtn.addEventListener('click', () => moveGalleryImage(i, 0));
         wrap.appendChild(mainBtn);
       }
 
@@ -6270,12 +6291,35 @@
       removeBtn.type = 'button';
       removeBtn.className = 'admin-thumb-remove-btn';
       removeBtn.textContent = '\u00d7';
-      removeBtn.setAttribute('aria-label', 'Remove photo');
+      removeBtn.setAttribute('aria-label', 'Remove photo ' + (i + 1));
+      removeBtn.title = 'Remove this photo';
       removeBtn.addEventListener('click', () => {
         currentGalleryImageUrls.splice(i, 1);
         renderGalleryImageThumbs();
       });
       wrap.appendChild(removeBtn);
+
+      // Its place in the order, with an arrow each side to move it.
+      const move = document.createElement('div');
+      move.className = 'admin-thumb-move';
+      const arrow = (cls, text, label, to) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'admin-thumb-move-btn ' + cls;
+        btn.textContent = text;
+        btn.setAttribute('aria-label', label);
+        btn.title = label;
+        btn.disabled = to < 0 || to >= total;
+        btn.addEventListener('click', () => moveGalleryImage(i, to, '.' + cls));
+        return btn;
+      };
+      const pos = document.createElement('span');
+      pos.className = 'admin-thumb-pos';
+      pos.textContent = String(i + 1);
+      move.appendChild(arrow('admin-thumb-move-btn--back', '\u2190', 'Move photo ' + (i + 1) + ' earlier', i - 1));
+      move.appendChild(pos);
+      move.appendChild(arrow('admin-thumb-move-btn--on', '\u2192', 'Move photo ' + (i + 1) + ' later', i + 1));
+      wrap.appendChild(move);
       galleryImageThumbsEl.appendChild(wrap);
     });
   }
@@ -6302,17 +6346,23 @@
     if (files.length > remaining) {
       window.alert('Only ' + remaining + ' more photo(s) can be added (' + MAX_GALLERY_IMAGES + ' max), the rest were skipped.');
     }
-    for (const file of toUpload) {
+    const uploadStatus = document.getElementById('gallery-image-upload-status');
+    for (let n = 0; n < toUpload.length; n++) {
+      if (uploadStatus) {
+        uploadStatus.hidden = false;
+        uploadStatus.textContent = 'Uploading photo ' + (n + 1) + ' of ' + toUpload.length + '\u2026 You can put the ones already here in order meanwhile.';
+      }
       try {
         // Resized to at most 2560px with location data removed, plus the
         // smaller copies the gallery loads (as on the phone upload page).
-        const url = await FactsKit.uploadGalleryPhoto(client, file);
+        const url = await FactsKit.uploadGalleryPhoto(client, toUpload[n]);
         currentGalleryImageUrls.push(url);
         renderGalleryImageThumbs();
       } catch (err) {
         window.alert('Upload failed: ' + err.message);
       }
     }
+    if (uploadStatus) uploadStatus.hidden = true;
     e.target.value = '';
   });
 

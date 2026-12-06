@@ -4486,6 +4486,8 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
         <div class="admin-subfield">
           <span class="admin-subfield-label">Photos (up to 24 in one album; the first is the main one)</span>
           <div id="gallery-image-thumbs" class="admin-thumbs"></div>
+          <p class="admin-hint admin-thumbs-hint" id="gallery-image-order-hint" hidden>To change the order, press a photo&rsquo;s arrows or drag it onto another. The number is its place; &#9733; makes it the main photo.</p>
+          <p class="admin-hint admin-thumbs-hint" id="gallery-image-upload-status" role="status" hidden></p>
           <label for="gallery-image-upload" class="admin-btn admin-btn--small admin-btn--primary">Add photos</label>
           <input type="file" id="gallery-image-upload" accept="image/*" multiple class="admin-file-input">
         </div>
@@ -5230,7 +5232,7 @@ ${supabaseUrl ? `<link rel="preconnect" href="${escapeHtml(supabaseUrl)}" crosso
         <div class="up-photos" id="up-photos"></div>
         <label for="up-file" class="gallery-action gallery-action--primary gallery-action--block" id="up-file-label">Choose photos</label>
         <input type="file" id="up-file" accept="image/*" multiple class="up-file-input">
-        <p class="up-hint">Up to 24 in one set. The first photo is the main one. Location data is removed from the files before upload.</p>
+        <p class="up-hint">Up to 24 in one set. The first photo is the main one; tap a photo&rsquo;s arrows to change the order. Location data is removed from the files before upload.</p>
       </div>
 
       <div class="up-card">

@@ -105,7 +105,7 @@ body {
 
 .up-file-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 
-.up-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.up-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 8px; }
 .up-photos:empty { display: none; }
 .up-photo { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--border); }
 .up-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -126,6 +126,18 @@ body {
   border: none; background: rgba(0, 0, 0, 0.6); color: #fff;
   font-size: 18px; line-height: 30px; padding: 0; cursor: pointer;
 }
+/* Under each photo: its place in the order, and the arrows that move
+   it one place earlier or later. */
+.up-photo-slot { min-width: 0; }
+.up-photo-order { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-top: 6px; }
+.up-photo-num { font-size: 13px; font-weight: 700; color: var(--text-secondary); }
+.up-photo-move {
+  width: 40px; height: 34px; border-radius: 9px;
+  border: 1px solid var(--border); background: #fff; color: var(--text);
+  font-size: 17px; line-height: 1; padding: 0; cursor: pointer;
+}
+.up-photo-move:active { background: var(--accent-bg); border-color: var(--accent); }
+.up-photo-move[disabled] { opacity: 0.3; }
 .up-photo-first {
   position: absolute; bottom: 4px; left: 4px;
   height: 30px; padding: 0 9px; border-radius: 999px;

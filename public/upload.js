@@ -511,6 +511,38 @@
       }
       cell.appendChild(state);
 
+      // Under the photo: its place in the order, with an arrow each side
+      // to move it one place earlier or later.
+      const slot = document.createElement('div');
+      slot.className = 'up-photo-slot';
+      slot.appendChild(cell);
+      if (photos.length > 1) {
+        const order = document.createElement('div');
+        order.className = 'up-photo-order';
+        const arrow = (step, text, word) => {
+          const to = i + step;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'up-photo-move';
+          btn.textContent = text;
+          btn.setAttribute('aria-label', 'Move photo ' + (i + 1) + ' ' + word);
+          btn.disabled = to < 0 || to >= photos.length;
+          btn.addEventListener('click', () => {
+            photos.splice(i, 1);
+            photos.splice(to, 0, entry);
+            renderPhotos();
+          });
+          return btn;
+        };
+        const num = document.createElement('span');
+        num.className = 'up-photo-num';
+        num.textContent = String(i + 1);
+        order.appendChild(arrow(-1, '\u2190', 'earlier'));
+        order.appendChild(num);
+        order.appendChild(arrow(1, '\u2192', 'later'));
+        slot.appendChild(order);
+      }
+
       if (i === 0 && photos.length > 1) {
         const main = document.createElement('span');
         main.className = 'up-photo-main';
@@ -540,7 +572,7 @@
         renderPhotos();
       });
       cell.appendChild(remove);
-      grid.appendChild(cell);
+      grid.appendChild(slot);
     });
     $('up-file-label').textContent = photos.length ? 'Add more photos' : 'Choose photos';
     $('up-file-label').hidden = photos.length >= MAX_PHOTOS;
