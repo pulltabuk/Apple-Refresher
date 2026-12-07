@@ -5502,3 +5502,12 @@ html.admin-embed main { max-width: none; margin: 0; padding: 0 1px 6px; }
 .x-draft-reply input { margin-top: 3px; flex: none; }
 .x-after-reply { margin: 6px 0 10px; }
 
+/* X posts: four views now (Reply ideas is the fourth). */
+.x-views { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 980px) { .x-views { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .x-views { grid-template-columns: minmax(0, 1fr); } }
+/* Reply ideas: the story being replied to, above the reply. */
+.x-reply-story { margin: 0 0 8px; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.x-reply-story a { color: var(--accent-dark); font-weight: 600; }
+.x-reply.is-done .x-draft-note { opacity: 1; }
+

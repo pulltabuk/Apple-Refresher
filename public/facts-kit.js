@@ -2779,6 +2779,99 @@
     return ideas;
   }
 
+  // --- Reply ideas: a ready-made reply to someone else's post about an
+  // Apple product, saying the one thing this site knows that the story
+  // may not: how long the line has gone without a new model, against its
+  // own record. No link, no hashtags, nothing asked of anyone.
+
+  // The account behind a story: the handle given, if it is one of the
+  // checked ones (X_ACCOUNTS), else the one whose site the article is on.
+  function xAccountFor(handle, url) {
+    const given = xAccount(handle);
+    if (given) return given;
+    const host = hostOfUrl(url);
+    return (host && X_ACCOUNTS.find((a) => a.hosts.some((h) => host === h || host.slice(-h.length - 1) === '.' + h))) || null;
+  }
+
+  // The product line a story is about, from the name it was given ("iPad
+  // mini", "HomePod", "iPhone 18 Pro"): a family of the site's by name
+  // (a model number after it is fine: "iPad mini 8"), or the family of a
+  // product it names in full. Never a looser match: "iPad Pro" is not
+  // the iPad. { family, members } or null.
+  function xReplyLine(named, products) {
+    const squash = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+    const hay = squash(named);
+    const list = (products || []).filter((p) => p && p.name && p.category);
+    if (hay.length < 3) return null;
+    // What may follow a family's name and still mean that family.
+    const modelOnly = /^(?:\d+|generation|gen|st|nd|rd|th|m\d+|a\d+|inch)*$/;
+    let family = '';
+    list.forEach((p) => {
+      const c = squash(p.category);
+      if (c.length > 2 && hay.indexOf(c) === 0 && modelOnly.test(hay.slice(c.length)) && c.length > squash(family).length) family = p.category;
+    });
+    if (!family) {
+      const product = productNamed(named, list);
+      if (product) family = product.category;
+    }
+    if (!family) return null;
+    return { family, members: list.filter((p) => squash(p.category) === squash(family)) };
+  }
+
+  // The reply itself, for the line a story names. { text, product (the
+  // current model), family } or null when the site has nothing to say
+  // (a line it doesn't have, or one no longer sold).
+  function xReplyIdea(named, products, today) {
+    const line = xReplyLine(named, products);
+    if (!line) return null;
+    const now = today || new Date().toISOString().slice(0, 10);
+    const dates = [];
+    line.members.forEach((p) => pastReleases(p).forEach((d) => { if (d <= now && dates.indexOf(d) === -1) dates.push(d); }));
+    dates.sort();
+    if (!dates.length) return null;
+    const last = dates[dates.length - 1];
+    const current = line.members.find((p) => !p.discontinued && pastReleases(p).indexOf(last) !== -1);
+    if (!current) return null;
+    const n = (x) => x.toLocaleString('en-GB');
+    const days = daysBetweenDates(last, now);
+    const gaps = dates.slice(1).map((d, i) => daysBetweenDates(dates[i], d)).filter((g) => g > 0);
+    const longest = gaps.length ? Math.max.apply(null, gaps) : 0;
+    const usual = gaps.length ? Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length) : 0;
+    // A family named for sorting, not for saying ("iPhone SE/e",
+    // "Displays"), gives way to the model's own name.
+    const awkward = /\/|^other$|^accessories$|^displays$/i.test(String(line.family).trim());
+    const model = appleName(current.name);
+    const name = awkward ? model : appleName(line.family);
+    let text;
+    if (days <= 21) {
+      // Just out: the wait there was for it.
+      const wait = gaps[gaps.length - 1];
+      text = 'The ' + model + ' came out ' + (days === 0 ? 'today' : days === 1 ? 'yesterday' : n(days) + ' days ago') + '.' +
+        (wait ? ' The wait for it was ' + n(wait) + ' days' + (gaps.length > 1 && wait === longest ? ', the longest yet for the ' + name : '') + '.' : '');
+    } else if (!gaps.length) {
+      text = 'It’s been ' + n(days) + ' days since the ' + model + ' came out, and Apple hasn’t updated it yet.';
+    } else {
+      text = 'It’s been ' + n(days) + ' days since ' + (awkward ? 'the ' + model + ' came out' : 'Apple last updated the ' + name) + '.' +
+        (days > longest ? ' That’s already its longest gap between models (the record was ' + n(longest) + ' days).'
+          : gaps.length === 1 ? ' The gap before this model was ' + n(longest) + ' days.'
+            : ' The usual gap between models is about ' + n(usual) + ' days, and the longest was ' + n(longest) + '.');
+    }
+    return { text, product: current, family: name };
+  }
+
+  // Where a reply goes. With the source's own post known, X opens with
+  // the reply written under it; without it, a search of that account's
+  // latest posts for the product, to find the story and paste the reply.
+  function xReplyTarget(reply) {
+    const r = reply || {};
+    const post = /^https:\/\/x\.com\/[A-Za-z0-9_]{1,15}\/status\/(\d{5,25})$/.exec(String(r.post_url || ''));
+    if (post) return { known: true, url: 'https://x.com/intent/post?in_reply_to=' + post[1] + '&text=' + encodeURIComponent(String(r.text || '')) };
+    const handle = String(r.handle || '').replace(/^@/, '');
+    if (!/^[A-Za-z0-9_]{1,15}$/.test(handle)) return { known: false, url: 'https://x.com/' };
+    const about = String(r.family || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+    return { known: false, url: about ? 'https://x.com/search?q=' + encodeURIComponent('from:' + handle + ' ' + about) + '&f=live' : 'https://x.com/' + handle };
+  }
+
   // A request for Claude to write X posts, checked against two sources.
   function xPostPrompt(idea) {
     return [
@@ -3595,6 +3688,9 @@
     cardStyle,
     X_ACCOUNTS,
     xTagSuggestions,
+    xAccountFor,
+    xReplyIdea,
+    xReplyTarget,
     xTagged,
     xAddTag,
     xRemoveTag,

@@ -835,6 +835,7 @@
       showXView(b.getAttribute('data-x-view'), true);
       // Back on the drafts: any sent or rejected since they were listed go.
       if (b.getAttribute('data-x-view') === 'drafts') checkDrafts();
+      if (b.getAttribute('data-x-view') === 'replies') loadReplies();
     }));
 
     // Other tabs (Facts) hand a fact over to post: switch here and fill it in.
@@ -1877,7 +1878,8 @@
       const load = ++draftsLoad;
       const list = $x('x-drafts-list');
       const status = $x('x-drafts-status');
-      const { data, error } = await client.from('x_drafts').select('*').eq('status', 'new').order('created_at', { ascending: false }).limit(30);
+      // (Reply ideas live in the same table, with a view of their own.)
+      const { data, error } = await client.from('x_drafts').select('*').eq('status', 'new').neq('kind', 'Reply').order('created_at', { ascending: false }).limit(30);
       // Who has been tagged in the last week, so nobody is tagged daily.
       try {
         const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString();
@@ -1911,12 +1913,105 @@
     // Is the list still what is waiting? If a draft was sent or rejected
     // since (here, or on the phone), or new ones arrived, list them again.
     async function checkDrafts() {
-      const { data, error } = await client.from('x_drafts').select('id').eq('status', 'new').order('created_at', { ascending: false }).limit(30);
+      const { data, error } = await client.from('x_drafts').select('id').eq('status', 'new').neq('kind', 'Reply').order('created_at', { ascending: false }).limit(30);
       if (error || !data) return;
       const shown = Array.from($x('x-drafts-list').children).map((el) => el.getAttribute('data-draft-id')).sort().join(',');
       if (data.map((r) => String(r.id)).sort().join(',') !== shown) loadDrafts();
     }
-    xDraftsLoader = () => { loadDrafts(); loadScheduled(); loadClaudeChat(); };
+    xDraftsLoader = () => { loadDrafts(); loadScheduled(); loadClaudeChat(); loadReplies(); };
+
+    // --- Reply ideas: news stories from the morning brief about products
+    // on the site, each with a reply made from the site's own figures
+    // (x-drafts-submit.js). Nothing is sent from here: a button opens X
+    // with the reply written under the source's post (or copied, with X
+    // open on that account's posts to find it), and the owner posts it.
+    // An idea lasts a day and a half: a reply to old news is no use.
+    const REPLY_STANDING = 'Each morning: news stories about products on the site, each with a reply made from your own figures. Nothing is sent from here: you post each reply yourself on X.';
+    function showReplyCount() {
+      const n = document.querySelectorAll('#x-replies-list > .x-reply:not(.is-done)').length;
+      $x('x-view-replies-sub').textContent = n ? n + (n === 1 ? ' reply' : ' replies') + ' ready' : 'None waiting';
+      $x('x-replies-status').textContent = (n ? '' : 'No reply ideas waiting. ') + REPLY_STANDING;
+    }
+    let repliesLoad = 0;
+    async function loadReplies() {
+      const load = ++repliesLoad;
+      const since = new Date(Date.now() - 36 * 3600000).toISOString();
+      const { data, error } = await client.from('x_drafts').select('*').eq('status', 'new').eq('kind', 'Reply').gte('created_at', since).order('created_at', { ascending: false }).limit(20);
+      if (load !== repliesLoad) return;
+      if (error) { $x('x-replies-status').textContent = 'Couldn\u2019t load the reply ideas: ' + error.message; return; }
+      const list = $x('x-replies-list');
+      list.innerHTML = '';
+      (data || []).filter((d) => d.card && d.card.reply && d.card.reply.handle).forEach((d) => list.appendChild(replyItem(d)));
+      showReplyCount();
+    }
+    function replyItem(d) {
+      const r = d.card.reply;
+      const item = document.createElement('article');
+      item.className = 'x-draft x-reply';
+      item.setAttribute('data-draft-id', d.id);
+      item.innerHTML =
+        '<div class="x-draft-meta"><span class="x-idea-kind"></span><span class="x-draft-date"></span></div>' +
+        '<p class="x-reply-story"><span class="x-reply-lead">Their story:</span> <a target="_blank" rel="noopener"></a></p>' +
+        '<textarea class="x-draft-text" rows="3" aria-label="Your reply"></textarea>' +
+        '<p class="admin-hint x-count x-draft-count"></p>' +
+        '<div class="x-actions x-draft-actions">' +
+          '<button type="button" class="admin-btn admin-btn--primary" data-act="reply"></button>' +
+          '<button type="button" class="admin-btn" data-act="copy">Copy reply</button>' +
+          '<button type="button" class="admin-btn admin-btn--ghost" data-act="dismiss">Dismiss</button>' +
+        '</div>' +
+        '<p class="admin-hint x-draft-note"></p>';
+      item.querySelector('.x-idea-kind').textContent = 'Reply to ' + (r.name || '@' + r.handle) + ' \u00b7 @' + r.handle;
+      item.querySelector('.x-draft-date').textContent = 'Found ' + whenText(d.created_at);
+      const story = item.querySelector('.x-reply-story a');
+      story.textContent = r.headline || 'The story';
+      if (/^https:\/\//i.test(String(r.article_url || ''))) story.href = r.article_url;
+      const text = item.querySelector('textarea');
+      text.value = d.text || '';
+      const count = item.querySelector('.x-draft-count');
+      const note = item.querySelector('.x-draft-note');
+      const showCount = () => {
+        const len = window.FactsKit.xPostLength(text.value.trim());
+        count.textContent = len + ' / 280 characters';
+        count.classList.toggle('is-over', len > 280);
+      };
+      text.addEventListener('input', showCount);
+      showCount();
+      const target = () => window.FactsKit.xReplyTarget({ text: text.value.trim(), post_url: r.post_url, handle: r.handle, family: r.family });
+      const replyBtn = item.querySelector('[data-act="reply"]');
+      replyBtn.textContent = target().known ? 'Reply on X' : 'Copy and find their post on X';
+      const copy = () => (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text.value.trim()).then(() => true, () => false) : Promise.resolve(false));
+      const say = (words, bad) => { note.textContent = words; note.classList.toggle('x-card-note', !!bad); };
+      replyBtn.addEventListener('click', async () => {
+        const words = text.value.trim();
+        if (!words) { say('The reply is empty.', true); return; }
+        if (window.FactsKit.xPostLength(words) > 280) { say('It is over X\u2019s 280 characters: shorten it a little.', true); return; }
+        const where = target();
+        // Opened first, while the click still counts as one (a browser
+        // blocks a window opened after waiting on something else).
+        // Copied too (begun before X takes the screen, so it isn't refused).
+        const copying = copy();
+        window.open(where.url, '_blank', 'noopener');
+        const copied = await copying;
+        say(where.known
+          ? 'X is open with your reply written under their post: press Reply there.' + (copied ? ' (It is copied too, in case X opens without it.)' : '')
+          : (copied ? 'Reply copied. ' : '') + 'X is open on @' + r.handle + '\u2019s latest posts about the ' + (r.family || 'product') + ': open the story\u2019s post and paste your reply under it.' + (copied ? '' : ' (Use Copy reply first.)'));
+        item.classList.add('is-done');
+        showReplyCount();
+        await markDraft(d.id, { status: 'replied', text: words });
+      });
+      const copyBtn = item.querySelector('[data-act="copy"]');
+      copyBtn.addEventListener('click', async () => {
+        const ok = await copy();
+        copyBtn.textContent = ok ? 'Copied' : 'Couldn\u2019t copy';
+        setTimeout(() => { copyBtn.textContent = 'Copy reply'; }, 1600);
+      });
+      item.querySelector('[data-act="dismiss"]').addEventListener('click', async () => {
+        item.remove();
+        showReplyCount();
+        await markDraft(d.id, { status: 'rejected' });
+      });
+      return item;
+    }
 
     function draftItem(d) {
       const card = d.card || {};

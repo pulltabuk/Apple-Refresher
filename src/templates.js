@@ -4622,6 +4622,10 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
           <span class="x-view-name">Scheduled</span>
           <span class="x-view-sub" id="x-view-sched-sub">Waiting in Buffer to go out</span>
         </button>
+        <button type="button" class="x-view-btn" role="tab" aria-selected="false" aria-controls="x-replies" data-x-view="replies">
+          <span class="x-view-name">Reply ideas</span>
+          <span class="x-view-sub" id="x-view-replies-sub">Replies to today&rsquo;s news</span>
+        </button>
       </div>
       <p class="admin-hint x-intro">Posts for the Apple Sunset X account only. Nothing here is saved or shown on the website.</p>
     </div>
@@ -4647,6 +4651,14 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
       </div>
       <p class="admin-hint" id="x-drafts-status">Each morning: posts from your data, and researched ones from Claude, ready to send to Buffer or reject.</p>
       <div id="x-drafts-list" class="x-drafts-list"></div>
+    </section>
+
+    <section class="x-drafts x-replies" id="x-replies" data-x-panel="replies" aria-labelledby="x-replies-title" hidden>
+      <div class="x-drafts-head">
+        <h3 class="admin-form-section" id="x-replies-title">Reply ideas</h3>
+      </div>
+      <p class="admin-hint" id="x-replies-status">Each morning: news stories about products on the site, each with a reply made from your own figures. Nothing is sent from here: you post each reply yourself on X.</p>
+      <div id="x-replies-list" class="x-drafts-list"></div>
     </section>
 
     <div class="x-compose" id="x-compose" data-x-panel="compose" hidden>
