@@ -74,7 +74,9 @@
     }
   }
 
+  let current = 'loading'; // the screen on show
   function show(name) {
+    current = name;
     Object.keys(sections).forEach((key) => { sections[key].hidden = key !== name; });
     $('up-footer').hidden = name === 'login' || name === 'loading';
     // The menu is the starting page; every other page has a Menu button
@@ -830,6 +832,88 @@
 
   // --- Menu ---
   $('up-home-btn').addEventListener('click', () => show('home'));
+
+  // --- Swipe back: a swipe in from the left edge of the screen goes back
+  // one screen, the same as that screen's own back link (or the Menu
+  // button where it has none). Nothing is saved or thrown away by it.
+  function canGoBack() {
+    return !submitting && current !== 'home' && current !== 'login' && current !== 'loading';
+  }
+  function goBack() {
+    if (!canGoBack()) return;
+    if (current === 'product') $('up-product-back').click();
+    else if (current === 'event') $('up-ev-back').click();
+    else if (current === 'x' && !$('up-x-back').hidden) $('up-x-back').click();
+    else if (current === 'main' && editingId) openLibrary();
+    else show('home');
+    const section = sections[current];
+    section.classList.remove('up-from-back');
+    void section.offsetWidth;
+    section.classList.add('up-from-back');
+    section.addEventListener('animationend', () => section.classList.remove('up-from-back'), { once: true });
+  }
+
+  const SWIPE_EDGE = 28; // how close to the left edge a swipe has to start
+  const SWIPE_GO = 72; // how far across it has to travel
+  const swipeHint = document.createElement('div');
+  swipeHint.className = 'up-swipe-hint';
+  swipeHint.setAttribute('aria-hidden', 'true');
+  swipeHint.textContent = '\u2039';
+  document.body.appendChild(swipeHint);
+
+  // Something under the finger that scrolls sideways and has been scrolled
+  // keeps the swipe for itself.
+  function scrollsSideways(el) {
+    for (; el && el.nodeType === 1; el = el.parentNode) {
+      if (el.scrollLeft > 0) return true;
+      if (el.matches('input[type="range"]')) return true;
+    }
+    return false;
+  }
+
+  // doc is this page or the X screen's framed page; origin gives where
+  // that page's top-left corner sits on the screen.
+  function watchSwipe(doc, origin) {
+    let swipe = null;
+    const finish = (go) => {
+      if (!swipe) return;
+      const on = swipe.on && swipe.dx >= SWIPE_GO;
+      swipe = null;
+      swipeHint.classList.remove('is-on', 'is-go');
+      swipeHint.style.transform = '';
+      if (go && on) goBack();
+    };
+    doc.addEventListener('touchstart', (e) => {
+      swipe = null;
+      if (e.touches.length !== 1 || !canGoBack()) return;
+      const t = e.touches[0];
+      const at = origin();
+      if (t.clientX + at.x > SWIPE_EDGE || scrollsSideways(e.target)) return;
+      swipe = { x: t.clientX, y: t.clientY, top: t.clientY + at.y, on: false, dx: 0 };
+    }, { passive: true });
+    doc.addEventListener('touchmove', (e) => {
+      if (!swipe) return;
+      if (e.touches.length !== 1) { finish(false); return; }
+      const t = e.touches[0];
+      const dx = t.clientX - swipe.x;
+      const dy = t.clientY - swipe.y;
+      if (!swipe.on) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        // Up, down or back towards the edge: an ordinary scroll.
+        if (dx <= 0 || Math.abs(dy) > dx) { swipe = null; return; }
+        swipe.on = true;
+        swipeHint.style.top = Math.max(60, swipe.top) + 'px';
+        swipeHint.classList.add('is-on');
+      }
+      if (e.cancelable) e.preventDefault();
+      swipe.dx = dx;
+      swipeHint.style.transform = 'translate(' + Math.round(Math.min(dx, 120) * 0.5) + 'px, -50%)';
+      swipeHint.classList.toggle('is-go', dx >= SWIPE_GO);
+    }, { passive: false });
+    doc.addEventListener('touchend', () => finish(true));
+    doc.addEventListener('touchcancel', () => finish(false));
+  }
+  watchSwipe(document, () => ({ x: 0, y: 0 }));
   // Add photos picks up a half-finished new album where it was left;
   // otherwise it starts a fresh one.
   $('up-go-add').addEventListener('click', () => {
@@ -855,6 +939,8 @@
       xFrame.addEventListener('load', () => {
         const win = xFrame.contentWindow;
         const doc = xFrame.contentDocument;
+        // Swipe back works over the framed page too.
+        watchSwipe(doc, () => { const r = xFrame.getBoundingClientRect(); return { x: r.left, y: r.top }; });
         // As tall as its page, so this screen scrolls as one.
         const fit = () => { xFrame.style.height = Math.max(320, Math.ceil(doc.body.getBoundingClientRect().height)) + 'px'; };
         try { new ResizeObserver(fit).observe(doc.body); } catch (err) { setInterval(fit, 500); }
