@@ -2357,7 +2357,7 @@
     iPhone: '<rect x="13" y="4" width="14" height="32" rx="3"/><line x1="17" y1="31" x2="23" y2="31"/>',
     Mac: '<rect x="8" y="9" width="24" height="16" rx="1.5"/><path d="M5 30h30l-2.5-3h-25z"/>',
     iPad: '<rect x="7" y="8" width="26" height="24" rx="3"/><line x1="19" y1="27" x2="21" y2="27"/>',
-    'Apple Watch': '<rect x="12" y="10" width="16" height="20" rx="5"/><rect x="27.5" y="17" width="3" height="6" rx="1"/>',
+    'Apple Watch': '<rect x="10.5" y="11" width="18" height="18" rx="5.5"/><path d="M14.5 11l1.2-6.5h7.6l1.2 6.5M14.5 29l1.2 6.5h7.6l1.2-6.5"/><rect x="28.5" y="17" width="2.8" height="6" rx="1"/>',
     AirPods: '<path d="M18 13V31a2.25 2.25 0 0 1-4.5 0V19.2A6.5 6.5 0 1 1 18 13Z"/><path d="M22 13V31a2.25 2.25 0 0 0 4.5 0V19.2A6.5 6.5 0 1 0 22 13Z"/>',
     'Vision Pro': '<path d="M6 18c0-4 3-6 14-6s14 2 14 6-3 6-14 6S6 22 6 18z"/><circle cx="15" cy="18" r="2.5"/><circle cx="25" cy="18" r="2.5"/>',
     'Apple TV': '<rect x="9" y="9" width="22" height="22" rx="4"/><text x="20" y="24" font-size="9" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">TV</text>',
