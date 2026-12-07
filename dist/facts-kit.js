@@ -2421,11 +2421,11 @@
     return tags;
   }
 
-  // A written post shortened, if need be, so that with the hashtags and
-  // link it fits X's 280. Hashtags are allowed for even when they're off,
-  // so ticking them later doesn't push it over.
+  // A written post shortened, if need be, so that with whatever goes out
+  // with it (opts: hashtags, a link in the post) it fits X's 280. By
+  // default a post has neither, so it has the whole 280 to itself.
   function xFitText(text, opts) {
-    const o = Object.assign({}, opts || {}, { hashtags: true });
+    const o = opts || {};
     const fits = (t) => xPostLength(xPostText(t, o)) <= 280;
     // A fact a little too long keeps all it says and loses its "Did you
     // know?" instead, before any sentence is dropped.
@@ -2446,6 +2446,22 @@
     let body = String(text || '').trim();
     if (body && o.emoji !== false && !startsWithEmoji(body)) body = leadEmoji(body + (o.link ? ' ' + o.link : ''), o.products) + ' ' + body;
     return body + (extras.length ? '\n\n' + extras.join('\n') : '');
+  }
+
+  // The reply that carries a post's link. The post goes out without one
+  // (whether X holds a link against a post is disputed: X says not, the
+  // larger studies of small accounts say it does) and this follows under
+  // it, saying what the link is.
+  function xLinkReply(link, products) {
+    const url = String(link || '').trim();
+    if (!/^https?:\/\//i.test(url)) return '';
+    if (!/^https?:\/\/(?:www\.)?applesunset\.com(?:\/|$)/i.test(url)) return 'Source: ' + url;
+    const product = (products || []).find((p) => p && p.slug && url.indexOf('/products/' + p.slug + '/') !== -1);
+    if (product) return 'The full timeline of the ' + appleName(product.name) + ': ' + url;
+    if (/\/facts\//.test(url)) return 'More Apple facts and figures: ' + url;
+    if (/\/events\//.test(url)) return 'The event in full: ' + url;
+    if (/\/gallery\//.test(url)) return 'More photos: ' + url;
+    return 'More at Apple Sunset: ' + url;
   }
 
   // --- The card under an X post. X can't be handed an image, only a
@@ -2773,7 +2789,7 @@
       'Please:',
       '1. Search the web and write 5 different posts about this topic: surprising facts, anniversaries, comparisons, or a question to get replies.',
       '2. Check every fact against at least two independent, reliable sources (for example Apple Newsroom, Apple Support pages, major news outlets). Double-check every date, number and name. Leave out anything that isn\'t confirmed, or that relies on rumour unless clearly labelled as one.',
-      '3. Each post must be 200 characters or fewer, spaces included. Count every one and rewrite any that are longer: hashtags and a link are added afterwards and take up the rest of X\'s 280. British English, a friendly but neutral brand voice (no "I" or "my"), and no hashtags or links in the post itself.',
+      '3. Each post must be 200 characters or fewer, spaces included (shorter posts do best on X). Count every one and rewrite any that are longer. It goes out exactly as written, with an image card and nothing else, so it must make sense on its own. British English, a friendly but neutral brand voice (no "I" or "my"), and no hashtags or links. A question is welcome where it comes naturally, but never ask for replies, likes or reposts.',
       '',
       'Reply with, for each post: the post on its own line, then its sources as links, then how confident you are.',
     ].join('\n');
@@ -3529,6 +3545,7 @@
     dailyFactBoxHtml,
     xPostIdeas,
     xPostText,
+    xLinkReply,
     xFitText,
     xPostLength,
     xPostPrompt,

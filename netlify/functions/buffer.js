@@ -1,6 +1,8 @@
 // Sends a post to Buffer, which publishes it to X: added to Buffer's queue
 // (its next free slot) or scheduled for a set time, with the card attached
-// as an image. Also lists the X posts waiting in Buffer, the ones that
+// as an image, and, when asked, a reply under it (the post's link, which
+// keeps the link out of the post itself). Also lists the X posts waiting
+// in Buffer, the ones that
 // failed and the last few sent, for the X posts tab's "Scheduled on X",
 // and deletes or moves (reschedules) one from there.
 // Called from the admin's X posts tab, by the site owner only.
@@ -62,20 +64,32 @@ const SHAPE_ERROR = /unknown|not defined|cannot query|expected|undefined field|f
 
 // imageUrls: the pictures to attach, in order (the card, or up to four
 // of the writer's own photos).
-function mutations(text, channelId, imageUrls, mode, dueAt) {
+// reply: a second post to go out as a reply under the first (the link).
+// Buffer takes that as a thread: metadata.twitter.thread lists every
+// post, the first included (it repeats the post's own text), and each
+// carries its own pictures.
+function mutations(text, channelId, imageUrls, mode, dueAt, reply) {
   const base = 'text: ' + lit(text) + ', channelId: ' + lit(channelId) + ', schedulingType: automatic, ' +
     (mode === 'schedule' ? 'mode: customScheduled, dueAt: ' + lit(dueAt) : 'mode: addToQueue');
+  const list = '[' + imageUrls.map((u) => '{ image: { url: ' + lit(u) + ' } }').join(', ') + ']';
   const assets = imageUrls.length
-    ? ['assets: [' + imageUrls.map((u) => '{ image: { url: ' + lit(u) + ' } }').join(', ') + ']',
-      'assets: { images: [' + imageUrls.map((u) => '{ url: ' + lit(u) + ' }').join(', ') + '] }']
+    ? ['assets: ' + list, 'assets: { images: [' + imageUrls.map((u) => '{ url: ' + lit(u) + ' }').join(', ') + '] }']
     : [''];
+  const thread = (firstAssets) => 'metadata: { twitter: { thread: [{ text: ' + lit(text) + (firstAssets ? ', assets: ' + list : '') + ' }, { text: ' + lit(reply) + ' }] } }';
+  // The pictures on the post and on the thread's first item (they are
+  // the same post); failing that shape, on one or the other.
+  const inputs = !reply
+    ? assets.map((a) => base + (a ? ', ' + a : ''))
+    : imageUrls.length
+      ? [base + ', ' + assets[0] + ', ' + thread(true), base + ', ' + thread(true), base + ', ' + assets[0] + ', ' + thread(false), base + ', ' + assets[1] + ', ' + thread(false)]
+      : [base + ', ' + thread(false)];
   const results = [
     '... on PostActionSuccess { post { id dueAt } } ... on MutationError { message }',
     '... on PostActionSuccess { post { id } } ... on MutationError { message }',
     '__typename',
   ];
   const out = [];
-  assets.forEach((a) => results.forEach((r) => out.push('mutation { createPost(input: { ' + base + (a ? ', ' + a : '') + ' }) { ' + r + ' } }')));
+  inputs.forEach((input) => results.forEach((r) => out.push('mutation { createPost(input: { ' + input + ' }) { ' + r + ' } }')));
   return out;
 }
 
@@ -83,7 +97,9 @@ function mutations(text, channelId, imageUrls, mode, dueAt) {
 // (channel, status) and a sort; each post has its text, status, due time
 // and images. Tried with every field first and fewer after, in case a
 // field isn't Buffer's, and the shape that works is kept for the next list.
+const THREAD_FIELDS = 'metadata { ... on TwitterPostMetadata { thread { text } } }';
 const POST_FIELDS = [
+  'id text status dueAt sentAt createdAt isCustomScheduled error { message } assets { thumbnail source type } ' + THREAD_FIELDS,
   'id text status dueAt sentAt createdAt isCustomScheduled error { message } assets { thumbnail source type }',
   'id text status dueAt sentAt createdAt isCustomScheduled assets { thumbnail source }',
   'id text status dueAt sentAt createdAt',
@@ -109,6 +125,12 @@ const firstImage = (assets) => {
   if (!a) return '';
   return /video/i.test(String(a.type || '')) ? a.thumbnail || '' : a.source || a.thumbnail;
 };
+// A post's thread as Buffer lists it: every post, the first included.
+// Empty for an ordinary post (or when Buffer wasn't asked).
+const threadOf = (p) => {
+  const t = p && p.metadata && p.metadata.thread;
+  return Array.isArray(t) ? t.map((x) => ({ text: String((x && x.text) || ''), assets: x && Array.isArray(x.assets) ? x.assets : [] })) : [];
+};
 async function listPosts(orgId, channelId, statuses, direction, first) {
   let lastShapeError = '';
   for (const q of listQueries(orgId, channelId, statuses, direction, first)) {
@@ -129,6 +151,8 @@ async function listPosts(orgId, channelId, statuses, direction, first) {
       custom: p.isCustomScheduled == null ? null : !!p.isCustomScheduled,
       image: firstImage(p.assets),
       error: p.error && p.error.message ? p.error.message : '',
+      // What follows as replies under it (a thread's later posts).
+      replies: threadOf(p).slice(1).map((t) => t.text).filter(Boolean),
     }));
   }
   throw new Error('Buffer didn’t accept the list’s format: ' + lastShapeError);
@@ -198,7 +222,9 @@ function deletePost(id) {
 // The post as Buffer has it: its text and its media, or null if Buffer
 // won't say (then the admin's own copy of the text and card is used).
 async function readPost(id) {
-  const selections = ['id text assets { source thumbnail type mimeType }', 'id text assets { source thumbnail }', 'id text'];
+  const selections = [
+    'id text assets { source thumbnail type mimeType } metadata { ... on TwitterPostMetadata { thread { text assets { source thumbnail type mimeType } } } }',
+    'id text assets { source thumbnail type mimeType }', 'id text assets { source thumbnail }', 'id text'];
   for (const sel of selections) {
     const r = await gql('query { post(input: { id: ' + lit(id) + ' }) { ' + sel + ' } }');
     if (r.errors.length) {
@@ -208,7 +234,7 @@ async function readPost(id) {
     }
     const p = r.data && r.data.post;
     if (!p) throw new Error('Buffer couldn’t find that post. It may have gone out already: refresh the list.');
-    return { text: p.text || '', assets: p.assets === undefined ? null : Array.isArray(p.assets) ? p.assets : p.assets ? [p.assets] : [] };
+    return { text: p.text || '', assets: p.assets === undefined ? null : Array.isArray(p.assets) ? p.assets : p.assets ? [p.assets] : [], thread: threadOf(p) };
   }
   return null;
 }
@@ -232,22 +258,44 @@ async function movePost(id, dueAt, hint) {
     : hint && /^https:\/\//i.test(String(hint.imageUrl || '')) ? [{ source: String(hint.imageUrl), type: 'image' }] : [];
   const media = assetsInput(assets);
   if (!text.trim() && !media.length) throw new Error('Buffer has no text or image for this post, so it can’t be moved from here. Open it in Buffer.');
-  const input = 'input: { id: ' + lit(id) +
+  // A thread (the post and the reply carrying its link) goes back whole,
+  // so moving it doesn't cost it the reply.
+  const thread = post && post.thread && post.thread.length > 1 ? post.thread : null;
+  const threadInput = thread
+    ? ', metadata: { twitter: { thread: [' + thread.map((t) => {
+      const own = t.assets.length ? assetsInput(t.assets) : [];
+      return '{ text: ' + lit(t.text) + (own.length ? ', assets: [' + own.join(', ') + ']' : '') + ' }';
+    }).join(', ') + '] } }'
+    : '';
+  const inputWith = (extra) => 'input: { id: ' + lit(id) +
     (text.trim() ? ', text: ' + lit(text) : '') +
-    (media.length ? ', assets: [' + media.join(', ') + ']' : '') +
+    (media.length ? ', assets: [' + media.join(', ') + ']' : '') + extra +
     ', mode: customScheduled, dueAt: ' + lit(dueAt) + ' }';
   const errors = ['NotFoundError', 'UnauthorizedError', 'UnexpectedError', 'LimitReachedError', 'InvalidInputError'].map((t) => '... on ' + t + ' { message }').join(' ');
-  const result = await runMutation([
+  const variants = (input) => [
     'mutation { editPost(' + input + ') { __typename ... on PostActionSuccess { post { id dueAt assets { source } } } ... on MutationError { message } } }',
     'mutation { editPost(' + input + ') { __typename ... on PostActionSuccess { post { id dueAt } } ... on MutationError { message } } }',
     'mutation { editPost(' + input + ') { __typename ... on PostActionSuccess { post { id dueAt } } ' + errors + ' } }',
     'mutation { editPost(' + input + ') { __typename } }',
-  ], (d) => d && d.editPost, 'move the post');
+  ];
+  let result;
+  let replyLost = false;
+  if (threadInput) {
+    try {
+      result = await runMutation(variants(inputWith(threadInput)), (d) => d && d.editPost, 'move the post');
+    } catch (err) {
+      // Buffer wouldn't take the thread back in that form: the post still
+      // moves, and the page says its reply may have gone.
+      if (err.fatal || !/format/i.test(err.message)) throw err;
+      replyLost = true;
+    }
+  }
+  if (!result) result = await runMutation(variants(inputWith('')), (d) => d && d.editPost, 'move the post');
   // Said, never silent: the card was sent with the move but isn't on the
   // post Buffer handed back.
   const after = result.post && result.post.assets;
   const imageLost = media.length > 0 && Array.isArray(after) && after.length === 0;
-  return { post: result.post || null, imageLost };
+  return { post: result.post || null, imageLost, replyLost };
 }
 
 exports.handler = async (event) => {
@@ -276,7 +324,7 @@ exports.handler = async (event) => {
       if (t < Date.now() + 60000) return json(400, { error: 'That time has passed. Pick a time in the future.' });
       const dueAt = new Date(t).toISOString();
       const result = await movePost(id, dueAt, { text: input.text, imageUrl: input.imageUrl });
-      return json(200, { ok: true, id, dueAt: result.post && result.post.dueAt ? result.post.dueAt : dueAt, imageLost: result.imageLost });
+      return json(200, { ok: true, id, dueAt: result.post && result.post.dueAt ? result.post.dueAt : dueAt, imageLost: result.imageLost, replyLost: result.replyLost });
     }
     if (input.action === 'list') {
       const lists = await listAll(channel);
@@ -299,21 +347,40 @@ exports.handler = async (event) => {
     const imageUrls = (Array.isArray(input.imageUrls) ? input.imageUrls : []).filter(isHttps).slice(0, 4);
     if (!imageUrls.length && isHttps(input.imageUrl)) imageUrls.push(input.imageUrl);
 
-    let lastShapeError = '';
-    for (const m of mutations(text, channel.id, imageUrls, mode, dueAt)) {
-      const r = await gql(m);
-      if (r.errors.length) {
-        const msg = r.errors.map((e) => e.message).join('; ');
-        if (SHAPE_ERROR.test(msg)) { lastShapeError = msg; continue; }
-        return json(502, { error: 'Buffer refused the post: ' + msg });
+    // The reply to go out under it (the post's link), if there is one.
+    const reply = String(input.reply || '').trim().slice(0, 280);
+
+    // Sends it one way: { ok, post } when Buffer took it, { refused } when
+    // Buffer said no to the post, { shape } when no form was accepted.
+    async function attempt(withReply) {
+      let lastShapeError = '';
+      for (const m of mutations(text, channel.id, imageUrls, mode, dueAt, withReply ? reply : '')) {
+        const r = await gql(m);
+        if (r.errors.length) {
+          const msg = r.errors.map((e) => e.message).join('; ');
+          if (SHAPE_ERROR.test(msg)) { lastShapeError = msg; continue; }
+          return { refused: msg };
+        }
+        const result = r.data && r.data.createPost;
+        if (result && result.message) return { refused: result.message };
+        if (result && result.__typename && /error/i.test(result.__typename)) return { refused: '(' + result.__typename + ')' };
+        return { ok: true, post: result && result.post };
       }
-      const result = r.data && r.data.createPost;
-      if (result && result.message) return json(502, { error: 'Buffer refused the post: ' + result.message });
-      if (result && result.__typename && /error/i.test(result.__typename)) return json(502, { error: 'Buffer refused the post (' + result.__typename + ').' });
-      const post = result && result.post;
-      return json(200, { ok: true, id: post ? post.id : null, dueAt: post && post.dueAt ? post.dueAt : dueAt, channel: channel.name || '' });
+      return { shape: lastShapeError };
     }
-    return json(502, { error: 'Buffer didn’t accept the post’s format: ' + lastShapeError });
+    let sent = await attempt(!!reply);
+    // With a reply it is a thread, which Buffer may not take (its free
+    // plan allows one waiting at a time): the post still goes, by itself,
+    // and the page is told the reply was left off and why.
+    let replyDropped = '';
+    if (reply && !sent.ok) {
+      replyDropped = sent.refused || ('its format wasn’t accepted: ' + sent.shape);
+      sent = await attempt(false);
+    }
+    if (sent.refused) return json(502, { error: 'Buffer refused the post: ' + sent.refused });
+    if (!sent.ok) return json(502, { error: 'Buffer didn’t accept the post’s format: ' + sent.shape });
+    const post = sent.post;
+    return json(200, { ok: true, id: post ? post.id : null, dueAt: post && post.dueAt ? post.dueAt : dueAt, channel: channel.name || '', reply: reply && !replyDropped ? reply : '', replyDropped });
   } catch (err) {
     return json(502, { error: err.message });
   }
