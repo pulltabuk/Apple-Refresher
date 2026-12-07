@@ -2613,7 +2613,7 @@
     return mine || '\ud83c\udf4e';
   }
 
-  // --- Tagging other accounts in a post ("via @MacRumors"). Only ever
+  // --- Tagging other accounts in a post ("... @MacRumors"). Only ever
   // a suggestion for the writer to accept: X treats unasked-for mentions
   // sent in bulk or by automation as spam, so a tag has to be a real
   // credit (a source of the post, or someone it names), there are one or
@@ -2674,9 +2674,9 @@
   // A post is its words, then (after a blank line) its hashtags and link.
   const splitPost = (post) => { const s = String(post || ''); const i = s.indexOf('\n\n'); return i === -1 ? [s, ''] : [s.slice(0, i), s.slice(i)]; };
   // Tag an account: where the post names it, the name becomes the handle
-  // ("MacRumors reports" -> "@MacRumors reports"); otherwise it is
-  // credited at the end of the words ("... via @MacRumors"). Never first
-  // thing in the post, where X would read it as a reply.
+  // ("MacRumors reports" -> "@MacRumors reports"); otherwise the handle
+  // alone goes at the end of the words ("... @MacRumors"), with no "via".
+  // Never first thing in the post, where X would read it as a reply.
   function xAddTag(post, handle) {
     const account = xAccount(handle);
     const h = account ? account.handle : String(handle || '').replace(/^@/, '');
@@ -2687,22 +2687,29 @@
       const lead = xWithoutLead(words);
       if (m && m.index > words.length - lead.length) return words.slice(0, m.index) + '@' + h + words.slice(m.index + m[0].length) + rest;
     }
-    const body = words.replace(/\s+$/, '');
-    return (/\bvia(?:\s+@[A-Za-z0-9_]{1,15})+$/.test(body) ? body + ' @' + h : body + ' via @' + h) + rest;
+    return words.replace(/\s+$/, '') + ' @' + h + rest;
   }
-  // Take a tag out again: a credit goes; a handle standing in for a name
-  // gets the name back.
+  // Take a tag out again: a handle at the end of the words goes (with the
+  // "via" older posts gave it, once no handle is left after it); a handle
+  // standing in for a name gets the name back.
+  const X_TAG_JOINS = /(?:^|\s)(?:from|by|to|at|with|of|per|on|in|for|and|says|said|the)$/i;
   function xRemoveTag(post, handle) {
     const account = xAccount(handle);
-    const h = (account ? account.handle : String(handle || '').replace(/^@/, '')).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const h = account ? account.handle : String(handle || '').replace(/^@/, '');
     if (!h) return String(post || '');
     const [words, rest] = splitPost(post);
-    const at = '@' + h + '\\b';
-    let out = words
-      .replace(new RegExp('\\s+via\\s+' + at + '(?=\\s*$)', 'i'), '')
-      .replace(new RegExp('(\\bvia(?:\\s+@[A-Za-z0-9_]{1,15})*)\\s+' + at, 'i'), '$1')
-      .replace(new RegExp('\\bvia\\s+' + at + '\\s+(?=@)', 'i'), 'via ');
-    if (hasTag(out, h)) out = out.replace(new RegExp('(?<![\\w@])' + at, 'i'), account ? account.name : '');
+    const at = new RegExp('(?<![\\w@])@' + h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');
+    let out = words;
+    // The handles the words end on: "... via @A @B" or "... @A @B".
+    const end = /((?:\s+via)?)((?:\s+@[A-Za-z0-9_]{1,15})+)\s*$/i.exec(words);
+    const before = end ? words.slice(0, end.index) : '';
+    const single = end && end[2].trim().indexOf(' ') === -1;
+    if (end && at.test(end[2]) && !(account && !end[1] && single && X_TAG_JOINS.test(before))) {
+      const left = end[2].replace(at, '').replace(/\s+/g, ' ').replace(/\s+$/, '');
+      out = before + (left ? end[1] + left : '');
+    } else if (hasTag(out, h)) {
+      out = out.replace(at, account ? account.name : '');
+    }
     return out.replace(/[ \t]{2,}/g, ' ') + rest;
   }
 
