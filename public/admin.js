@@ -554,7 +554,7 @@
       style: $x('x-card-style').value,
     });
 
-    // --- Tags: accounts a post could fairly credit ("via @MacRumors"),
+    // --- Tags: accounts a post could fairly credit ("... @MacRumors"),
     // offered as buttons. Nothing is tagged unless a button is pressed,
     // or, in the drafts list, left pressed. One or two at most, and an
     // account tagged in the last week is offered but not pre-pressed
@@ -809,7 +809,11 @@
         b.setAttribute('aria-selected', on ? 'true' : 'false');
       });
     }
-    document.querySelectorAll('#tab-x .x-view-btn').forEach((b) => b.addEventListener('click', () => showXView(b.getAttribute('data-x-view'), true)));
+    document.querySelectorAll('#tab-x .x-view-btn').forEach((b) => b.addEventListener('click', () => {
+      showXView(b.getAttribute('data-x-view'), true);
+      // Back on the drafts: any sent or rejected since they were listed go.
+      if (b.getAttribute('data-x-view') === 'drafts') checkDrafts();
+    }));
 
     // Other tabs (Facts) hand a fact over to post: switch here and fill it in.
     window.AdminX = {
@@ -898,9 +902,13 @@
     });
 
     function useIdea(idea) {
-      if ($x('x-text').value.trim() && !window.confirm('Replace the post you are writing with this idea?')) return;
+      // (A post already sent is finished with: nothing to ask about.)
+      if ($x('x-text').value.trim() && !sentThisPost && !window.confirm('Replace the post you are writing with this idea?')) return false;
+      // Whatever draft the composer held goes with the post it replaces.
+      composerDraft = null;
       // Photos that went out with the last post don't join this one.
       if (sentThisPost) dropPhotos();
+      sentThisPost = false;
       // A fact arrives whole, exactly as written (the count under the
       // post says if it is over X's 280). Other ideas are shortened if
       // need be, so they never arrive over it.
@@ -928,6 +936,7 @@
       }
       refresh();
       $x('x-text').focus();
+      return true;
     }
 
     function showIdeas() {
@@ -1160,6 +1169,7 @@
         try {
           await navigator.share(withCard ? { text, files: [file] } : { text });
           sentThisPost = true;
+          draftPosted();
         } catch (err) {
           if (err && err.name === 'AbortError') return;
           $x('x-buffer-note').hidden = false;
@@ -1169,6 +1179,7 @@
     }
     $x('x-post-btn').addEventListener('click', () => {
       sentThisPost = true;
+      draftPosted();
       window.open('https://x.com/intent/post?text=' + encodeURIComponent(postText()), '_blank', 'noopener');
       $x('x-after').hidden = false;
       $x('x-after').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1500,6 +1511,16 @@
       const { error } = await client.from('x_drafts').update(Object.assign({ decided_at: new Date().toISOString() }, fields)).eq('id', id);
       if (error) console.error('Could not update the draft:', error);
     }
+    // The composer's draft went straight to X (Post to X, or the phone's
+    // share sheet) rather than through Buffer: it is done all the same,
+    // so it leaves the drafts.
+    async function draftPosted() {
+      if (!composerDraft) return;
+      const id = composerDraft;
+      composerDraft = null;
+      await markDraft(id, { status: 'posted', text: $x('x-text').value.trim() });
+      loadDrafts();
+    }
 
     // The composer's own Buffer buttons: the post as written above, with
     // the card attached as an image (so the post carries the plain link,
@@ -1807,14 +1828,18 @@
       return 'Last made ' + whenText(run.at) + ': ' + (made ? (run.site ? run.site + ' from your data' : '') + (run.site && run.researched ? ', ' : '') + (run.researched ? run.researched + ' researched by Claude' : '') : 'nothing new') + '.' +
         (run.notes && run.notes.length ? ' ' + run.notes.join(' ') : '');
     }
+    // Only the newest load draws: one begun before a draft was sent must
+    // not put that draft back when it finishes late.
+    let draftsLoad = 0;
     async function loadDrafts() {
+      const load = ++draftsLoad;
       const list = $x('x-drafts-list');
       const status = $x('x-drafts-status');
       const { data, error } = await client.from('x_drafts').select('*').eq('status', 'new').order('created_at', { ascending: false }).limit(30);
       // Who has been tagged in the last week, so nobody is tagged daily.
       try {
         const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString();
-        const sent = await client.from('x_drafts').select('text,decided_at').in('status', ['queued', 'scheduled']).gte('decided_at', weekAgo).limit(100);
+        const sent = await client.from('x_drafts').select('text,decided_at').in('status', ['queued', 'scheduled', 'posted']).gte('decided_at', weekAgo).limit(100);
         recentTags = {};
         (sent.data || []).forEach((r) => window.FactsKit.xTagged(r.text).forEach((h) => {
           const days = Math.max(0, Math.floor((Date.now() - Date.parse(r.decided_at)) / 86400000));
@@ -1830,6 +1855,7 @@
         return;
       }
       const note = await loadRunNote().catch(() => '');
+      if (load !== draftsLoad) return;
       status.textContent = (data.length ? data.length + ' draft' + (data.length === 1 ? '' : 's') + ' waiting. ' : 'No drafts waiting. ') + note;
       $x('x-view-drafts-sub').textContent = data.length ? data.length + (data.length === 1 ? ' draft' : ' drafts') + ' waiting for you' : 'None waiting';
       // Nothing to review when the page opens: open on the composer
@@ -1839,6 +1865,14 @@
       xViewOpened = true;
       list.innerHTML = '';
       data.forEach((d) => list.appendChild(draftItem(d)));
+    }
+    // Is the list still what is waiting? If a draft was sent or rejected
+    // since (here, or on the phone), or new ones arrived, list them again.
+    async function checkDrafts() {
+      const { data, error } = await client.from('x_drafts').select('id').eq('status', 'new').order('created_at', { ascending: false }).limit(30);
+      if (error || !data) return;
+      const shown = Array.from($x('x-drafts-list').children).map((el) => el.getAttribute('data-draft-id')).sort().join(',');
+      if (data.map((r) => String(r.id)).sort().join(',') !== shown) loadDrafts();
     }
     xDraftsLoader = () => { loadDrafts(); loadScheduled(); loadClaudeChat(); };
 
@@ -1861,6 +1895,7 @@
       fields.line = window.FactsKit.shortCardLine(fields.line, fields.headline);
       const item = document.createElement('article');
       item.className = 'x-draft';
+      item.setAttribute('data-draft-id', d.id);
       const meta = document.createElement('div');
       meta.className = 'x-draft-meta';
       meta.innerHTML = '<span class="x-idea-kind"></span><span class="x-draft-origin"></span><span class="x-draft-date"></span>';
@@ -1998,7 +2033,8 @@
       schedBtn.addEventListener('click', () => draftWhen.pick(postOn && postOn > todayIso ? postOn + 'T09:00' : defaultPickTime()));
       editBtn.addEventListener('click', () => {
         showXView('compose', true);
-        useIdea({ kind: label, text: wordsOnly(), link: d.link || '', sources: d.sources || [] });
+        // (Not taken if the post already being written was kept.)
+        if (!useIdea({ kind: label, text: wordsOnly(), link: d.link || '', sources: d.sources || [] })) return;
         // Its card comes with it, to change there.
         $x('x-card-headline').value = fields.headline;
         $x('x-card-line').value = fields.line;
