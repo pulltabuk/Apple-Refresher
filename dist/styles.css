@@ -5491,3 +5491,14 @@ html.admin-embed .admin-topbar, html.admin-embed #publish-status, html.admin-emb
 html.admin-embed main { max-width: none; margin: 0; padding: 0 1px 6px; }
 .x-actions--send .admin-btn#x-share-btn { flex: 1 0 100%; padding-top: 12px; padding-bottom: 12px; font-size: 16px; }
 .x-actions--send #x-share-btn[hidden] { display: none; }
+
+/* X posts: the link goes out as a reply under the post, not in it. */
+.x-options .x-link-label { font-weight: 600; font-size: 14px; }
+.x-options select { font: inherit; font-size: 14px; padding: 7px 8px; border: 1px solid var(--border); border-radius: 8px; background: #fff; color: var(--text); max-width: 100%; }
+.x-options-hint { margin: 8px 0 0; }
+.x-reply-note, .x-draft-reply, .x-sched-reply { margin: 8px 0 0; padding: 8px 10px; border-left: 3px solid #e3d6c4; background: #faf6ef; border-radius: 0 8px 8px 0; font-size: 13.5px; line-height: 1.45; color: var(--text); overflow-wrap: anywhere; }
+.x-reply-lead { color: var(--muted, #6b6459); font-weight: 600; }
+.x-draft-reply { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+.x-draft-reply input { margin-top: 3px; flex: none; }
+.x-after-reply { margin: 6px 0 10px; }
+

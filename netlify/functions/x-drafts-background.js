@@ -102,7 +102,7 @@ async function researchedDrafts(recentTexts) {
   const now = new Date();
   const dayMonth = now.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Europe/London' });
   const year = Number(now.toLocaleDateString('en-GB', { year: 'numeric', timeZone: 'Europe/London' }));
-  const system = 'You write posts for the X account of Apple Sunset (applesunset.com), a site that tracks how long it has been since each Apple product was refreshed or discontinued. Write in British English, in a friendly but neutral brand voice: no "I" or "my", and no hashtags, links or emoji in the post text (those are added later).';
+  const system = 'You write posts for the X account of Apple Sunset (applesunset.com), a site that tracks how long it has been since each Apple product was refreshed or discontinued. Write in British English, in a friendly but neutral brand voice: no "I" or "my", and no hashtags, links or emoji in the post text. Each post goes out as written, with an image card and nothing else, so it must make sense on its own.';
   const prompt = [
     'Today is ' + dayMonth + ' ' + year + '. Write 3 posts:',
     '- 2 "On this day" posts about Apple product history: things that happened on ' + dayMonth + ' in earlier years (different years and different events). Start each with "On this day in YEAR, ".',
@@ -111,6 +111,7 @@ async function researchedDrafts(recentTexts) {
     'Rules:',
     '- Use web search. Confirm every date, number and name in at least two independent, reliable sources (for example Apple Newsroom, Apple Support pages, major news outlets). Leave out anything you can\'t confirm. If you can\'t find two real events for ' + dayMonth + ', write fewer posts rather than stretching a date.',
     '- Each post must be 200 characters or fewer, spaces included.',
+    '- Never ask for replies, likes or reposts. A question is fine where it comes naturally.',
     '- Write every number in figures (25 years, not twenty-five years; $399, not four hundred dollars).',
     '- Where you can, give each post one striking figure (a price, a count, a span of days or years): it becomes the big headline on the post\'s image card.',
     '- Don\'t repeat any of these recent posts:',

@@ -63,7 +63,7 @@ function clean(d, today) {
   if (!d || typeof d !== 'object') return null;
   const kind = KINDS.indexOf(d.kind) !== -1 ? d.kind : null;
   // No links, hashtags or handles of the brief's own: the admin adds the
-  // hashtags and link, and offers tags from the sources.
+  // link as a reply under the post, and offers tags from the sources.
   const text = String(d.text || '')
     .replace(/https?:\/\/\S+/gi, '')
     .replace(/(^|\s)[#@][\w]+/g, '$1')

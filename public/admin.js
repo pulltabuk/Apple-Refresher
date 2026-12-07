@@ -647,12 +647,20 @@
         box.appendChild(note);
       };
     }
+    // Where the post's link goes: 'reply' (a second post under it, the
+    // usual way: the post itself then carries no link), 'post', or
+    // 'none'. With no link, always 'none'.
+    const linkValue = () => $x('x-link').value.trim();
+    const linkWhere = () => (linkValue() ? $x('x-link-where').value : 'none');
+    const linkInPost = () => (linkWhere() === 'post' ? linkValue() : '');
+    const replyText = () => (linkWhere() === 'reply' ? window.FactsKit.xLinkReply(linkValue(), cachedProducts) : '');
     const drawComposerTags = tagButtons($x('x-tag-row'), () => $x('x-text').value, (t) => { $x('x-text').value = t; refresh(); },
-      () => ({ text: $x('x-text').value, link: $x('x-link-on').checked ? $x('x-link').value.trim() : '', sources: composerSources }), () => !!$x('x-text').value.trim());
-    // The post's link when it goes to another site (an article being
-    // shared): the card then forwards there instead of to this site.
+      () => ({ text: $x('x-text').value, link: linkWhere() === 'none' ? '' : linkValue(), sources: composerSources }), () => !!$x('x-text').value.trim());
+    // The post's link when it is in the post and goes to another site (an
+    // article being shared): the card then forwards there instead of to
+    // this site.
     const outsideLink = () => {
-      const link = $x('x-link-on').checked ? $x('x-link').value.trim() : '';
+      const link = linkInPost();
       try { return link && new URL(link).origin !== origin && /^https:/i.test(link) ? link : ''; } catch (e) { return ''; }
     };
     function guessCardFields() {
@@ -662,7 +670,7 @@
       if (cardFieldsOwn && cardLabelOwn) return;
       // A post linking to a product's page is about that product: its
       // name is the card's title when the words don't give one.
-      const linkNow = $x('x-link-on').checked ? $x('x-link').value.trim() : '';
+      const linkNow = linkValue();
       const linkedTo = linkNow ? cachedProducts.find((p) => p.slug && linkNow.indexOf('/products/' + p.slug + '/') !== -1) : null;
       const guess = window.FactsKit.cardGuess(text, { about: linkedTo ? linkedTo.name : '' });
       if (!cardLabelOwn) $x('x-card-label').value = text ? guess.label : 'Did you know?';
@@ -682,18 +690,21 @@
     // the post carries the plain link.
     let cardLinkOk = false;
 
+    // The card link (which shows the card under a post made with Post to
+    // X) stands in for the post's own link, so only when that is in the
+    // post: otherwise the post carries no link at all.
     function fullText() {
-      const link = $x('x-link-on').checked ? $x('x-link').value.trim() : '';
+      const link = linkInPost();
       return window.FactsKit.xPostText($x('x-text').value, {
         hashtags: $x('x-tags').checked,
         products: cachedProducts,
-        link: wantsCard() && cardReady() && cardLinkOk ? window.FactsKit.xCardLink(origin, cardKey, link) : link,
+        link: link && wantsCard() && cardReady() && cardLinkOk ? window.FactsKit.xCardLink(origin, cardKey, link) : link,
       });
     }
 
     function prepareCard() {
       clearTimeout(uploadTimer);
-      if (!wantsCard() || cardReady()) return;
+      if (!linkInPost() || !wantsCard() || cardReady()) return;
       const sig = cardSig();
       uploadTimer = setTimeout(async () => {
         const label = $x('x-card-label').value.trim() || 'Did you know?';
@@ -738,7 +749,18 @@
       const len = window.FactsKit.xPostLength(post);
       $x('x-count').textContent = post ? len + ' / 280 characters' + window.FactsKit.xLengthNote(post, $x('x-tags').checked) : '';
       $x('x-count').classList.toggle('is-over', len > 280);
-      $x('x-post-btn').disabled = !post || len > 280 || !cardReady();
+      // (The card only has to be saved first when its link is in the post.)
+      const cardWait = !!linkInPost() && !cardReady();
+      $x('x-post-btn').disabled = !post || len > 280 || cardWait;
+      const reply = replyText();
+      $x('x-reply-note').hidden = !post || !reply;
+      $x('x-reply-text').textContent = reply;
+      // What Post to X can't carry (it sends the words alone).
+      const sendNote = $x('x-card-send-note');
+      sendNote.hidden = !post || !!linkInPost() || !(wantsCard() || reply);
+      sendNote.textContent = wantsCard() && reply ? 'The card and the reply go out with the Buffer buttons. \u201cPost to X\u201d sends the words alone: add the card in X (Download card), then reply with the link.'
+        : wantsCard() ? 'The card goes out with the Buffer buttons. \u201cPost to X\u201d sends the words alone: add the card in X (Download card).'
+        : 'The reply goes out with the Buffer buttons. After \u201cPost to X\u201d, reply with the link yourself (Copy the reply).';
       $x('x-share-btn').disabled = !post || len > 280;
       $x('x-share-btn').textContent = wantsCard() ? 'Share to X with card' : 'Share to X';
       const overNote = window.FactsKit.xOverNote(post);
@@ -747,7 +769,7 @@
         $x('x-over-text').textContent = overNote.text;
         $x('x-over-tags').hidden = !overNote.tagsFix;
       }
-      if (post && !cardReady()) $x('x-post-btn').textContent = 'Preparing card\u2026';
+      if (post && cardWait) $x('x-post-btn').textContent = 'Preparing card\u2026';
       else if ($x('x-post-btn').textContent === 'Preparing card\u2026') $x('x-post-btn').textContent = 'Post to X';
       $x('x-copy-btn').disabled = !post;
       $x('x-preview-reset').hidden = !previewOwn;
@@ -769,7 +791,7 @@
         const swapped = box.value.replace(new RegExp(origin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '/c/[0-9a-z]+/', 'gi'), cardLinkOk && wantsCard() ? origin + '/c/' + cardKey + '/' : origin + '/');
         if (swapped !== box.value) box.value = swapped;
       }
-      if (!wantsCard() || !cardReady()) $x('x-link-note').hidden = true;
+      if (!linkInPost() || !wantsCard() || !cardReady()) $x('x-link-note').hidden = true;
       prepareCard();
       updateCount();
       // The card follows the text, redrawn a moment after typing stops.
@@ -841,7 +863,7 @@
     // line names the site.
     function useArticle(info) {
       const post = window.FactsKit.articlePostText(info);
-      useIdea({ text: post, link: info.url, kind: 'News' });
+      useIdea({ text: post, link: info.url, kind: 'News', linkInPost: true });
       const site = String(info.site || '').trim();
       $x('x-card-source').value = site ? 'Source: ' + site : '';
       // The card starts as the article's headline in large type (no big
@@ -912,10 +934,12 @@
       // A fact arrives whole, exactly as written (the count under the
       // post says if it is over X's 280). Other ideas are shortened if
       // need be, so they never arrive over it.
+      // Its link follows as a reply; someone else's article (linkInPost)
+      // keeps its link in the post, where the card opens it.
       $x('x-text').value = idea.kind === 'Did you know?' ? String(idea.text || '').trim()
-        : window.FactsKit.xFitText(idea.text, { products: cachedProducts, link: idea.link });
+        : window.FactsKit.xFitText(idea.text, { products: cachedProducts, hashtags: $x('x-tags').checked, link: idea.linkInPost ? idea.link : '' });
       $x('x-link').value = idea.link || '';
-      $x('x-link-on').checked = !!idea.link;
+      $x('x-link-where').value = idea.linkInPost ? 'post' : 'reply';
       composerSources = Array.isArray(idea.sources) ? idea.sources : [];
       $x('x-card-label').value = idea.kind || 'Did you know?';
       cardLabelOwn = !!idea.kind;
@@ -1075,11 +1099,11 @@
     const markIcon = () => { if ($x('x-card-icon-picker').markPicked) $x('x-card-icon-picker').markPicked(); };
     $x('x-preview').addEventListener('input', () => { previewOwn = true; updateCount(); });
     $x('x-preview-reset').addEventListener('click', () => { previewOwn = false; refresh(); });
-    ['x-tags', 'x-link-on', 'x-card-on'].forEach((id) => $x(id).addEventListener('change', refresh));
+    ['x-tags', 'x-link-where', 'x-card-on'].forEach((id) => $x(id).addEventListener('change', refresh));
 
     // The writing fields, always editable when the page is in view (a
     // phone coming back from X can leave them looking stuck).
-    const xFields = ['x-text', 'x-link', 'x-card-label', 'x-card-headline', 'x-card-line', 'x-card-title', 'x-card-source', 'x-card-icon', 'x-card-emoji', 'x-preview', 'x-topic', 'x-tags', 'x-link-on', 'x-card-on'];
+    const xFields = ['x-text', 'x-link', 'x-card-label', 'x-card-headline', 'x-card-line', 'x-card-title', 'x-card-source', 'x-card-icon', 'x-card-emoji', 'x-preview', 'x-topic', 'x-tags', 'x-link-where', 'x-card-on'];
     function unlockFields() {
       xFields.forEach((id) => { const el = $x(id); if (el) { el.disabled = false; el.readOnly = false; } });
     }
@@ -1117,9 +1141,9 @@
       forgetPostState();
       $x('x-text').value = '';
       $x('x-link').value = '';
-      $x('x-link-on').checked = false;
+      $x('x-link-where').value = 'reply';
       // Back to the defaults (sharing an article turns the card off).
-      $x('x-tags').checked = true;
+      $x('x-tags').checked = false;
       $x('x-card-on').checked = true;
       $x('x-card-label').value = 'Did you know?';
       $x('x-topic').value = '';
@@ -1181,6 +1205,7 @@
       sentThisPost = true;
       draftPosted();
       window.open('https://x.com/intent/post?text=' + encodeURIComponent(postText()), '_blank', 'noopener');
+      $x('x-after-reply').hidden = !replyText();
       $x('x-after').hidden = false;
       $x('x-after').scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
@@ -1265,6 +1290,14 @@
       startNewPost();
     });
     $x('x-another-btn').addEventListener('click', startNewPost);
+    // The link, to paste as a reply under a post made with Post to X.
+    $x('x-reply-copy').addEventListener('click', () => {
+      const btn = $x('x-reply-copy');
+      navigator.clipboard.writeText(replyText()).then(() => {
+        btn.textContent = 'Copied';
+        setTimeout(() => { btn.textContent = 'Copy the reply'; }, 1600);
+      }).catch(() => { btn.textContent = 'Couldn\u2019t copy'; });
+    });
     $x('x-edit-btn').addEventListener('click', () => {
       $x('x-after').hidden = true;
       unlockFields();
@@ -1449,13 +1482,18 @@
       const res = await fetch('/.netlify/functions/buffer', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'send', text: post.text, imageUrl: post.imageUrl || '', imageUrls: post.imageUrls || [], mode, dueAt: dueAt || null }),
+        body: JSON.stringify({ action: 'send', text: post.text, imageUrl: post.imageUrl || '', imageUrls: post.imageUrls || [], reply: post.reply || '', mode, dueAt: dueAt || null }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok || !body.ok) throw new Error(body.error || 'Buffer send failed (' + res.status + ')');
       return body;
     }
     const whenText = (iso) => new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    // What Buffer did with the reply (the link), said after a send: it
+    // went with the post, or Buffer wouldn't take it and the post went
+    // out by itself.
+    const replyNote = (sent) => (sent.reply ? ' The link follows as a reply.'
+      : sent.replyDropped ? ' The link\u2019s reply was left off, as Buffer wouldn\u2019t take it (' + String(sent.replyDropped).replace(/[.\s]+$/, '') + '): the post goes out without it.' : '');
     // A time picker's local "2026-10-24T09:00" as a real moment.
     const pickedTime = (value) => (value ? new Date(value).toISOString() : '');
     // A moment as a time picker wants it: local "2026-10-24T09:00".
@@ -1533,19 +1571,21 @@
       const body = $x('x-text').value.trim();
       if (!body) { note.textContent = 'Write a post first.'; return; }
       bufferSending = true;
-      const link = $x('x-link-on').checked ? $x('x-link').value.trim() : '';
+      const link = linkInPost();
       const text = previewOwn ? postText() : window.FactsKit.xPostText(body, { hashtags: $x('x-tags').checked, products: cachedProducts, link });
+      const reply = replyText();
       note.textContent = 'Sending to Buffer\u2026';
       try {
         const label = $x('x-card-label').value.trim() || 'Did you know?';
         // The writer's own photos when there are any, else the card.
         const imageUrls = xPhotos.length ? await photoUrls() : [];
         const imageUrl = !imageUrls.length && wantsCard() ? await cardImageUrl(body, label, cardFields()) : '';
-        const sent = await sendToBuffer({ text, imageUrl, imageUrls }, mode, dueAt);
+        const sent = await sendToBuffer({ text, imageUrl, imageUrls, reply }, mode, dueAt);
         sentThisPost = true;
-        note.textContent = mode === 'schedule'
+        note.textContent = (mode === 'schedule'
           ? 'Scheduled in Buffer for ' + whenText(sent.dueAt || dueAt) + '.'
-          : 'Added to your Buffer queue' + (sent.dueAt ? ', going out ' + whenText(sent.dueAt) : '') + '.';
+          : 'Added to your Buffer queue' + (sent.dueAt ? ', going out ' + whenText(sent.dueAt) : '') + '.') + replyNote(sent);
+        if (sent.replyDropped) note.classList.add('x-card-note');
         setTimeout(loadScheduled, 1500);
         if (composerDraft) {
           await markDraft(composerDraft, { status: mode === 'schedule' ? 'scheduled' : 'queued', buffer_post_id: sent.id || null, scheduled_for: sent.dueAt || dueAt || null, text: body });
@@ -1623,6 +1663,7 @@
             (post.image ? '<img class="x-sched-thumb" alt="The card" loading="lazy">' : '<span class="x-sched-thumb x-sched-thumb--none">No card</span>') +
           '</summary>' +
           '<div class="x-sched-full"><p class="x-sched-full-text"></p>' +
+            (post.replies && post.replies.length ? '<p class="x-sched-reply"></p>' : '') +
             (post.error ? '<p class="x-sched-error"></p>' : '') +
             '<p class="x-sched-when"></p>' +
             (post.image ? '<a class="x-sched-card-link" target="_blank" rel="noopener">Open the card full size <span aria-hidden="true">\u2197</span></a>' : '') +
@@ -1649,6 +1690,7 @@
         '</details>';
       li.querySelector('.x-sched-text').textContent = post.text.replace(/\s+/g, ' ').trim() || '(No text)';
       li.querySelector('.x-sched-full-text').textContent = post.text || '(No text)';
+      if (post.replies && post.replies.length) li.querySelector('.x-sched-reply').textContent = 'Then, as a reply under it: ' + post.replies.join(' \u2022 ');
       if (post.error) li.querySelector('.x-sched-error').textContent = 'Buffer says: ' + post.error;
       li.querySelector('.x-sched-when').textContent = at ? (opts.kind === 'sent' ? 'Sent ' : opts.kind === 'failed' ? 'Was due ' : 'Goes out ') + whenText(at) : 'In Buffer, without a time yet';
       if (post.image) {
@@ -1712,7 +1754,7 @@
         try {
           // The text and card go with it: Buffer wants the whole post again.
           const done = await bufferRequest({ action: 'move', id: post.id, dueAt: when.toISOString(), text: post.text || '', imageUrl: post.image || '' });
-          say('Moved to ' + whenText(done.dueAt || when.toISOString()) + '.' + (done.imageLost ? ' Buffer dropped the card image: add it back in Buffer.' : ''), !!done.imageLost);
+          say('Moved to ' + whenText(done.dueAt || when.toISOString()) + '.' + (done.imageLost ? ' Buffer dropped the card image: add it back in Buffer.' : '') + (done.replyLost ? ' Its reply (the link) may not have moved with it: check it in Buffer.' : ''), !!done.imageLost || !!done.replyLost);
           li.classList.add('is-changed');
           setTimeout(loadScheduled, 900);
         } catch (err) {
@@ -1919,22 +1961,24 @@
       main.className = 'x-draft-main';
       const text = document.createElement('textarea');
       text.className = 'x-draft-text';
-      text.rows = 6;
-      // The whole post as it will go out: the words, two hashtags and the
-      // link. What is in this box is exactly what is sent.
+      text.rows = 4;
+      // The whole post as it will go out: the words alone, with no
+      // hashtags and no link.
+      // What is in this box is exactly what is sent; the link follows as
+      // a reply under it.
       const link = d.link || '';
       // A fact that doesn't say which product it is about gets the name
       // in front (the product is the one its link goes to).
       const about = cachedProducts.find((p) => p.slug && link.indexOf('/products/' + p.slug + '/') !== -1);
       const draftWords = d.kind === 'Did you know?' && d.origin !== 'claude' && about ? window.FactsKit.factWithContext(d.text, about) : d.text;
-      text.value = window.FactsKit.xPostText(window.FactsKit.xFitText(draftWords, { products: cachedProducts, link }), { hashtags: true, products: cachedProducts, link });
+      text.value = window.FactsKit.xPostText(window.FactsKit.xFitText(draftWords, { products: cachedProducts }), { products: cachedProducts });
       text.setAttribute('aria-label', 'The post as it will go out');
       main.appendChild(text);
       const count = document.createElement('p');
       count.className = 'admin-hint x-count x-draft-count';
       const showCount = () => {
         const len = window.FactsKit.xPostLength(text.value.trim());
-        count.textContent = len + ' / 280 characters, hashtags and link included';
+        count.textContent = len + ' / 280 characters';
         count.classList.toggle('is-over', len > 280);
       };
       // Accounts this post could credit. The best one starts pressed
@@ -1953,8 +1997,17 @@
       main.appendChild(count);
       drawTags();
       main.appendChild(tagBox);
+      // The link, as a reply under the post (untick to leave it out).
+      const replyWords = window.FactsKit.xLinkReply(link, cachedProducts);
+      const replyRow = document.createElement('label');
+      replyRow.className = 'checkbox-label x-draft-reply';
+      replyRow.innerHTML = '<input type="checkbox" checked> <span><span class="x-reply-lead">Then, as a reply under it:</span> <span class="x-draft-reply-text"></span></span>';
+      replyRow.querySelector('.x-draft-reply-text').textContent = replyWords;
+      const replyOn = replyRow.querySelector('input');
+      if (replyWords) main.appendChild(replyRow);
       // The words alone (no hashtags, no link), for the card and the composer.
       const wordsOnly = () => window.FactsKit.xWithoutLead(window.FactsKit.xWithoutHashtags(link ? text.value.split(link).join('') : text.value)).trim();
+      const draftReply = () => (replyWords && replyOn.checked ? replyWords : '');
       if (Array.isArray(d.sources) && d.sources.length) {
         const src = document.createElement('p');
         src.className = 'x-draft-sources';
@@ -2006,10 +2059,10 @@
           if (!postBody) throw new Error('the post is empty');
           if (window.FactsKit.xPostLength(postBody) > 280) throw new Error('it is over X\u2019s 280 characters: shorten it a little');
           const imageUrl = await cardImageUrl(words, label, fields);
-          const sent = await sendToBuffer({ text: postBody, imageUrl }, mode, dueAt);
+          const sent = await sendToBuffer({ text: postBody, imageUrl, reply: draftReply() }, mode, dueAt);
           await markDraft(d.id, { status: mode === 'schedule' ? 'scheduled' : 'queued', buffer_post_id: sent.id || null, scheduled_for: sent.dueAt || dueAt || null, text: words });
           item.classList.add('is-done');
-          note.textContent = mode === 'schedule' ? 'Scheduled in Buffer for ' + whenText(sent.dueAt || dueAt) + '.' : 'Added to your Buffer queue' + (sent.dueAt ? ', going out ' + whenText(sent.dueAt) : '') + '.';
+          note.textContent = (mode === 'schedule' ? 'Scheduled in Buffer for ' + whenText(sent.dueAt || dueAt) + '.' : 'Added to your Buffer queue' + (sent.dueAt ? ', going out ' + whenText(sent.dueAt) : '') + '.') + replyNote(sent);
           setTimeout(loadDrafts, 2500);
           setTimeout(loadScheduled, 1500);
         } catch (err) {

@@ -4697,10 +4697,16 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
           <h3 class="x-step-title" id="x-step-2"><span class="x-step-num">2</span>Write the post</h3>
           <textarea id="x-text" class="x-text" rows="4" placeholder="Write or paste your post here"></textarea>
           <div class="x-options">
-            <label class="checkbox-label"><input type="checkbox" id="x-tags" checked> Hashtags</label>
-            <label class="checkbox-label"><input type="checkbox" id="x-link-on"> Link</label>
-            <input type="text" id="x-link" placeholder="https://applesunset.com/" autocomplete="off" aria-label="Link">
+            <label class="x-link-label" for="x-link">Link</label>
+            <input type="text" id="x-link" placeholder="https://applesunset.com/" autocomplete="off">
+            <select id="x-link-where" aria-label="Where the link goes">
+              <option value="reply">as a reply under the post</option>
+              <option value="post">in the post</option>
+              <option value="none">left out</option>
+            </select>
+            <label class="checkbox-label"><input type="checkbox" id="x-tags"> Hashtags</label>
           </div>
+          <p class="admin-hint x-options-hint">The post goes out as the words and the card, with no link or hashtags in it. The link follows as a reply under it, unless you choose otherwise here.</p>
           <div class="x-tag-row" id="x-tag-row" hidden></div>
         </section>
 
@@ -4767,6 +4773,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
           </div>
           <textarea id="x-preview" class="x-preview" rows="5" placeholder="Your post will appear here." aria-label="The post as it will look on X"></textarea>
           <p id="x-count" class="admin-hint x-count"></p>
+          <p id="x-reply-note" class="x-reply-note" hidden><span class="x-reply-lead">Then, as a reply under it:</span> <span id="x-reply-text"></span></p>
           <p id="x-preview-note" class="admin-hint" hidden>Edited by hand, so steps 2 and 3 no longer change it. Reset rebuilds it.</p>
           <p id="x-link-note" class="admin-hint" hidden></p>
           <p id="x-over" class="x-over" hidden><span id="x-over-text"></span> <button type="button" id="x-over-tags" class="admin-btn admin-btn--small">Remove the hashtags</button></p>
@@ -4783,6 +4790,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
             <span class="admin-hint x-buffer-when-note" aria-live="polite"></span>
           </div>
           <p id="x-buffer-note" class="admin-hint" hidden></p>
+          <p id="x-card-send-note" class="admin-hint" hidden>The card and the reply go out with the Buffer buttons. &ldquo;Post to X&rdquo; sends the words alone: add the card in X (Download card), then reply with the link.</p>
           <p id="x-photos-send-note" class="admin-hint" hidden>Your photos go out with the two Buffer buttons. &ldquo;Post to X&rdquo; can&rsquo;t carry pictures: add them in X once it opens.</p>
           <div class="x-actions x-actions--more">
             <button type="button" id="x-copy-btn" class="admin-btn admin-btn--small">Copy text</button>
@@ -4794,6 +4802,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
           </details>
           <div id="x-after" class="x-after" hidden>
             <p><strong>Your post is open in X.</strong> Once it&rsquo;s posted:</p>
+            <p id="x-after-reply" class="x-after-reply" hidden>Reply to it with the link: <button type="button" id="x-reply-copy" class="admin-btn admin-btn--small">Copy the reply</button></p>
             <div class="x-actions">
               <button type="button" id="x-another-btn" class="admin-btn admin-btn--primary">Start a new post</button>
               <button type="button" id="x-edit-btn" class="admin-btn">Keep editing this one</button>
