@@ -10,6 +10,16 @@
 //
 // POST { "drafts": [ { "kind": "On this day", "text": "...",
 //   "post_on": "2026-12-02", "sources": [ { "title": "...", "url": "https://..." } ] } ] }
+//
+// It can also hand over news stories to reply to ("Reply ideas" in the
+// X posts tab): who posted the story and which product it is about. The
+// reply itself is written here, from the site's own figures for that
+// product, never by the brief; a story about a product the site has no
+// figures for is skipped. Nothing is replied to from here either: the
+// owner sends each reply by hand.
+//   "replies": [ { "headline": "...", "url": "https://article",
+//     "product": "iPad mini", "handle": "MacRumors",
+//     "post_url": "https://x.com/MacRumors/status/123..." } ]
 
 const crypto = require('crypto');
 const FactsKit = require('../../public/facts-kit.js');
@@ -21,6 +31,8 @@ const ORIGIN = 'https://applesunset.com';
 const KINDS = ['On this day', 'Did you know?', 'Coming soon'];
 const MAX_PER_CALL = 6;
 const MAX_PER_DAY = 12;
+const MAX_REPLIES_PER_CALL = 8;
+const MAX_REPLIES_PER_DAY = 10;
 
 const reply = (statusCode, body) => ({ statusCode, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, body: JSON.stringify(body) });
 
@@ -82,6 +94,21 @@ function clean(d, today) {
   return { kind, text, sources, postOn };
 }
 
+// One story made safe to store: a plain headline, the article's https
+// address, the product's name, and (if given) the handle and the address
+// of the source's own post on X. null when it isn't usable.
+function cleanStory(r) {
+  if (!r || typeof r !== 'object') return null;
+  const plain = (v, max) => String(v || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+  const headline = plain(r.headline, 160);
+  const url = String(r.url || '').trim();
+  const product = plain(r.product, 60);
+  if (headline.length < 8 || !product || !/^https:\/\/[^\s"'<>]{4,300}$/i.test(url)) return null;
+  const handle = (/^@?([A-Za-z0-9_]{1,15})$/.exec(String(r.handle || '').trim()) || [])[1] || '';
+  const post = /^https:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/([A-Za-z0-9_]{1,15})\/status\/(\d{5,25})(?:[/?#].*)?$/i.exec(String(r.post_url || '').trim());
+  return { headline, url, product, handle, post: post ? { handle: post[1], id: post[2] } : null };
+}
+
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') return reply(405, { error: 'POST only.' });
   if (!tokenOk(event)) return reply(401, { error: 'Not allowed.' });
@@ -91,13 +118,14 @@ exports.handler = async (event) => {
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
   const asked = (Array.isArray(body && body.drafts) ? body.drafts : []).slice(0, MAX_PER_CALL);
   const usable = asked.map((d) => clean(d, today)).filter(Boolean);
-  if (!usable.length) return reply(400, { error: 'No usable drafts: each needs a kind (' + KINDS.join(', ') + '), 25 to 240 characters of text and at least one https source.' });
+  const stories = (Array.isArray(body && body.replies) ? body.replies : []).slice(0, MAX_REPLIES_PER_CALL).map(cleanStory).filter(Boolean);
+  if (!usable.length && !stories.length) return reply(400, { error: 'Nothing usable. A draft needs a kind (' + KINDS.join(', ') + '), 25 to 240 characters of text and at least one https source. A reply needs a headline, the article\u2019s https url and a product.' });
 
   try {
     const since = new Date(Date.now() - 365 * 86400000).toISOString();
     const recent = await rest('x_drafts?select=kind,origin,text,created_at&created_at=gte.' + encodeURIComponent(since) + '&order=created_at.desc&limit=500');
     const dayAgo = Date.now() - 20 * 3600000;
-    let room = MAX_PER_DAY - recent.filter((r) => r.origin === 'brief' && Date.parse(r.created_at) > dayAgo).length;
+    let room = MAX_PER_DAY - recent.filter((r) => r.origin === 'brief' && r.kind !== 'Reply' && Date.parse(r.created_at) > dayAgo).length;
     const fortnight = Date.now() - 14 * 86400000;
     const products = (await rest('products?select=*')).map((p) => Object.assign({}, p, { name: FactsKit.appleName(p.name), category: FactsKit.appleName(p.category) }));
     FactsKit.setCardProducts(products);
@@ -125,8 +153,41 @@ exports.handler = async (event) => {
       saved.push({ kind: d.kind, origin: 'brief', text: d.text, link: product && product.slug ? ORIGIN + '/products/' + product.slug + '/' : null, sources: d.sources, card, status: 'new' });
       room -= 1;
     });
-    if (saved.length) await rest('x_drafts', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: saved });
-    return reply(200, { saved: saved.length, skipped });
+    // Stories to reply to. Each needs an account of the checked list
+    // (the handle given, or the one whose site the article is on) and a
+    // product line the site has figures for; the reply is those figures.
+    const repliesSaved = [];
+    const repliesSkipped = [];
+    if (stories.length) {
+      const threeDays = new Date(Date.now() - 3 * 86400000).toISOString();
+      const earlier = await rest('x_drafts?select=card,created_at&kind=eq.Reply&created_at=gte.' + encodeURIComponent(threeDays) + '&order=created_at.desc&limit=200');
+      const was = (row) => (row && row.card && row.card.reply) || {};
+      let replyRoom = MAX_REPLIES_PER_DAY - earlier.filter((r) => Date.parse(r.created_at) > dayAgo).length;
+      stories.forEach((s) => {
+        const skip = (why) => repliesSkipped.push({ headline: s.headline, why });
+        if (replyRoom <= 0) return skip('the day\u2019s limit of ' + MAX_REPLIES_PER_DAY + ' is reached');
+        const account = FactsKit.xAccountFor(s.handle, s.url);
+        if (!account) return skip('its source isn\u2019t one of the accounts the site replies to');
+        const idea = FactsKit.xReplyIdea(s.product, products, today);
+        if (!idea) return skip('the site has no figures for \u201c' + s.product + '\u201d');
+        const all = earlier.concat(repliesSaved);
+        // The same story again, or the same thing said to the same account today.
+        if (all.find((r) => was(r).article_url === s.url)) return skip('already listed');
+        if (all.find((r) => was(r).handle === account.handle && was(r).family === idea.family && Date.parse(r.created_at || new Date().toISOString()) > dayAgo)) return skip('a reply to ' + account.name + ' about the ' + idea.family + ' is already listed');
+        // The source's own post, only when it really is that account's.
+        const postUrl = s.post && s.post.handle.toLowerCase() === account.handle.toLowerCase() ? 'https://x.com/' + account.handle + '/status/' + s.post.id : '';
+        repliesSaved.push({
+          kind: 'Reply', origin: 'brief', text: idea.text, status: 'new',
+          link: idea.product.slug ? ORIGIN + '/products/' + idea.product.slug + '/' : null,
+          sources: [{ title: s.headline.slice(0, 80), url: s.url }],
+          card: { reply: { handle: account.handle, name: account.name, headline: s.headline, article_url: s.url, post_url: postUrl, family: idea.family, product: idea.product.name } },
+        });
+        replyRoom -= 1;
+      });
+    }
+    const rows = saved.concat(repliesSaved);
+    if (rows.length) await rest('x_drafts', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: rows });
+    return reply(200, { saved: saved.length, skipped, replies_saved: repliesSaved.length, replies_skipped: repliesSkipped });
   } catch (err) {
     console.error('x-drafts-submit failed:', err);
     return reply(502, { error: 'Could not save the drafts: ' + err.message });
