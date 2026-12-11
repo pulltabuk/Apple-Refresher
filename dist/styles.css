@@ -5511,3 +5511,39 @@ html.admin-embed main { max-width: none; margin: 0; padding: 0 1px 6px; }
 .x-reply-story a { color: var(--accent-dark); font-weight: 600; }
 .x-reply.is-done .x-draft-note { opacity: 1; }
 
+/* The composer with a draft in it (Edit in composer): just that post, its
+   card and the send buttons, numbered 1 to 3, under a way back. */
+.x-editing { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; }
+.x-editing[hidden] { display: none; }
+.x-editing-back { border: 0; background: none; padding: 6px 2px; font: inherit; font-size: 15px; font-weight: 700; color: var(--accent-dark); cursor: pointer; }
+.x-editing-title { font-size: 17px; font-weight: 800; }
+.x-compose.is-editing #x-step-start { display: none; }
+.x-compose.is-editing { counter-reset: x-step; }
+.x-compose.is-editing .x-step:not(#x-step-start) .x-step-num { counter-increment: x-step; font-size: 0; }
+.x-compose.is-editing .x-step:not(#x-step-start) .x-step-num::before { content: counter(x-step); font-size: 13px; }
+
+/* The card's Style menu: the same box as the fields around it. */
+.x-card-fields select { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: #fff; color: inherit; }
+@media (max-width: 979px) {
+  #tab-x .x-step > .x-card { max-width: none; margin: 12px 0 2px; }
+  .x-card-fields label .admin-hint { display: block; margin-left: 0; }
+}
+
+/* Sent to Buffer: one green button saying when it goes out, and Done. */
+.x-sent-done {
+  display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%; margin: 12px 0 0; padding: 14px 16px;
+  border: 0; border-radius: 12px; background: #1f8a4c; color: #fff; font: inherit; text-align: center; cursor: pointer;
+  box-shadow: 0 2px 8px rgba(31, 138, 76, 0.28); -webkit-tap-highlight-color: transparent;
+}
+.x-sent-done[hidden] { display: none; }
+.x-sent-done:hover, .x-sent-done:active { background: #19753f; }
+.x-sent-done-what { font-size: 16px; font-weight: 800; line-height: 1.3; }
+.x-sent-done-next { font-size: 14px; font-weight: 600; opacity: 0.92; }
+.x-done-row[hidden] { display: none; }
+/* Done, before anything is sent: a full-width outlined button, easy to find. */
+#x-done-btn { min-height: 48px; border: 2px solid var(--accent); background: #fff; color: var(--accent-dark); font-size: 16px; font-weight: 700; }
+#x-done-btn:hover { background: var(--accent-bg); }
+/* A draft sent from the list: its confirmation in green. */
+.x-draft.is-sent { opacity: 1; }
+.x-draft.is-sent .x-draft-body > :not(.x-draft-main), .x-draft.is-sent .x-draft-main > :not(.x-draft-note) { opacity: 0.45; }
+.x-draft-note.x-sent-note { padding: 10px 12px; border-radius: 10px; background: #e5f4ea; color: #14602f; font-weight: 700; }
