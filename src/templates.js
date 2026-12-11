@@ -4662,8 +4662,12 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
     </section>
 
     <div class="x-compose" id="x-compose" data-x-panel="compose" hidden>
+      <div class="x-editing" id="x-editing" hidden>
+        <button type="button" id="x-editing-back" class="x-editing-back">&lsaquo; Back to drafts</button>
+        <span class="x-editing-title">Editing a draft</span>
+      </div>
       <div class="x-compose-main">
-        <section class="x-step" aria-labelledby="x-step-1">
+        <section class="x-step" id="x-step-start" aria-labelledby="x-step-1">
           <h3 class="x-step-title" id="x-step-1"><span class="x-step-num">1</span>Start from</h3>
           <div class="x-start">
             <div class="x-start-row">
@@ -4739,16 +4743,6 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
           <div class="x-card-fields" id="x-card-fields">
             <label for="x-card-label">Heading <span class="admin-hint">the small line at the top, e.g. Did you know?</span></label>
             <input type="text" id="x-card-label" value="Did you know?" autocomplete="off">
-            <label for="x-card-style">Style <span class="admin-hint" id="x-card-style-auto">each kind of post has its own look</span></label>
-            <select id="x-card-style">
-              <option value="auto">Automatic (follows the heading)</option>
-              <option value="sunset">Sunset: facts and anything else</option>
-              <option value="night">Night: On this day</option>
-              <option value="ember">Ember: Still waiting</option>
-              <option value="dawn">Dawn: Coming soon, just launched</option>
-              <option value="dusk">Dusk: Discontinued, end of the line</option>
-              <option value="paper">Paper: By the numbers</option>
-            </select>
             <label for="x-card-title">Title <span class="admin-hint">optional, e.g. iPhone 16</span></label>
             <input type="text" id="x-card-title" autocomplete="off" maxlength="40">
             <label for="x-card-headline">Headline <span class="admin-hint">the big text: a figure like 1,433 days, or a few words</span></label>
@@ -4762,6 +4756,16 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
             <textarea id="x-card-line" rows="4"></textarea>
             <label for="x-card-source">Source <span class="admin-hint">small text at the bottom, e.g. Source: 9to5Mac</span></label>
             <input type="text" id="x-card-source" autocomplete="off" maxlength="60">
+            <label for="x-card-style">Style <span class="admin-hint" id="x-card-style-auto">each kind of post has its own look</span></label>
+            <select id="x-card-style">
+              <option value="auto">Automatic (follows the heading)</option>
+              <option value="sunset">Sunset: facts and anything else</option>
+              <option value="night">Night: On this day</option>
+              <option value="ember">Ember: Still waiting</option>
+              <option value="dawn">Dawn: Coming soon, just launched</option>
+              <option value="dusk">Dusk: Discontinued, end of the line</option>
+              <option value="paper">Paper: By the numbers</option>
+            </select>
             <details class="x-icon-box">
               <summary>Icon <span class="admin-hint">automatic unless you pick one; tap to change</span></summary>
               <select id="x-card-icon" hidden><option value="auto">Automatic</option></select>
@@ -4802,6 +4806,10 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
             <span class="admin-hint x-buffer-when-note" aria-live="polite"></span>
           </div>
           <p id="x-buffer-note" class="admin-hint" hidden></p>
+          <button type="button" id="x-sent-done" class="x-sent-done" hidden>
+            <span class="x-sent-done-what" id="x-sent-what"></span>
+            <span class="x-sent-done-next" id="x-sent-next">Done: start a new post</span>
+          </button>
           <p id="x-card-send-note" class="admin-hint" hidden>The card and the reply go out with the Buffer buttons. &ldquo;Post to X&rdquo; sends the words alone: add the card in X (Download card), then reply with the link.</p>
           <p id="x-photos-send-note" class="admin-hint" hidden>Your photos go out with the two Buffer buttons. &ldquo;Post to X&rdquo; can&rsquo;t carry pictures: add them in X once it opens.</p>
           <div class="x-actions x-actions--more">
@@ -4820,7 +4828,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
               <button type="button" id="x-edit-btn" class="admin-btn">Keep editing this one</button>
             </div>
           </div>
-          <div class="x-done-row">
+          <div class="x-done-row" id="x-done-row">
             <button type="button" id="x-done-btn" class="admin-btn">Done: start a new post</button>
           </div>
         </section>

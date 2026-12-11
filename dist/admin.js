@@ -545,6 +545,21 @@
     // Whether this post has gone to X or Buffer, so Done can start a new
     // one without asking.
     let sentThisPost = false;
+    // Whether the post in the composer came from the drafts list (Edit in
+    // composer): the composer then shows just that post, its card and the
+    // send buttons, and Done goes back to the drafts still to review.
+    let fromDraft = false;
+    let draftEdited = false;
+    function setEditing(on) {
+      fromDraft = on;
+      draftEdited = false;
+      $x('x-compose').classList.toggle('is-editing', on);
+      $x('x-editing').hidden = !on;
+      const next = on ? 'Done: back to drafts' : 'Done: start a new post';
+      $x('x-done-btn').textContent = next;
+      $x('x-sent-next').textContent = next;
+      $x('x-another-btn').textContent = on ? 'Done: back to drafts' : 'Start a new post';
+    }
     const cardFields = () => ({
       headline: $x('x-card-headline').value,
       line: $x('x-card-line').value,
@@ -653,9 +668,19 @@
     const linkValue = () => $x('x-link').value.trim();
     const linkWhere = () => (linkValue() ? $x('x-link-where').value : 'none');
     const linkInPost = () => (linkWhere() === 'post' ? linkValue() : '');
+    // One column (a phone, or the phone app): the card sits with the
+    // fields that change it rather than down in Check and send, and the
+    // long list of accounts to tag starts closed.
+    const phoneWide = window.matchMedia('(max-width: 979px)');
+    function placeCard() {
+      if (phoneWide.matches) $x('x-card-fields').before($x('x-card'));
+      else $x('x-photo-preview').before($x('x-card'));
+    }
+    placeCard();
+    if (phoneWide.addEventListener) phoneWide.addEventListener('change', placeCard);
     const replyText = () => (linkWhere() === 'reply' ? window.FactsKit.xLinkReply(linkValue(), cachedProducts) : '');
     const drawComposerTags = tagButtons($x('x-tag-row'), () => $x('x-text').value, (t) => { $x('x-text').value = t; refresh(); },
-      () => ({ text: $x('x-text').value, link: linkWhere() === 'none' ? '' : linkValue(), sources: composerSources }), () => !!$x('x-text').value.trim());
+      () => ({ text: $x('x-text').value, link: linkWhere() === 'none' ? '' : linkValue(), sources: composerSources }), () => !phoneWide.matches && !!$x('x-text').value.trim());
     // The post's link when it is in the post and goes to another site (an
     // article being shared): the card then forwards there instead of to
     // this site.
@@ -929,6 +954,9 @@
       if ($x('x-text').value.trim() && !sentThisPost && !window.confirm('Replace the post you are writing with this idea?')) return false;
       // Whatever draft the composer held goes with the post it replaces.
       composerDraft = null;
+      setEditing(false);
+      $x('x-sent-done').hidden = true;
+      $x('x-done-row').hidden = false;
       // Photos that went out with the last post don't join this one.
       if (sentThisPost) dropPhotos();
       sentThisPost = false;
@@ -1153,7 +1181,10 @@
       // The last post's Buffer message and draft go with it.
       composerDraft = null;
       composerSources = [];
+      setEditing(false);
       $x('x-buffer-note').hidden = true;
+      $x('x-sent-done').hidden = true;
+      $x('x-done-row').hidden = false;
       $x('x-buffer-when').hidden = true;
       dropPhotos();
       sentThisPost = false;
@@ -1278,19 +1309,34 @@
       });
     });
 
-    // A fresh, empty post on this same page, back at its top.
+    // Finished with this post: a fresh, empty composer, or, for a post
+    // that came from the drafts, back to the drafts still to review.
+    // Either way at the top of the page (in the phone app too, where the
+    // screen around this page is what scrolls).
     function startNewPost() {
+      const back = fromDraft;
       clearPost();
-      const top = $x('tab-x').getBoundingClientRect().top + window.scrollY - 16;
-      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+      if (back) {
+        showXView('drafts', true);
+        checkDrafts();
+      }
+      $x('tab-x').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
-    // Done: a new post, here. One that hasn't gone to X or Buffer yet is
-    // checked first, so a stray tap doesn't lose it.
+    // Done. A post that hasn't gone to X or Buffer yet is checked first,
+    // so a stray tap doesn't lose it.
     $x('x-done-btn').addEventListener('click', () => {
-      if ($x('x-text').value.trim() && !sentThisPost && !confirmByTap($x('x-done-btn'), 'Not sent yet: tap again to clear it')) return;
+      if ($x('x-text').value.trim() && !sentThisPost && !confirmByTap($x('x-done-btn'), fromDraft ? 'Not sent yet: tap again to leave it' : 'Not sent yet: tap again to clear it')) return;
       startNewPost();
     });
     $x('x-another-btn').addEventListener('click', startNewPost);
+    $x('x-sent-done').addEventListener('click', startNewPost);
+    // Back to drafts from a draft being edited: the draft stays in the
+    // list as it was, so changes made here are checked before they go.
+    $x('x-compose').addEventListener('input', () => { draftEdited = true; });
+    $x('x-editing-back').addEventListener('click', () => {
+      if (draftEdited && !sentThisPost && !confirmByTap($x('x-editing-back'), 'Changes not sent: tap again to leave them')) return;
+      startNewPost();
+    });
     // The link, to paste as a reply under a post made with Post to X.
     $x('x-reply-copy').addEventListener('click', () => {
       const btn = $x('x-reply-copy');
@@ -1583,10 +1629,17 @@
         const imageUrl = !imageUrls.length && wantsCard() ? await cardImageUrl(body, label, cardFields()) : '';
         const sent = await sendToBuffer({ text, imageUrl, imageUrls, reply }, mode, dueAt);
         sentThisPost = true;
-        note.textContent = (mode === 'schedule'
-          ? 'Scheduled in Buffer for ' + whenText(sent.dueAt || dueAt) + '.'
-          : 'Added to your Buffer queue' + (sent.dueAt ? ', going out ' + whenText(sent.dueAt) : '') + '.') + replyNote(sent);
+        // Sent: a green Done button says when it goes out, and the note
+        // under the buttons says what happened to the reply.
+        const goesOut = sent.dueAt || dueAt;
+        $x('x-sent-what').textContent = '\u2713 ' + (mode === 'schedule' ? 'Scheduled for ' + whenText(goesOut)
+          : goesOut ? 'In your Buffer queue, going out ' + whenText(goesOut) : 'Added to your Buffer queue');
+        $x('x-sent-done').hidden = false;
+        $x('x-done-row').hidden = true;
+        note.textContent = replyNote(sent).trim();
+        note.hidden = !note.textContent;
         if (sent.replyDropped) note.classList.add('x-card-note');
+        $x('x-sent-done').scrollIntoView({ behavior: 'smooth', block: 'center' });
         setTimeout(loadScheduled, 1500);
         if (composerDraft) {
           await markDraft(composerDraft, { status: mode === 'schedule' ? 'scheduled' : 'queued', buffer_post_id: sent.id || null, scheduled_for: sent.dueAt || dueAt || null, text: body });
@@ -1605,6 +1658,8 @@
     function forgetBufferNote(e) {
       if (bufferSending || e.target.closest('#x-buffer-when, #x-drafts')) return;
       $x('x-buffer-note').hidden = true;
+      $x('x-sent-done').hidden = true;
+      $x('x-done-row').hidden = false;
     }
     ['input', 'change'].forEach((type) => $x('tab-x').addEventListener(type, forgetBufferNote));
     ['x-card-icon-picker', 'x-emoji-row', 'x-over-tags', 'x-preview-reset'].forEach((id) => $x(id).addEventListener('click', forgetBufferNote));
@@ -2156,8 +2211,9 @@
           const imageUrl = await cardImageUrl(words, label, fields);
           const sent = await sendToBuffer({ text: postBody, imageUrl, reply: draftReply() }, mode, dueAt);
           await markDraft(d.id, { status: mode === 'schedule' ? 'scheduled' : 'queued', buffer_post_id: sent.id || null, scheduled_for: sent.dueAt || dueAt || null, text: words });
-          item.classList.add('is-done');
-          note.textContent = (mode === 'schedule' ? 'Scheduled in Buffer for ' + whenText(sent.dueAt || dueAt) + '.' : 'Added to your Buffer queue' + (sent.dueAt ? ', going out ' + whenText(sent.dueAt) : '') + '.') + replyNote(sent);
+          item.classList.add('is-done', 'is-sent');
+          note.classList.add('x-sent-note');
+          note.textContent = '\u2713 ' + (mode === 'schedule' ? 'Scheduled in Buffer for ' + whenText(sent.dueAt || dueAt) + '.' : 'Added to your Buffer queue' + (sent.dueAt ? ', going out ' + whenText(sent.dueAt) : '') + '.') + replyNote(sent);
           setTimeout(loadDrafts, 2500);
           setTimeout(loadScheduled, 1500);
         } catch (err) {
@@ -2192,8 +2248,9 @@
         cardFieldsOwn = true;
         $x('x-card-on').checked = true;
         composerDraft = d.id;
+        setEditing(true);
         refresh();
-        $x('x-text').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        $x('tab-x').scrollIntoView({ block: 'start' });
       });
       rejectBtn.addEventListener('click', async () => {
         busy(true);
