@@ -1,7 +1,14 @@
 // Reads an article's headline for the admin's X tab ("Share an article"):
 // its og:title (or <title>), the site's name and the site's X account
-// (twitter:site), so a post can credit it. Only for a signed-in admin,
-// only public https pages, and at most 8 seconds and the first 800KB.
+// (twitter:site), so a post can credit it, and the address of the picture
+// the page offers for sharing (og:image), for the post's card. Only for
+// a signed-in admin, only public https pages, and at most 8 seconds and
+// the first 800KB.
+//
+// With { "image": "https://..." } instead of a url it fetches that
+// picture and hands it back (as base64), so the admin can draw it on the
+// card: a browser can't read another site's picture into a canvas. Same
+// rules: public https only, an image type, 3MB at most.
 
 const dns = require('dns').promises;
 const net = require('net');
@@ -92,11 +99,14 @@ exports.handler = async (event) => {
   }
 
   let url;
+  let asked = {};
   try {
-    url = new URL(JSON.parse(event.body || '{}').url);
+    asked = JSON.parse(event.body || '{}') || {};
+    url = new URL(asked.image || asked.url);
   } catch (e) {
     return json(400, { error: 'That isn’t a link.' });
   }
+  const wantsImage = !!asked.image;
 
   try {
     // Redirects are followed by hand, so each stop is checked too.
@@ -106,7 +116,7 @@ exports.handler = async (event) => {
       res = await fetch(url, {
         redirect: 'manual',
         signal: AbortSignal.timeout(8000),
-        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; AppleSunsetBot/1.0; +https://applesunset.com)', Accept: 'text/html,application/xhtml+xml' },
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; AppleSunsetBot/1.0; +https://applesunset.com)', Accept: wantsImage ? 'image/avif,image/webp,image/png,image/jpeg,image/*' : 'text/html,application/xhtml+xml' },
       });
       const next = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
       if (!next) break;
@@ -115,13 +125,30 @@ exports.handler = async (event) => {
     }
     if (!res) return json(502, { error: 'The page redirected too many times.' });
     if (!res.ok) return json(502, { error: 'The site answered ' + res.status + '.' });
+    if (wantsImage) {
+      const type = String(res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      if (!/^image\/(?:jpeg|png|webp|gif|avif)$/.test(type)) return json(415, { error: 'That isn’t a picture the card can use.' });
+      const LIMIT = 3 * 1024 * 1024;
+      if (Number(res.headers.get('content-length') || 0) > LIMIT) return json(413, { error: 'The picture is too large.' });
+      const bytes = Buffer.from(await res.arrayBuffer());
+      if (bytes.length > LIMIT) return json(413, { error: 'The picture is too large.' });
+      return json(200, { type, data: bytes.toString('base64') });
+    }
     const html = await readStart(res, 800 * 1024);
     const titleTag = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '';
     const title = metaContent(html, 'og:title') || metaContent(html, 'twitter:title') || decodeEntities(titleTag).replace(/\s+/g, ' ').trim();
     const site = metaContent(html, 'og:site_name') || url.hostname.replace(/^www\./i, '');
     const via = metaContent(html, 'twitter:site').replace(/^@/, '');
     const canonical = metaContent(html, 'og:url');
+    // The picture the page offers for sharing, as a full https address.
+    let image = '';
+    try {
+      const raw = metaContent(html, 'og:image:secure_url') || metaContent(html, 'og:image') || metaContent(html, 'twitter:image') || metaContent(html, 'twitter:image:src');
+      const full = raw ? new URL(raw, url) : null;
+      if (full && full.protocol === 'https:') image = full.toString().slice(0, 1000);
+    } catch (e) { /* no usable picture */ }
     return json(200, {
+      image,
       title: title.slice(0, 300),
       site: site.slice(0, 60),
       via: /^[A-Za-z0-9_]{1,15}$/.test(via) ? via : '',

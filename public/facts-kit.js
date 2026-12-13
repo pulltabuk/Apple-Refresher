@@ -1452,7 +1452,7 @@
   // --- Sharing someone else's article on X: its headline, credit to the
   // site (its X account when the page names one), and the article's own
   // link, so X shows the article's preview. ---
-  function articlePostText(info) {
+  function articlePostText(info, opts) {
     const site = String((info && info.site) || '').trim();
     let title = String((info && info.title) || '').replace(/\s+/g, ' ').trim();
     // A page title often ends " - MacRumors" or " | 9to5Mac".
@@ -1462,7 +1462,77 @@
     }
     const handle = String((info && info.via) || '').replace(/^@/, '').trim();
     const credit = /^[A-Za-z0-9_]{1,15}$/.test(handle) ? 'via @' + handle : site ? 'via ' + site : '';
+    // opts.angle: this site's own figure for the product the story is
+    // about (articleAngle), as a paragraph of its own between the headline
+    // and the credit. Its second sentence goes first if the post is too
+    // long (opts.fits says whether a wording fits), then all of it.
+    const o = opts || {};
+    const angle = o.angle && o.angle.text ? String(o.angle.text) : '';
+    if (!angle) return [title, credit].filter(Boolean).join(' ');
+    const build = (a) => [title, a, credit].filter(Boolean).join('\n\n');
+    const fits = o.fits || (() => true);
+    if (fits(build(angle))) return build(angle);
+    const first = (angle.match(/^.*?[.!?](?=\s|$)/) || [angle])[0];
+    if (first !== angle && fits(build(first))) return build(first);
     return [title, credit].filter(Boolean).join(' ');
+  }
+
+  // What this site can add to someone else's story: its own figure for
+  // the product line the headline names ("It's been 1,409 days since
+  // Apple last updated the HomePod"). { text, figure, meaning, family,
+  // product } or null when the headline names no line the site tracks.
+  function lineNamedIn(text, products) {
+    const hay = ' ' + String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ') + ' ';
+    const spaced = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    let best = '';
+    (products || []).forEach((p) => {
+      const c = p && p.category ? spaced(p.category) : '';
+      if (c.length > 2 && !/\/|^other$|^accessories$|^displays$/i.test(String(p.category).trim()) && hay.indexOf(' ' + c + ' ') !== -1 && c.length > spaced(best).length) best = p.category;
+    });
+    if (best) return best;
+    const product = productNamed(text, products);
+    return product && product.category ? product.category : '';
+  }
+  // A headline about a whole family ("new Macs next year") names no one
+  // line, so its figure is the line of that family waiting longest.
+  const UMBRELLAS = [
+    { re: /\bmacbooks?\b/i, name: 'MacBook', plural: 'MacBooks', lines: /^macbook\b/i },
+    { re: /\bmacs?\b/i, name: 'Mac', plural: 'Macs', lines: /^(?:mac|macbook|imac)\b/i },
+    { re: /\bipads?\b/i, name: 'iPad', plural: 'iPads', lines: /^ipad\b/i },
+    { re: /\biphones?\b/i, name: 'iPhone', plural: 'iPhones', lines: /^iphone\b/i },
+    { re: /\bapple watch(?:es)?\b/i, name: 'Apple Watch', plural: 'Apple Watches', lines: /^apple watch\b/i },
+    { re: /\bairpods\b/i, name: 'AirPods', plural: 'AirPods', lines: /^airpods\b/i },
+  ];
+  function familyAngle(title, products, today) {
+    const group = UMBRELLAS.find((u) => u.re.test(String(title || '')));
+    if (!group) return null;
+    const seen = {};
+    const ideas = [];
+    (products || []).forEach((p) => {
+      const c = p && p.category ? String(p.category).trim() : '';
+      if (!c || seen[c] || !group.lines.test(c)) return;
+      seen[c] = true;
+      const idea = xReplyIdea(c, products, today);
+      if (idea && idea.days > 21) ideas.push(idea);
+    });
+    if (ideas.length < 2) return null;
+    ideas.sort((a, b) => b.days - a.days);
+    const most = ideas[0];
+    const least = ideas[ideas.length - 1];
+    const n = (x) => x.toLocaleString('en-GB');
+    return {
+      text: 'Of Apple\u2019s current ' + group.plural + ', the ' + most.family + ' has waited longest for an update: ' + n(most.days) + ' days. ' +
+        'The most recently updated is the ' + least.family + ', ' + n(least.days) + ' days ago.',
+      figure: most.figure,
+      meaning: 'the ' + most.family + '\u2019s wait, longest of any ' + group.name,
+      family: most.family,
+      product: most.product,
+    };
+  }
+  function articleAngle(title, products, today) {
+    const family = lineNamedIn(title, products);
+    const idea = family ? xReplyIdea(family, products, today) : null;
+    return idea ? { text: idea.text, figure: idea.figure, meaning: idea.meaning, family: idea.family, product: idea.product } : familyAngle(title, products, today);
   }
 
   // fields: { headline, line } typed by the writer, used as they are in
@@ -1578,8 +1648,172 @@
     ctx.restore();
   }
 
+  // --- The news card: for someone else's story. A photo (the article's
+  // own picture) fills the left of the card; beside it, the headline,
+  // then this site's figure for the product in a box of its own, and the
+  // source at the foot. With no photo the words take the whole card.
+  // The photo itself is kept here by key (setCardPhoto), so the card's
+  // fields stay small enough to compare and to hash: { layout: 'news',
+  // photoKey, line (the headline), headline (the figure and what it
+  // counts: "1,409 days since the last HomePod update"), source }.
+  const cardPhotos = {};
+  function setCardPhoto(key, src) {
+    if (!key) return;
+    if (src) cardPhotos[key] = src; else delete cardPhotos[key];
+  }
+  async function drawNewsCanvas(label, fields) {
+    const W = 1200;
+    const H = 675;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    const style = cardStyle(label, fields);
+    const dark = !!style.shadow;
+    const logo = await loadLogo();
+    const src = fields.photoKey ? cardPhotos[fields.photoKey] : '';
+    const photo = src ? await loadImage(src, false) : null;
+    const headline = stripCardMarks(String(fields.line || '').trim());
+    const stat = String(fields.headline || '').replace(/\s+/g, ' ').trim();
+    const source = String(fields.source || '').trim();
+    fitText.cut = false;
+
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    style.bg.forEach(([stop, colour]) => bg.addColorStop(stop, colour));
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    if (!photo) drawCardMotif(ctx, style, W, H);
+
+    // The photo: the left of the card, filled edge to edge from the
+    // middle of the picture, with a bar in the sunset colours beside it.
+    const PW = photo ? 528 : 0;
+    const BAR = photo ? 8 : 0;
+    if (photo) {
+      const iw = photo.naturalWidth || photo.width || 1;
+      const ih = photo.naturalHeight || photo.height || 1;
+      const scale = Math.max(PW / iw, H / ih);
+      const sw = PW / scale;
+      const sh = H / scale;
+      ctx.drawImage(photo, (iw - sw) / 2, (ih - sh) / 2, sw, sh, 0, 0, PW, H);
+      // Whose picture it is, on a soft shadow at its foot.
+      const name = source.replace(/^source:\s*/i, '');
+      if (name) {
+        const fade = ctx.createLinearGradient(0, H - 110, 0, H);
+        fade.addColorStop(0, 'rgba(0, 0, 0, 0)');
+        fade.addColorStop(1, 'rgba(0, 0, 0, 0.62)');
+        ctx.fillStyle = fade;
+        ctx.fillRect(0, H - 110, PW, 110);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.font = '600 22px ' + FONT;
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText('Image: ' + name, 28, H - 26, PW - 56);
+      }
+      const bar = ctx.createLinearGradient(0, 0, 0, H);
+      [[0, '#f5b942'], [0.5, '#e8752c'], [1, '#e0553b']].forEach(([stop, colour]) => bar.addColorStop(stop, colour));
+      ctx.fillStyle = bar;
+      ctx.fillRect(PW, 0, BAR, H);
+    }
+    ctx.fillStyle = sunsetGradient(ctx, 0, 0, W, 0, style.strip || undefined);
+    ctx.fillRect(PW + BAR, 0, W - PW - BAR, 10);
+
+    const PAD = photo ? 52 : 80;
+    const tx = PW + BAR + PAD;
+    const tw = W - tx - (photo ? 56 : 80);
+    const shadow = () => { ctx.shadowColor = style.shadow || 'transparent'; ctx.shadowBlur = style.shadow ? 12 : 0; ctx.shadowOffsetY = style.shadow ? 2 : 0; };
+    ctx.textBaseline = 'alphabetic';
+
+    // The heading ("IN THE NEWS").
+    shadow();
+    ctx.fillStyle = style.id === 'sunset' ? '#ffffff' : style.accent;
+    ctx.font = '700 28px ' + FONT;
+    ctx.fillText(String(label || 'In the news').toUpperCase(), tx, 98, tw);
+
+    // The foot: the logo and address, and the source on the right.
+    const LOGO = 60;
+    const ly = H - 44 - LOGO;
+    const footTop = ly - 26;
+    // This site's figure, in a box above the foot: the figure large, in
+    // the accent colour, and what it counts under it.
+    const BOX_H = 118;
+    const boxTop = footTop - BOX_H;
+    if (stat) {
+      ctx.shadowColor = 'transparent';
+      roundedRect(ctx, tx, boxTop, tw, BOX_H, 18);
+      ctx.fillStyle = dark ? 'rgba(255, 255, 255, 0.13)' : 'rgba(46, 26, 61, 0.07)';
+      ctx.fill();
+      ctx.save();
+      roundedRect(ctx, tx, boxTop, tw, BOX_H, 18);
+      ctx.clip();
+      ctx.fillStyle = style.accent;
+      ctx.fillRect(tx, boxTop, 8, BOX_H);
+      ctx.restore();
+      shadow();
+      const parts = /^([$\u00a3\u20ac]?\d[\d,.]*(?:\s?(?:days?|weeks?|months?|years?|%|x))?)\s+(.+)$/i.exec(stat);
+      const bx = tx + 30;
+      const bw = tw - 54;
+      if (parts) {
+        ctx.fillStyle = style.accent;
+        fitText(ctx, parts[1], bx, boxTop + 14, bw, '800', 54, 34, 1, boxTop + 76);
+        ctx.fillStyle = style.text;
+        fitText(ctx, parts[2], bx, boxTop + 76, bw, '600', 27, 20, 1, boxTop + BOX_H - 6);
+      } else {
+        ctx.fillStyle = style.accent;
+        fitText(ctx, stat, bx, boxTop + 18, bw, '700', 36, 24, 2, boxTop + BOX_H - 10);
+      }
+    }
+
+    // The story's headline: as large as fits the room it has.
+    shadow();
+    ctx.fillStyle = style.text;
+    fitText.cut = false;
+    const headBottom = (stat ? boxTop : footTop) - 22;
+    // With no figure under it, the headline is set larger and sits in
+    // the middle of its room, rather than leaving the card half empty.
+    const headArgs = [tw, '800', photo ? (stat ? 60 : 66) : (stat ? 78 : 88), photo ? 32 : 40, photo ? 7 : 5, headBottom, 0, 1.14];
+    let headTop = 128;
+    if (headline && !stat) {
+      const probe = document.createElement('canvas').getContext('2d');
+      const bottom = fitText(probe, headline, tx, headTop, ...headArgs);
+      headTop += Math.max(0, Math.round((headBottom - bottom) / 2) - 12);
+      fitText.cut = false;
+    }
+    if (headline) fitText(ctx, headline, tx, headTop, ...headArgs);
+    const lineCut = fitText.cut;
+
+    ctx.shadowColor = 'transparent';
+    ctx.fillStyle = style.soft;
+    ctx.font = '500 24px ' + FONT;
+    const address = 'applesunset.com';
+    const ax = logo ? tx + LOGO + 16 : tx;
+    ctx.fillText(address, ax, ly + LOGO / 2 + 8);
+    const used = ax + ctx.measureText(address).width - tx;
+    if (source) {
+      ctx.font = '600 24px ' + FONT;
+      ctx.textAlign = 'right';
+      ctx.fillText(source, tx + tw, ly + LOGO / 2 + 8, Math.max(80, tw - used - 28));
+      ctx.textAlign = 'left';
+    }
+    if (logo) {
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+      ctx.shadowBlur = 14;
+      ctx.shadowOffsetY = 4;
+      roundedRect(ctx, tx, ly, LOGO, LOGO, 14);
+      ctx.fillStyle = '#000';
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.save();
+      roundedRect(ctx, tx, ly, LOGO, LOGO, 14);
+      ctx.clip();
+      ctx.drawImage(logo, tx, ly, LOGO, LOGO);
+      ctx.restore();
+    }
+    canvas.lineCut = lineCut;
+    return canvas;
+  }
+
   async function drawFactCanvas(factText, label, fields) {
     await ensureCardProducts();
+    if (fields && fields.layout === 'news') return drawNewsCanvas(label, fields);
     const subject = cardSubject(factText);
     const own = !!fields;
     let emoji = '';
@@ -2421,9 +2655,77 @@
     return tags;
   }
 
+  // Hashtags inside the sentence rather than in a row at the end: the
+  // first "Apple" becomes #Apple, and the first product line named
+  // becomes its tag ("the #iPhone 17 Pro", "#MacBookPro", "#AppleWatch
+  // Series 3"). The model after the line's name stays as written, so the
+  // tag is the one people follow. At most those two.
+  // Words after "Apple" that make it part of another name.
+  const APPLE_NAMES = 'Watch|TV|Pencil|Vision|Music|Pay|Store|Stores|Sunset|Park|Intelligence|silicon|Newsroom|Card|Arcade|Maps|Fitness|News|Books|One|ID|I|II|III|IIe|IIc|IIGS|Lisa|Support|Podcasts|Wallet|Cash|Studio|Silicon|Computer|Inc|Insider|Sports|Invites|Park|Account|Business|Savings|Care|Camp|Glass|Car|Ring|Home|HomeView|Display';
+  const APPLE_ALONE = new RegExp('(?<![#@\\w./\u2019\'-])Apple(?![\\w-])(?!\\s+(?:' + APPLE_NAMES + ')\\b)', '');
+  // A product line as a tag: its leading words without figures, joined
+  // ("MacBook Pro" -> "MacBookPro", "PowerBook G4" -> "PowerBook",
+  // "Macintosh Quadra" -> "Macintosh"). '' when nothing usable is left.
+  function lineTagWords(name) {
+    const words = String(name || '').trim().split(/\s+/);
+    const keep = [];
+    for (let i = 0; i < words.length; i++) {
+      if (!/^[A-Za-z]+$/.test(words[i]) || /^(?:series|generation|gen|inch)$/i.test(words[i])) break;
+      keep.push(words[i]);
+      if (/^macintosh$/i.test(words[i])) break;
+    }
+    return keep;
+  }
+  function tagLines(products) {
+    const names = {};
+    (products && products.length ? products : cardProducts || []).forEach((p) => { if (p && p.category && !/\/|^other$|^accessories$|^displays$/i.test(String(p.category).trim())) names[appleName(p.category)] = true; });
+    // The lines everyone knows, for a post about one the site doesn't list.
+    ['Vision Pro', 'Apple TV', 'AirTag', 'Apple Pencil', 'AirPods', 'AirPods Pro', 'AirPods Max', 'HomePod', 'HomePod mini', 'iPod', 'iPhone', 'iPad', 'iPad mini', 'iPad Air', 'iPad Pro',
+      'Apple Watch', 'Apple Watch Ultra', 'MacBook', 'MacBook Pro', 'MacBook Air', 'iMac', 'Mac', 'Mac mini', 'Mac Studio', 'Mac Pro'].forEach((n) => { names[n] = true; });
+    // "Lisa" alone is as likely a person, so only "Apple Lisa" is the
+    // computer; a line that comes down to "Apple" alone ("Apple 1") is
+    // no product tag at all.
+    if (names.Lisa) { delete names.Lisa; names['Apple Lisa'] = true; }
+    return Object.keys(names).map((name) => ({ name, words: lineTagWords(name) })).filter((l) => l.words.length && l.words.join('').length > 2 && !/^apple$/i.test(l.words.join(' ')))
+      .sort((a, b) => b.words.join(' ').length - a.words.join(' ').length);
+  }
+  function xInlineTags(text, products) {
+    let out = String(text || '');
+    if (!out.trim()) return out;
+    // Never inside a link, a handle or a tag already there.
+    const safe = (index) => !/(?:https?:\/\/|[@#])\S*$/.test(out.slice(0, index));
+    // The product line: the first one named, and the longest name there
+    // ("iPad mini" rather than "iPad").
+    let hit = null;
+    tagLines(products).forEach((line) => {
+      const re = new RegExp('(?<![#@\\w./-])' + line.words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+') + '(s?)(?![\\w])(?!\\s+OS\\b)', 'i');
+      const m = re.exec(out);
+      if (!m || !safe(m.index)) return;
+      // "MAC address" is not the Mac. (A plural keeps its s: "#Macs".)
+      if (m[0] === m[0].toUpperCase() && line.name !== line.name.toUpperCase()) return;
+      if (!hit || m.index < hit.index || (m.index === hit.index && m[0].length > hit.text.length)) hit = { index: m.index, text: m[0], tag: '#' + line.words.join('') + m[1] };
+    });
+    if (hit) out = out.slice(0, hit.index) + hit.tag + out.slice(hit.index + hit.text.length);
+    const apple = APPLE_ALONE.exec(out);
+    if (apple && safe(apple.index) && !/^#Apple$/i.test(hit ? hit.tag : '')) out = out.slice(0, apple.index) + '#Apple' + out.slice(apple.index + 5);
+    return out;
+  }
+  // The same post with those tags turned back into words, for the card
+  // and for keeping a draft's text plain. A tag that isn't one of these
+  // (one the writer typed) is left alone.
+  function xUntag(text, products) {
+    const lines = {};
+    tagLines(products).forEach((l) => { lines[l.words.join('').toLowerCase()] = l.words.join(' '); });
+    lines.apple = 'Apple';
+    return String(text || '').replace(/(?<![\w&])#([A-Za-z][A-Za-z0-9]*)/g, (whole, tag) => {
+      const t = tag.toLowerCase();
+      if (lines[t]) return lines[t];
+      return /s$/.test(t) && lines[t.slice(0, -1)] ? lines[t.slice(0, -1)] + tag.slice(-1) : whole;
+    });
+  }
+
   // A written post shortened, if need be, so that with whatever goes out
-  // with it (opts: hashtags, a link in the post) it fits X's 280. By
-  // default a post has neither, so it has the whole 280 to itself.
+  // with it (opts: hashtags, a link in the post) it fits X's 280.
   function xFitText(text, opts) {
     const o = opts || {};
     const fits = (t) => xPostLength(xPostText(t, o)) <= 280;
@@ -2435,17 +2737,19 @@
     return shortenToFit(text, fits);
   }
 
-  // The text that goes to X: the post, then hashtags and a link if wanted.
-  // It opens with an emoji picked for it (leadEmoji), unless the writer
-  // put one there already or opts.emoji is false.
+  // The text that goes to X: the post, with #Apple and the product line
+  // as hashtags where the words name them (xInlineTags; opts.hashtags
+  // false leaves them out), then a link if wanted. It opens with an
+  // emoji picked for it (leadEmoji), unless the writer put one there
+  // already or opts.emoji is false.
   function xPostText(text, opts) {
     const o = opts || {};
     const extras = [];
-    if (o.hashtags) extras.push(hashtagsFor(text, o.products).join(' '));
     if (o.link) extras.push(o.link);
     let body = String(text || '').trim();
-    if (body && o.emoji !== false && !startsWithEmoji(body)) body = leadEmoji(body + (o.link ? ' ' + o.link : ''), o.products) + ' ' + body;
-    return body + (extras.length ? '\n\n' + extras.join('\n') : '');
+    const lead = body && o.emoji !== false && !startsWithEmoji(body) ? leadEmoji(body + (o.link ? ' ' + o.link : ''), o.products) + ' ' : '';
+    if (o.hashtags !== false) body = xInlineTags(body, o.products);
+    return lead + body + (extras.length ? '\n\n' + extras.join('\n') : '');
   }
 
   // The reply that carries a post's link. The post goes out without one
@@ -2474,7 +2778,8 @@
     // writer's own headline and line are part of it too.
     const own = fields ? '\n' + cardHeadline(fields.headline) + '\n' + String(fields.line || '').trim() +
       (fields.title !== undefined || fields.icon ? '\n' + String(fields.title || '').trim() + '\n' + String(fields.icon || 'auto').trim() : '') +
-      (String(fields.source || '').trim() ? '\nsource:' + String(fields.source).trim() : '') : '';
+      (String(fields.source || '').trim() ? '\nsource:' + String(fields.source).trim() : '') +
+      (fields.layout ? '\nlayout:' + fields.layout + '\nphoto:' + String(fields.photoKey || '') + '\nstat:' + String(fields.headline || '').trim() : '') : '';
     // A card for another site's article forwards there, so the article is
     // part of its address too.
     const away = outsideLink ? '\nlink:' + outsideLink : '';
@@ -2555,7 +2860,7 @@
     const len = xPostLength(post);
     if (len <= 280) return '';
     const without = hashtagsOn ? xWithoutHashtags(post) : post;
-    return without !== post && xPostLength(without) <= 280
+    return without !== post && /\n\s*#\w/.test(post) && xPostLength(without) <= 280
       ? ' \u2014 too long for X. Without the hashtags it fits'
       : ' \u2014 too long for X, shorten it a little';
   }
@@ -2640,6 +2945,7 @@
     const product = productNamed(s, products);
     const mine = (product && (family(product.category) || family(product.name))) || family(s);
     if (/^on this day\b/i.test(s)) return '\ud83d\udcc5';
+    if (/(^|\s)via\s+@?\w/i.test(s) && /https?:\/\//i.test(s)) return '\ud83d\uddde\ufe0f';
     if (/\bapple event\b|\bkeynote\b/i.test(s)) return '\ud83c\udf4e';
     if (/\bit\u2019s been [\d,]+ days? since\b|\bit's been [\d,]+ days? since\b|\bstill waiting\b/i.test(s)) return '\u23f3';
     if (/\bdays? to go\b|\barrives (?:on|in)\b|\bcoming soon\b/i.test(s)) return '\ud83d\ude80';
@@ -2707,7 +3013,9 @@
   }
   const hasTag = (text, handle) => xTagged(text).some((t) => t.toLowerCase() === String(handle).toLowerCase());
   // A post is its words, then (after a blank line) its hashtags and link.
-  const splitPost = (post) => { const s = String(post || ''); const i = s.indexOf('\n\n'); return i === -1 ? [s, ''] : [s.slice(0, i), s.slice(i)]; };
+  // (Only a last block that is nothing but hashtags and a link counts: a
+  // post's own words may run to more than one paragraph.)
+  const splitPost = (post) => { const s = String(post || ''); const m = /\n\n(?=(?:\s*(?:#\w+|https?:\/\/\S+))+\s*$)/.exec(s); return m ? [s.slice(0, m.index), s.slice(m.index)] : [s, '']; };
   // Tag an account: where the post names it, the name becomes the handle
   // ("MacRumors reports" -> "@MacRumors reports"); otherwise the handle
   // alone goes at the end of the words ("... @MacRumors"), with no "via".
@@ -2875,7 +3183,10 @@
           : gaps.length === 1 ? ' The gap before this model was ' + n(longest) + ' days.'
             : ' The usual gap between models is about ' + n(usual) + ' days, and the longest was ' + n(longest) + '.');
     }
-    return { text, product: current, family: name };
+    // The figure by itself, for a card: "1,409 days" and what it counts.
+    const figure = n(days) + (days === 1 ? ' day' : ' days');
+    const meaning = days <= 21 || !gaps.length || awkward ? 'since the ' + model + ' came out' : 'since the last ' + name + ' update';
+    return { text, product: current, family: name, figure, meaning, days };
   }
 
   // Where a reply goes. With the source's own post known, X opens with
@@ -3738,6 +4049,10 @@
     generateFactCandidates,
     videoInfo,
     articlePostText,
+    articleAngle,
+    xInlineTags,
+    xUntag,
+    setCardPhoto,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = FactsKit;
   if (typeof window !== 'undefined') window.FactsKit = FactsKit;

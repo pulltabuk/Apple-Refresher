@@ -4682,7 +4682,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
                 <button type="button" id="x-article-btn" class="admin-btn">Share</button>
               </div>
             </div>
-            <p class="admin-hint x-start-note" id="x-article-note">Writes the post: the headline, credit to the site and a link to the article.</p>
+            <p class="admin-hint x-start-note" id="x-article-note">Writes the post and its card: the headline, your own figure for the product, credit to the site, and the article&rsquo;s photo on the card.</p>
             <p class="admin-hint x-start-note x-bookmarklet-row">Quicker on a computer: drag <a id="x-bookmarklet" class="x-bookmarklet" href="#">&#8599; Tweet this</a> to your bookmarks bar, then click it on any article.</p>
             <div class="x-start-row">
               <span class="x-start-label">Claude</span>
@@ -4720,9 +4720,9 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
               <option value="post">in the post</option>
               <option value="none">left out</option>
             </select>
-            <label class="checkbox-label"><input type="checkbox" id="x-tags"> Hashtags</label>
+            <label class="checkbox-label"><input type="checkbox" id="x-tags" checked> #Apple and the product as hashtags</label>
           </div>
-          <p class="admin-hint x-options-hint">The post goes out as the words and the card, with no link or hashtags in it. The link follows as a reply under it, unless you choose otherwise here.</p>
+          <p class="admin-hint x-options-hint">The post goes out as the words and the card, with Apple and the product it names turned into hashtags where they stand. The link follows as a reply under it, unless you choose otherwise here.</p>
           <div class="x-tag-row" id="x-tag-row" hidden></div>
         </section>
 
@@ -4740,7 +4740,13 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
             <ul class="x-photos-list" id="x-photos-list" hidden></ul>
             <p class="form-error" id="x-photos-error"></p>
           </div>
+          <div class="x-card-photo" id="x-card-photo" hidden>
+            <img id="x-card-photo-thumb" class="x-card-photo-thumb" alt="">
+            <label class="checkbox-label"><input type="checkbox" id="x-card-photo-on" checked> Use the article&rsquo;s photo on the card</label>
+            <span class="admin-hint" id="x-card-photo-note"></span>
+          </div>
           <div class="x-card-fields" id="x-card-fields">
+            <p class="admin-hint x-card-news-hint" id="x-card-news-hint" hidden>A news card: Main text is the story&rsquo;s headline, and Headline is your own figure for the product (leave it empty for none).</p>
             <label for="x-card-label">Heading <span class="admin-hint">the small line at the top, e.g. Did you know?</span></label>
             <input type="text" id="x-card-label" value="Did you know?" autocomplete="off">
             <label for="x-card-title">Title <span class="admin-hint">optional, e.g. iPhone 16</span></label>
