@@ -643,7 +643,7 @@
     '(?<date>' + DATE_RE.source + '|\\b' + MONTH_NAMES + '\\s+(?:19|20)\\d\\d\\b)',
     '(?<span>(?:' + NUM + '|\\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty)(?=\\s))\\s(?:days?|weeks?|months?|years?|decades?)(?![a-z])(?:\\s(?:ago|later)(?![a-z])|\\son(?=\\s*[,.;:!?]|$))?)',
     '(?<inch>' + NUM + '-inch(?:es)?(?![a-z]))',
-    '(?<measure>' + NUM + '\\s?(?:GB|TB|MB|KB|mAh|mm|cm|kg|g|lbs?|inch(?:es)?|"|\u201d|hours?|hrs?|minutes?|mins?|seconds?|nits|Hz|fps|MP|megapixels?|W|watts?|mph|cores?|x|times)(?![a-z]))',
+    '(?<measure>' + NUM + '\\s?(?:GB|TB|MB|KB|mAh|kWh|Wh|GHz|MHz|kHz|nm|ppi|mm|cm|kg|g|lbs?|inch(?:es)?|"|\u201d|hours?|hrs?|minutes?|mins?|seconds?|nits|Hz|fps|MP|megapixels?|W|watts?|mph|cores?|x|times)(?![a-z]))',
     '(?<time>\\d{1,2}(?::\\d{2})?\\s?(?:am|pm)(?![a-z])|\\b\\d{1,2}:\\d{2}(?!\\d))',
     '(?<when>\\b(?:(?:this|next)\\s)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|tonight)(?:\\s(?:at|from)\\s\\d{1,2}(?::\\d{2})?\\s?(?:am|pm))?(?![a-z])|\\bnext\\s(?:week|month|year)\\b|\\blater\\sthis\\s(?:week|month|year)\\b|\\bthis\\s(?:week|weekend|month)\\b)',
     '(?<year>(?<![\\d,.$\u00a3\u20ac])(?:19[7-9]\\d|20\\d\\d)(?!\\d|,\\d))',
