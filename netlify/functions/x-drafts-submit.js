@@ -20,6 +20,13 @@
 //   "replies": [ { "headline": "...", "url": "https://article",
 //     "product": "iPad mini", "handle": "MacRumors",
 //     "post_url": "https://x.com/MacRumors/status/123..." } ]
+//
+// And the homepage's "Did you know?" of the day, in the brief's own
+// words as a post (the fact itself is in /daily-fact.json):
+//   "fact": { "text": "Did you know? ..." }
+// Which fact it is, its link and its card are worked out here; the brief
+// supplies only the wording. It takes the place of the plainer draft
+// x-drafts-background makes of the same fact.
 
 const crypto = require('crypto');
 const FactsKit = require('../../public/facts-kit.js');
@@ -69,6 +76,49 @@ function sameEvent(a, b) {
   return wa.filter((w) => wb.indexOf(w) !== -1).length >= 2;
 }
 
+// A post's words made safe to store: no links, hashtags or handles, no
+// control characters, single spaces.
+const cleanText = (value) => String(value || '')
+  .replace(/https?:\/\/\S+/gi, '')
+  .replace(/(^|\s)[#@][\w]+/g, '$1')
+  .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+  .replace(/\s+/g, ' ')
+  .trim();
+
+// Today's homepage fact in the brief's wording, filed as a draft. Returns
+// { saved: true } or { saved: false, why }.
+async function fileFact(text, products) {
+  const today = new Date().toISOString().slice(0, 10);
+  let lock = null;
+  try { lock = JSON.parse(((await rest('site_content?select=body&id=eq.daily_fact'))[0] || {}).body || 'null'); } catch (err) { /* none saved */ }
+  if (!lock || lock.date !== today || !lock.key) return { saved: false, why: 'today\u2019s fact hasn\u2019t been chosen yet' };
+  let facts = [];
+  try { facts = await rest('facts?select=*'); } catch (err) { /* the products' own facts will do */ }
+  const item = FactsKit.dailyFactPool(products, facts).find((i) => i.key === lock.key);
+  if (!item) return { saved: false, why: 'today\u2019s fact is no longer on the site' };
+  const about = item.slug ? products.find((p) => p.slug === item.slug) : null;
+  const guess = FactsKit.cardGuess(text, { about: about ? about.name : '' });
+  const row = {
+    kind: 'Did you know?', origin: 'brief', text, sources: [],
+    link: ORIGIN + (item.slug ? '/products/' + item.slug + '/' : '/facts/'),
+    card: { label: 'Did you know?', title: guess.title, headline: guess.headline, line: guess.line, icon: 'auto', source: '', fact_key: item.key },
+  };
+  const dayAgo = new Date(Date.now() - 20 * 3600000).toISOString();
+  const todays = (await rest('x_drafts?select=id,origin,status,card&kind=eq.' + encodeURIComponent('Did you know?') + '&created_at=gte.' + encodeURIComponent(dayAgo)))
+    .filter((r) => r.card && r.card.fact_key === item.key);
+  if (todays.some((r) => r.origin === 'brief')) return { saved: false, why: 'already drafted' };
+  // The site's own plainer draft of this fact, still waiting: reworded
+  // in place. One already sent or rejected is left alone.
+  const plain = todays.find((r) => r.status === 'new');
+  if (plain) {
+    await rest('x_drafts?id=eq.' + encodeURIComponent(plain.id), { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { text: row.text, origin: row.origin, card: row.card } });
+    return { saved: true };
+  }
+  if (todays.length) return { saved: false, why: 'today\u2019s fact has already been dealt with' };
+  await rest('x_drafts', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: [Object.assign({ status: 'new' }, row)] });
+  return { saved: true };
+}
+
 // One draft made safe to store: plain words of a sensible length, real
 // https sources, a date within the next week. null when it isn't usable.
 function clean(d, today) {
@@ -76,12 +126,7 @@ function clean(d, today) {
   const kind = KINDS.indexOf(d.kind) !== -1 ? d.kind : null;
   // No links, hashtags or handles of the brief's own: the admin adds the
   // link as a reply under the post, and offers tags from the sources.
-  const text = String(d.text || '')
-    .replace(/https?:\/\/\S+/gi, '')
-    .replace(/(^|\s)[#@][\w]+/g, '$1')
-    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const text = cleanText(d.text);
   if (!kind || text.length < 25 || text.length > 240) return null;
   const sources = (Array.isArray(d.sources) ? d.sources : [])
     .map((s) => ({ title: String((s && s.title) || '').replace(/\s+/g, ' ').trim().slice(0, 80), url: String((s && s.url) || '').trim() }))
@@ -119,7 +164,9 @@ exports.handler = async (event) => {
   const asked = (Array.isArray(body && body.drafts) ? body.drafts : []).slice(0, MAX_PER_CALL);
   const usable = asked.map((d) => clean(d, today)).filter(Boolean);
   const stories = (Array.isArray(body && body.replies) ? body.replies : []).slice(0, MAX_REPLIES_PER_CALL).map(cleanStory).filter(Boolean);
-  if (!usable.length && !stories.length) return reply(400, { error: 'Nothing usable. A draft needs a kind (' + KINDS.join(', ') + '), 25 to 240 characters of text and at least one https source. A reply needs a headline, the article\u2019s https url and a product.' });
+  const factText = cleanText(body && body.fact && body.fact.text);
+  const factUsable = factText.length >= 25 && factText.length <= 240;
+  if (!usable.length && !stories.length && !factUsable) return reply(400, { error: 'Nothing usable. A draft needs a kind (' + KINDS.join(', ') + '), 25 to 240 characters of text and at least one https source. A reply needs a headline, the article\u2019s https url and a product.' });
 
   try {
     const since = new Date(Date.now() - 365 * 86400000).toISOString();
@@ -187,7 +234,10 @@ exports.handler = async (event) => {
     }
     const rows = saved.concat(repliesSaved);
     if (rows.length) await rest('x_drafts', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: rows });
-    return reply(200, { saved: saved.length, skipped, replies_saved: repliesSaved.length, replies_skipped: repliesSkipped });
+    const fact = factUsable ? await fileFact(factText, products)
+      : body && body.fact ? { saved: false, why: 'the fact post needs 25 to 240 characters of text' } : null;
+    return reply(200, Object.assign({ saved: saved.length, skipped, replies_saved: repliesSaved.length, replies_skipped: repliesSkipped },
+      fact ? { fact_saved: fact.saved, fact_skipped: fact.saved ? '' : fact.why } : {}));
   } catch (err) {
     console.error('x-drafts-submit failed:', err);
     return reply(502, { error: 'Could not save the drafts: ' + err.message });

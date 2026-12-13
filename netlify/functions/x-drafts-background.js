@@ -4,7 +4,7 @@
 //
 // Two kinds of draft:
 // - From the site's own data (always): "On this day" releases, the longest
-//   "Still waiting", and a product's "Did you know?".
+//   "Still waiting", and the homepage's "Did you know?" of the day.
 // - Researched by Claude (when ANTHROPIC_API_KEY is set in Netlify): Apple
 //   history for today's date and a fact, each checked against two sources
 //   found by web search, with those sources kept for the review.
@@ -41,20 +41,44 @@ function cardFor(text, about, kind) {
   return { label: g.label && g.label !== 'Did you know?' ? g.label : kind || g.label, title: g.title, headline: g.headline, line: g.line, icon: 'auto', source: '' };
 }
 
+// The homepage's "Did you know?" for today: the one the build chose and
+// saved (site_content 'daily_fact'), or, before today's build has run,
+// the one the same rotation gives. null when there are no facts.
+async function factOfTheDay(products) {
+  const today = new Date().toISOString().slice(0, 10);
+  let facts = [];
+  try { facts = await rest('facts?select=*'); } catch (err) { /* no published facts: the products' own will do */ }
+  const pool = FactsKit.dailyFactPool(products, facts);
+  let lock = null;
+  try { lock = JSON.parse(((await rest('site_content?select=body&id=eq.daily_fact'))[0] || {}).body || 'null'); } catch (err) { /* none saved */ }
+  const kept = lock && lock.date === today ? pool.find((i) => i.key === lock.key) : null;
+  return kept || FactsKit.pickDailyFact(pool, today, [], null);
+}
+
+// That fact as a draft: named, and kept to a post's length. Its key goes
+// on the card, so the morning brief's better wording of the same fact
+// takes this draft's place rather than sitting beside it.
+function factDraft(item, products) {
+  const about = item.slug ? products.find((p) => p.slug === item.slug) : null;
+  const text = FactsKit.factPost(item.plain, about);
+  if (!text) return null;
+  return {
+    kind: 'Did you know?', origin: 'site', text, sources: [],
+    link: ORIGIN + (item.slug ? '/products/' + item.slug + '/' : '/facts/'),
+    card: Object.assign(cardFor(text, about ? about.name : '', 'Did you know?'), { fact_key: item.key }),
+  };
+}
+
 // Drafts from the site's own products: anniversaries today, plus one wait
-// and one "Did you know?" that rotate day by day.
+// that rotates day by day. (The day's "Did you know?" is added by the
+// handler: see factOfTheDay.)
 function siteDrafts(products) {
   const ideas = FactsKit.xPostIdeas(products, ORIGIN);
   const day = Math.floor(Date.now() / 86400000);
   const rotate = (list, n) => { const out = []; for (let i = 0; i < list.length && out.length < n; i++) out.push(list[(day + i) % list.length]); return out; };
-  // A fact whose card has a figure for its headline comes first: the
-  // card's big text is always a number where there is one to show.
-  const facts = ideas.filter((i) => i.kind === 'Did you know?');
-  const withFigure = facts.filter((i) => /\d/.test(cardFor(i.text, i.about).headline));
   return [].concat(
     ideas.filter((i) => i.kind === 'On this day').slice(0, 2),
     rotate(ideas.filter((i) => i.kind === 'Still waiting'), 1),
-    rotate(withFigure.length ? withFigure : facts, 1),
   ).map((i) => ({ kind: i.kind, origin: 'site', text: i.text, link: i.link || null, sources: [], card: cardFor(i.text, i.about, i.kind) }));
 }
 
@@ -164,7 +188,7 @@ exports.handler = async (event) => {
     const products = (await rest('products?select=*')).map((p) => Object.assign({}, p, { name: FactsKit.appleName(p.name), category: FactsKit.appleName(p.category) }));
     FactsKit.setCardProducts(products);
     const since = new Date(Date.now() - 365 * 86400000).toISOString();
-    const recent = await rest('x_drafts?select=kind,origin,text,link,created_at&created_at=gte.' + encodeURIComponent(since) + '&order=created_at.desc&limit=500');
+    const recent = await rest('x_drafts?select=kind,origin,text,link,card,created_at&created_at=gte.' + encodeURIComponent(since) + '&order=created_at.desc&limit=500');
     const fortnight = Date.now() - 14 * 86400000;
     // Not again: the same words within the year, or the same kind of post
     // about the same product within a fortnight (a wait's day count changes).
@@ -172,6 +196,17 @@ exports.handler = async (event) => {
       (d.link && r.link === d.link && r.kind === d.kind && Date.parse(r.created_at) > fortnight));
 
     const drafts = siteDrafts(products).filter(fresh);
+    // Today's homepage fact, unless it is drafted already (by an earlier
+    // run today, or by the morning brief in its own words).
+    try {
+      const item = await factOfTheDay(products);
+      const draft = item ? factDraft(item, products) : null;
+      const dayAgo = Date.now() - 20 * 3600000;
+      if (draft && !recent.some((r) => r.card && r.card.fact_key === item.key && Date.parse(r.created_at) > dayAgo)) drafts.push(draft);
+    } catch (err) {
+      console.error('x-drafts fact of the day failed:', err);
+      run.notes.push('No fact of the day: ' + err.message);
+    }
     run.site = drafts.length;
 
     if (process.env.ANTHROPIC_API_KEY) {

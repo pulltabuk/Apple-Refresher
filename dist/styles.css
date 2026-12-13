@@ -5547,3 +5547,11 @@ html.admin-embed main { max-width: none; margin: 0; padding: 0 1px 6px; }
 .x-draft.is-sent { opacity: 1; }
 .x-draft.is-sent .x-draft-body > :not(.x-draft-main), .x-draft.is-sent .x-draft-main > :not(.x-draft-note) { opacity: 0.45; }
 .x-draft-note.x-sent-note { padding: 10px 12px; border-radius: 10px; background: #e5f4ea; color: #14602f; font-weight: 700; }
+
+/* Tags: "Find someone on X" (search X for an account, then add its
+   handle to the list), and taking one of your own additions off again. */
+.x-tag-find-row { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: #faf8f3; }
+.x-tag-find-input { flex: 1 1 160px; min-width: 0; font: inherit; font-size: 16px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+.x-tag-find-note { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--text-secondary); }
+.x-tag-drop { padding: 0 10px 0 2px; border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.x-tag-drop:hover { color: #b3261e; }
