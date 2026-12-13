@@ -1466,15 +1466,58 @@
     // about (articleAngle), as a paragraph of its own between the headline
     // and the credit. Its second sentence goes first if the post is too
     // long (opts.fits says whether a wording fits), then all of it.
+    // opts.context: failing that, a line on what the story says, from the
+    // article's own summary (articleContext), shortened the same way.
     const o = opts || {};
-    const angle = o.angle && o.angle.text ? String(o.angle.text) : '';
-    if (!angle) return [title, credit].filter(Boolean).join(' ');
     const build = (a) => [title, a, credit].filter(Boolean).join('\n\n');
     const fits = o.fits || (() => true);
-    if (fits(build(angle))) return build(angle);
-    const first = (angle.match(/^.*?[.!?](?=\s|$)/) || [angle])[0];
-    if (first !== angle && fits(build(first))) return build(first);
+    const firstOf = (t) => (t.match(/^.*?[.!?](?=\s|$)/) || [t])[0];
+    const lines = [o.angle && o.angle.text ? String(o.angle.text) : '', articleContext(o.context, title)].filter(Boolean);
+    for (let i = 0; i < lines.length; i++) {
+      if (fits(build(lines[i]))) return build(lines[i]);
+      const first = firstOf(lines[i]);
+      if (first !== lines[i] && fits(build(first))) return build(first);
+    }
     return [title, credit].filter(Boolean).join(' ');
+  }
+
+  // One or two sentences of an article's own summary, as a line of
+  // context under its headline: whole sentences only, none that merely
+  // repeats the headline or teases ("Here's what's new"), 190 characters
+  // at most. '' when the summary has nothing of the kind.
+  function articleContext(description, title) {
+    let text = String(description || '').replace(/\s+/g, ' ').trim();
+    if (!text) return '';
+    // A summary cut short by the site ends "..." mid-sentence.
+    const cut = /(?:\.\.\.|\u2026)\s*$/.test(text);
+    text = text.replace(/\s*(?:\.\.\.|\u2026)\s*$/, '');
+    // (A full stop inside a figure, "iOS 27.3", ends nothing.)
+    const sentences = text.match(/(?:[^.!?]|[.!?](?!\s|$))+(?:[.!?]+(?=\s|$)|$)/g) || [];
+    const words = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const head = words(title);
+    const out = [];
+    for (let i = 0; i < sentences.length; i++) {
+      const one = sentences[i].trim();
+      const whole = /[.!?]$/.test(one);
+      // The last, unfinished sentence of a cut summary is left out when
+      // there is a finished one before it.
+      if (!whole && cut && (out.length || i < sentences.length - 1 || sentences.length > 1)) continue;
+      if (/^(?:here(?:\u2019|')s|here is|here are|read on|read more|find out|learn more|click|check out|watch|subscribe|follow)\b/i.test(one)) continue;
+      const w = words(one);
+      if (!w || w.split(' ').length < 4) continue;
+      if (head && (w === head || head.indexOf(w) !== -1 || w.indexOf(head) === 0 && w.length < head.length + 12)) continue;
+      const next = out.concat(whole ? one : one + '\u2026').join(' ');
+      if (next.length > 190) {
+        if (out.length) break;
+        // One long sentence: cut at a word, and show the cut.
+        let short = one.slice(0, 186).replace(/\s+\S*$/, '').replace(/[,;:\u2013\u2014-]+$/, '');
+        out.push(short + '\u2026');
+        break;
+      }
+      out.push(whole ? one : one + '\u2026');
+      if (out.length === 2) break;
+    }
+    return out.join(' ');
   }
 
   // What this site can add to someone else's story: its own figure for
@@ -2681,7 +2724,8 @@
     (products && products.length ? products : cardProducts || []).forEach((p) => { if (p && p.category && !/\/|^other$|^accessories$|^displays$/i.test(String(p.category).trim())) names[appleName(p.category)] = true; });
     // The lines everyone knows, for a post about one the site doesn't list.
     ['Vision Pro', 'Apple TV', 'AirTag', 'Apple Pencil', 'AirPods', 'AirPods Pro', 'AirPods Max', 'HomePod', 'HomePod mini', 'iPod', 'iPhone', 'iPad', 'iPad mini', 'iPad Air', 'iPad Pro',
-      'Apple Watch', 'Apple Watch Ultra', 'MacBook', 'MacBook Pro', 'MacBook Air', 'iMac', 'Mac', 'Mac mini', 'Mac Studio', 'Mac Pro'].forEach((n) => { names[n] = true; });
+      'Apple Watch', 'Apple Watch Ultra', 'MacBook', 'MacBook Pro', 'MacBook Air', 'iMac', 'Mac', 'Mac mini', 'Mac Studio', 'Mac Pro',
+      'CarPlay', 'Siri', 'iOS', 'iPadOS', 'macOS', 'watchOS', 'tvOS', 'visionOS'].forEach((n) => { names[n] = true; });
     // "Lisa" alone is as likely a person, so only "Apple Lisa" is the
     // computer; a line that comes down to "Apple" alone ("Apple 1") is
     // no product tag at all.
@@ -4050,6 +4094,7 @@
     videoInfo,
     articlePostText,
     articleAngle,
+    articleContext,
     xInlineTags,
     xUntag,
     setCardPhoto,

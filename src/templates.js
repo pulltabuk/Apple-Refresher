@@ -4683,7 +4683,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
               </div>
             </div>
             <p class="admin-hint x-start-note" id="x-article-note">Writes the post and its card: the headline, your own figure for the product, credit to the site, and the article&rsquo;s photo on the card.</p>
-            <p class="admin-hint x-start-note x-bookmarklet-row">Quicker on a computer: drag <a id="x-bookmarklet" class="x-bookmarklet" href="#">&#8599; Tweet this</a> to your bookmarks bar, then click it on any article.</p>
+            <p class="admin-hint x-start-note x-bookmarklet-row">A button for your browser: drag <a id="x-bookmarklet" class="x-bookmarklet" href="#">&#8599; Tweet this</a> to your bookmarks bar (in Chrome, show the bar with Ctrl+Shift+B, or Cmd+Shift+B on a Mac). Click it while reading any article and the post and card are made for you.</p>
             <div class="x-start-row">
               <span class="x-start-label">Claude</span>
               <div class="x-start-field">
