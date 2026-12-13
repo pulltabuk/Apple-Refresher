@@ -1016,15 +1016,23 @@
         useIdea(idea);
         window.scrollTo({ top: 0, behavior: 'smooth' });
       },
-      // From the "Tweet this" bookmark: { url, title, site, via } read off
-      // the article itself.
-      shareArticle(info) {
+      // From the "Tweet this" bookmark: { url, title, site, via,
+      // description, image } read off the article itself. A bookmark
+      // saved before it sent the last two has them looked up here.
+      async shareArticle(info) {
         const tabBtn = document.querySelector('.admin-tab-btn[data-tab="x"]');
         if (tabBtn) tabBtn.click();
         showXView('compose', true);
         window.scrollTo({ top: 0 });
-        if (info.title) useArticle(info);
-        else { $x('x-article').value = info.url; $x('x-article-btn').click(); }
+        if (!info.title) { $x('x-article').value = info.url; $x('x-article-btn').click(); return; }
+        if (info.description === undefined || info.image === undefined) {
+          $x('x-article-note').textContent = 'Reading the article\u2026';
+          try {
+            const more = await articleInfo({ url: info.url });
+            info = Object.assign({}, info, { description: info.description || more.description || '', image: info.image || more.image || '' });
+          } catch (err) { info = Object.assign({ description: '', image: '' }, info); }
+        }
+        useArticle(info);
       },
     };
 
@@ -1038,7 +1046,8 @@
       const headline = plain.replace(/\s+via\s+@?\S+$/i, '');
       const angle = window.FactsKit.articleAngle(headline, cachedProducts);
       const fits = (t) => window.FactsKit.xPostLength(window.FactsKit.xPostText(t, { products: cachedProducts, link: info.url, hashtags: $x('x-tags').checked })) <= 280;
-      const post = window.FactsKit.articlePostText(info, { angle, fits });
+      const post = window.FactsKit.articlePostText(info, { angle, context: info.description, fits });
+      const added = post !== plain;
       if (!useIdea({ text: post, link: info.url, kind: 'News', linkInPost: true })) return;
       const site = String(info.site || '').trim();
       // The news card: the headline beside the article's photo, with the
@@ -1052,7 +1061,8 @@
       $x('x-card-line').value = headline;
       cardFieldsOwn = true;
       $x('x-article').value = '';
-      $x('x-article-note').textContent = 'Ready: check the wording below, then send it.' + (angle ? '' : ' (No figure of yours was added: the headline names no product line the site tracks.)');
+      $x('x-article-note').textContent = 'Ready: check the wording below, then send it.' +
+        (angle && added ? '' : added ? ' The line under the headline is from the article\u2019s own summary: reword it as you like.' : ' (No line of context was added: the article gave no summary that fits.)');
       refresh();
       loadArticlePhoto(info);
     }
@@ -1130,7 +1140,7 @@
         });
         const body = await res.json().catch(() => ({}));
         if (!res.ok || !body.title) throw new Error(body.error || 'no headline found');
-        useArticle({ url: body.url || url, title: body.title, site: body.site, via: body.via, image: body.image || '' });
+        useArticle({ url: body.url || url, title: body.title, site: body.site, via: body.via, image: body.image || '', description: body.description || '' });
       } catch (err) {
         // Still useful without the headline: the link is in, type the rest.
         useIdea({ text: '', link: url, kind: 'News' });
@@ -1147,16 +1157,17 @@
     });
 
     // The "Tweet this" bookmark: run on an article, it reads the headline,
-    // site name and X account from the page's own tags and opens this page
-    // with them (handled in showDashboard).
+    // site name, X account, summary and picture from the page's own tags
+    // and opens this page with them (handled in showDashboard).
     const bookmarklet = "javascript:(function(){var m=function(s){var e=document.querySelector(s);return e&&e.content?e.content:''};" +
       "var t=m('meta[property=\"og:title\"]')||m('meta[name=\"twitter:title\"]')||document.title;" +
       "var u=m('meta[property=\"og:url\"]')||location.href;if(!/^https:/.test(u))u=location.href;" +
-      "window.open('" + origin + "/admin/?share='+encodeURIComponent(u)+'&title='+encodeURIComponent(t)+'&site='+encodeURIComponent(m('meta[property=\"og:site_name\"]')||location.hostname.replace(/^www\\./,''))+'&via='+encodeURIComponent(m('meta[name=\"twitter:site\"]')||m('meta[property=\"twitter:site\"]')),'_blank');})();";
+      "window.open('" + origin + "/admin/?share='+encodeURIComponent(u)+'&title='+encodeURIComponent(t)+'&site='+encodeURIComponent(m('meta[property=\"og:site_name\"]')||location.hostname.replace(/^www\\./,''))+'&via='+encodeURIComponent(m('meta[name=\"twitter:site\"]')||m('meta[property=\"twitter:site\"]'))" +
+      "+'&desc='+encodeURIComponent((m('meta[property=\"og:description\"]')||m('meta[name=\"description\"]')).slice(0,400))+'&image='+encodeURIComponent(m('meta[property=\"og:image\"]')||m('meta[name=\"twitter:image\"]')),'_blank');})();";
     $x('x-bookmarklet').setAttribute('href', bookmarklet);
     $x('x-bookmarklet').addEventListener('click', (e) => {
       e.preventDefault();
-      window.alert('Drag this button up to your bookmarks bar (in Safari, show it with View > Show Favorites Bar). Then click it while reading any article.');
+      window.alert('Drag this button up to your bookmarks bar. To show the bar: in Chrome press Ctrl+Shift+B (Cmd+Shift+B on a Mac); in Safari, View > Show Favorites Bar. Then click it while reading any article.');
     });
 
     function useIdea(idea) {
@@ -2696,7 +2707,12 @@
       // From the "Tweet this" bookmark on an article.
       showProductList();
       if (window.history && window.history.replaceState) window.history.replaceState({}, '', '/admin/#x');
-      window.AdminX.shareArticle({ url: shareUrl, title: params.get('title') || '', site: params.get('site') || '', via: params.get('via') || '' });
+      const shared = { url: shareUrl, title: params.get('title') || '', site: params.get('site') || '', via: params.get('via') || '' };
+      // Only a bookmark that sends them (an older one doesn't) settles
+      // the summary and picture; otherwise they are looked up.
+      if (params.has('desc')) shared.description = params.get('desc') || '';
+      if (params.has('image')) shared.image = /^https:\/\//i.test(params.get('image') || '') ? params.get('image') : '';
+      window.AdminX.shareArticle(shared);
     } else if (editId) {
       editProduct(editId);
     } else if (params.get('new')) {

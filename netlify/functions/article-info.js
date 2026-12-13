@@ -147,8 +147,12 @@ exports.handler = async (event) => {
       const full = raw ? new URL(raw, url) : null;
       if (full && full.protocol === 'https:') image = full.toString().slice(0, 1000);
     } catch (e) { /* no usable picture */ }
+    // The page's own summary of the story (what a link preview shows),
+    // for a line of context in the post.
+    const description = metaContent(html, 'og:description') || metaContent(html, 'twitter:description') || metaContent(html, 'description');
     return json(200, {
       image,
+      description: description.slice(0, 500),
       title: title.slice(0, 300),
       site: site.slice(0, 60),
       via: /^[A-Za-z0-9_]{1,15}$/.test(via) ? via : '',
