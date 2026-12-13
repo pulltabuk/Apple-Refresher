@@ -586,21 +586,60 @@
     // on the list behind "More accounts". openWhenEmpty(): true to show
     // them all straight away when nothing is suggested (the composer,
     // once there is a post to tag).
+    // Accounts the writer has added to the list (found with "Find someone
+    // on X"): [{ handle, name }], kept in site_content ('x-accounts') so
+    // the phone and the computer share them.
+    let extraAccounts = [];
+    let tagDrawers = [];
+    const redrawTags = () => {
+      tagDrawers = tagDrawers.filter((d) => d.box.isConnected);
+      tagDrawers.forEach((d) => d.draw());
+    };
+    const knownAccount = (handle) => (window.FactsKit.X_ACCOUNTS || []).concat(extraAccounts).find((a) => a.handle.toLowerCase() === String(handle).toLowerCase());
+    async function loadExtraAccounts() {
+      try {
+        const { data, error } = await client.from('site_content').select('body').eq('id', 'x-accounts').maybeSingle();
+        if (error) return;
+        const list = JSON.parse((data && data.body) || '[]');
+        extraAccounts = (Array.isArray(list) ? list : []).filter((a) => a && /^[A-Za-z0-9_]{1,15}$/.test(a.handle || '')).map((a) => ({ handle: a.handle, name: String(a.name || a.handle).slice(0, 60) }));
+        redrawTags();
+      } catch (err) { /* offline: the checked list alone */ }
+    }
+    async function saveExtraAccounts(list) {
+      const result = await client.from('site_content').upsert({ id: 'x-accounts', body: JSON.stringify(list) });
+      if (result.error) throw new Error(result.error.message);
+      extraAccounts = list;
+    }
+    // What was typed, as a handle: "@name", "name", or the address of
+    // their page on X. '' when it isn't one (a name with spaces, say).
+    const typedHandle = (value) => {
+      const v = String(value || '').trim();
+      const fromLink = /^(?:https?:\/\/)?(?:www\.|mobile\.)?(?:x|twitter)\.com\/@?([A-Za-z0-9_]{1,15})(?:[/?#].*)?$/i.exec(v);
+      const plain = /^@?([A-Za-z0-9_]{1,15})$/.exec(v);
+      return fromLink ? fromLink[1] : plain ? plain[1] : '';
+    };
+
     function tagButtons(box, post, setPost, context, openWhenEmpty) {
       let lastKey = null;
       let open = null;
-      return function draw() {
+      // "Find someone on X": whether its row is open, what is typed in
+      // it, and what it last said.
+      let finding = false;
+      let findValue = '';
+      let findNote = '';
+      const draw = function draw() {
         const isOn = (handle, tagged) => tagged.some((t) => t.toLowerCase() === handle.toLowerCase());
         const tagged = window.FactsKit.xTagged(post());
         const suggested = window.FactsKit.xTagSuggestions(context());
-        const rest = (window.FactsKit.X_ACCOUNTS || [])
-          .filter((a) => !suggested.some((f) => f.handle === a.handle))
-          .map((a) => ({ handle: a.handle, name: a.name, why: 'other' }));
+        // The writer's own additions come first among the others.
+        const rest = extraAccounts.map((a) => ({ handle: a.handle, name: a.name, why: 'added' }))
+          .concat((window.FactsKit.X_ACCOUNTS || []).map((a) => ({ handle: a.handle, name: a.name, why: 'other' })))
+          .filter((a, i, all) => !suggested.some((f) => f.handle.toLowerCase() === a.handle.toLowerCase()) && all.findIndex((b) => b.handle.toLowerCase() === a.handle.toLowerCase()) === i);
         // One already in the post stays in view, to switch off again.
         const found = suggested.concat(rest.filter((a) => isOn(a.handle, tagged)));
         const others = rest.filter((a) => !isOn(a.handle, tagged));
         const showAll = open == null ? !!(openWhenEmpty && openWhenEmpty()) && !suggested.length : open;
-        const key = found.map((f) => f.handle).join(',') + '|' + tagged.join(',').toLowerCase() + '|' + showAll;
+        const key = found.map((f) => f.handle).join(',') + '|' + tagged.join(',').toLowerCase() + '|' + showAll + '|' + extraAccounts.map((a) => a.handle).join(',') + '|' + finding + '|' + findNote;
         if (key === lastKey) return;
         lastKey = key;
         box.innerHTML = '';
@@ -629,14 +668,14 @@
           }
           const on = isOn(f.handle, tagged);
           const chip = document.createElement('span');
-          chip.className = 'x-tag-chip' + (on ? ' is-on' : '') + (f.why === 'other' ? ' x-tag-chip--other' : '');
+          chip.className = 'x-tag-chip' + (on ? ' is-on' : '') + (f.why === 'other' || f.why === 'added' ? ' x-tag-chip--other' : '');
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'x-tag-btn';
           btn.setAttribute('aria-pressed', on ? 'true' : 'false');
           btn.textContent = (on ? '\u2713 ' : '+ ') + '@' + f.handle;
           const days = recentTags[f.handle.toLowerCase()];
-          btn.title = f.name + (f.why === 'named' ? ', named in the post' : f.why === 'other' ? ', not a source of this post' : ', one of its sources') + (days != null ? '. Tagged ' + (days === 0 ? 'today' : days === 1 ? 'yesterday' : days + ' days ago') : '');
+          btn.title = f.name + (f.why === 'named' ? ', named in the post' : f.why === 'added' ? ', added by you' : f.why === 'other' ? ', not a source of this post' : ', one of its sources') + (days != null ? '. Tagged ' + (days === 0 ? 'today' : days === 1 ? 'yesterday' : days + ' days ago') : '');
           btn.addEventListener('click', () => {
             setPost(on ? window.FactsKit.xRemoveTag(post(), f.handle) : window.FactsKit.xAddTag(post(), f.handle));
             lastKey = null;
@@ -652,16 +691,103 @@
           see.setAttribute('aria-label', 'Open @' + f.handle + ' on X');
           chip.appendChild(btn);
           chip.appendChild(see);
+          // One of the writer's own additions can be taken off the list.
+          if (f.why === 'added' && showAll) {
+            const drop = document.createElement('button');
+            drop.type = 'button';
+            drop.className = 'x-tag-drop';
+            drop.textContent = '\u00d7';
+            drop.title = 'Take @' + f.handle + ' off your list';
+            drop.setAttribute('aria-label', 'Take @' + f.handle + ' off your list');
+            drop.addEventListener('click', async () => {
+              try { await saveExtraAccounts(extraAccounts.filter((a) => a.handle.toLowerCase() !== f.handle.toLowerCase())); } catch (err) { findNote = 'Not saved: ' + err.message; }
+              redrawTags();
+              draw();
+            });
+            chip.appendChild(drop);
+          }
           box.appendChild(chip);
         });
         if (others.length) box.appendChild(more);
+        // Someone not on the list: search X for them, then add their handle.
+        const find = document.createElement('button');
+        find.type = 'button';
+        find.className = 'x-tag-more x-tag-find';
+        find.setAttribute('aria-expanded', finding ? 'true' : 'false');
+        find.textContent = finding ? 'Close' : '+ Find someone on X';
+        find.addEventListener('click', () => { finding = !finding; findNote = ''; draw(); if (finding) box.querySelector('.x-tag-find-input').focus(); });
+        box.appendChild(find);
+        if (finding) {
+          const row = document.createElement('div');
+          row.className = 'x-tag-find-row';
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.className = 'x-tag-find-input';
+          input.placeholder = 'Name or @handle';
+          input.autocomplete = 'off';
+          input.autocapitalize = 'off';
+          input.spellcheck = false;
+          input.setAttribute('aria-label', 'Name or @handle to find on X');
+          input.value = findValue;
+          const searchBtn = document.createElement('button');
+          searchBtn.type = 'button';
+          searchBtn.className = 'admin-btn admin-btn--small';
+          searchBtn.textContent = 'Search X';
+          const addBtn = document.createElement('button');
+          addBtn.type = 'button';
+          addBtn.className = 'admin-btn admin-btn--small admin-btn--primary';
+          addBtn.textContent = 'Add';
+          const said = document.createElement('p');
+          said.className = 'x-tag-find-note';
+          said.setAttribute('aria-live', 'polite');
+          said.textContent = findNote || 'Type a name and press Search X to find their handle. Then type the @handle here and press Add: it tags this post and stays on your list.';
+          // Typing here is not a change to the post.
+          ['input', 'change'].forEach((type) => input.addEventListener(type, (e) => { e.stopPropagation(); findValue = input.value; }));
+          searchBtn.addEventListener('click', () => {
+            const q = input.value.trim().replace(/^@/, '');
+            if (!q) { input.focus(); return; }
+            window.open('https://x.com/search?q=' + encodeURIComponent(q) + '&f=user', '_blank', 'noopener');
+          });
+          const add = async () => {
+            const handle = typedHandle(input.value);
+            if (!handle) {
+              findNote = input.value.trim() ? 'That looks like a name, not a handle. Press Search X to find them, then type their @handle here.' : 'Type their @handle first.';
+              draw();
+              return;
+            }
+            const known = knownAccount(handle);
+            addBtn.disabled = true;
+            try {
+              if (!known) await saveExtraAccounts(extraAccounts.concat([{ handle, name: handle }]));
+              const h = known ? known.handle : handle;
+              setPost(window.FactsKit.xAddTag(post(), h));
+              findValue = '';
+              findNote = '@' + h + (known ? ' is tagged.' : ' is tagged and added to your list. Tap its arrow to check it is the right account.');
+            } catch (err) {
+              findNote = 'Not added: ' + err.message;
+            }
+            redrawTags();
+            lastKey = null;
+            draw();
+          };
+          addBtn.addEventListener('click', add);
+          input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+          row.appendChild(input);
+          row.appendChild(searchBtn);
+          row.appendChild(addBtn);
+          row.appendChild(said);
+          box.appendChild(row);
+        }
         const count = window.FactsKit.xTagged(post()).length;
         const note = document.createElement('span');
         note.className = 'x-tag-note' + (count > 2 ? ' is-over' : '');
         note.textContent = count > 2 ? 'More than two tags can look like spam to X.' : 'Press an account to tag it, press again to take it out. One or two at most.';
         box.appendChild(note);
       };
+      tagDrawers.push({ box, draw });
+      return draw;
     }
+    loadExtraAccounts();
     // Where the post's link goes: 'reply' (a second post under it, the
     // usual way: the post itself then carries no link), 'post', or
     // 'none'. With no link, always 'none'.
@@ -2120,7 +2246,7 @@
       // A fact that doesn't say which product it is about gets the name
       // in front (the product is the one its link goes to).
       const about = cachedProducts.find((p) => p.slug && link.indexOf('/products/' + p.slug + '/') !== -1);
-      const draftWords = d.kind === 'Did you know?' && d.origin !== 'claude' && about ? window.FactsKit.factWithContext(d.text, about) : d.text;
+      const draftWords = d.kind === 'Did you know?' && d.origin === 'site' && about ? window.FactsKit.factWithContext(d.text, about) : d.text;
       text.value = window.FactsKit.xPostText(window.FactsKit.xFitText(draftWords, { products: cachedProducts }), { products: cachedProducts });
       text.setAttribute('aria-label', 'The post as it will go out');
       main.appendChild(text);

@@ -553,6 +553,21 @@ async function main() {
   if (dailyFact) noteDay(factDate, dailyFact.key);
   factHistory.sort((a, b) => a.date.localeCompare(b.date));
   if (!process.env.FACT_DATE && JSON.stringify(factHistory) !== diaryBefore) await saveDailyFactHistory(factHistory);
+  // The same fact as a small file, for the morning brief: it writes the
+  // day's fact as an X post for review (see x-drafts-submit.js).
+  if (dailyFact) {
+    const about = dailyFact.slug ? products.find((p) => p.slug === dailyFact.slug) : null;
+    const released = about ? (about.refresh_history || []).filter((d) => d <= today).sort() : [];
+    write('daily-fact.json', JSON.stringify({
+      date: factDate,
+      fact: String(dailyFact.plain || '').replace(/\s+/g, ' ').trim(),
+      product: about ? FactsKit.appleName(about.name) : '',
+      line: about ? FactsKit.appleName(about.category || '') : '',
+      released: released[0] || '',
+      discontinued: about && about.discontinued ? String(about.discontinued_date || 'yes') : '',
+      page: SITE_URL + (dailyFact.slug ? '/products/' + dailyFact.slug + '/' : '/facts/'),
+    }, null, 2));
+  }
 
   write('index.html', homePage({
     heroItems,

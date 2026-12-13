@@ -2597,12 +2597,31 @@
     const base = squash(String((product && product.name) || '').replace(/\s*\(.*$/, ''));
     return (full.length > 2 && hay.indexOf(full) !== -1) || (base.length >= 6 && /\d|pro|air|mini|max|plus|ultra|nano|shuffle|touch|classic/.test(base) && hay.indexOf(base) !== -1);
   }
+  // A fact written for its product's page often opens "This computer
+  // ..." or "This was ...". Away from that page the product's name takes
+  // those words' place, so it reads as one plain sentence: "The Macintosh
+  // Centris 650 took over from the Quadra 700 ...".
+  const THIS_PRODUCT = /^this\s+(?:computer|machine|model|mac|macintosh|laptop|notebook|desktop|phone|tablet|watch|display|monitor|speaker|device|product|one)\b|^this(?=\s+(?:was|is)\b)/i;
   function factWithContext(text, product) {
     const body = String(text || '').trim();
     if (!body || !product || !product.name || namesProduct(body, product)) return body;
     const opener = /^did you know\?\s*/i.exec(body);
     const rest = opener ? body.slice(opener[0].length) : body;
-    return (opener ? 'Did you know? ' : '') + appleName(product.name) + ': ' + rest;
+    const name = appleName(product.name);
+    const said = THIS_PRODUCT.exec(rest);
+    return (opener ? 'Did you know? ' : '') + (said ? 'The ' + name + rest.slice(said[0].length) : name + ': ' + rest);
+  }
+  // A fact as a post for X: "Did you know?", the product named, and only
+  // as many whole sentences as keep it short (the opening sentence is the
+  // fact; the ones after it are detail a post can do without).
+  function factPost(text, product, max) {
+    const limit = max || 220;
+    const body = String(text || '').replace(/\s+/g, ' ').trim().replace(/^did you know\?\s*/i, '');
+    if (!body) return '';
+    const whole = 'Did you know? ' + factWithContext(body, product);
+    const short = shortenToFit(whole, (t) => t.length <= limit);
+    // One long sentence is kept whole rather than cut off mid-way.
+    return /\u2026$/.test(short) ? shortenToFit(whole, (t) => t.length <= 280) : short;
   }
 
   // The emoji a post opens with, to catch the eye: by what kind of post
@@ -2909,7 +2928,7 @@
       // is the text for X, with the name in front when the fact doesn't
       // already say it (which also lets the card find the product).
       const named = productNamed(plain, [{ name: p.name, slug: p.slug }]);
-      pool.push({ key: 'p:' + p.slug, html: String(p.did_you_know), plain, slug: p.slug, name: p.name || '', post: named ? plain : (p.name ? p.name + ': ' + plain : plain) });
+      pool.push({ key: 'p:' + p.slug, html: String(p.did_you_know), plain, slug: p.slug, name: p.name || '', post: named ? plain : factWithContext(plain, { name: p.name }) });
     });
     generateFactCandidates(list).forEach((text) => {
       // Numbers left out of the key, so a statistic keeps its place in
@@ -3681,6 +3700,7 @@
     figureWithUnit,
     shortCardLine,
     factWithContext,
+    factPost,
     leadEmoji,
     xWithoutLead,
     CARD_STYLES,
