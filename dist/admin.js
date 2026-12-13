@@ -560,14 +560,32 @@
       $x('x-sent-next').textContent = next;
       $x('x-another-btn').textContent = on ? 'Done: back to drafts' : 'Start a new post';
     }
-    const cardFields = () => ({
+    // A shared article's card is the news card: the article's photo
+    // beside its headline (see drawNewsCanvas in facts-kit.js). The photo
+    // itself is held by FactsKit under its address; the fields carry only
+    // that address, and nothing when the photo is switched off.
+    let newsCard = false;
+    let cardPhoto = null; // { key (its address), src }
+    function setNewsCard(on) {
+      newsCard = on;
+      if (!on) cardPhoto = null;
+      $x('x-card-fields').classList.toggle('is-news', on);
+      $x('x-card-news-hint').hidden = !on;
+      paintCardPhoto();
+    }
+    function paintCardPhoto() {
+      $x('x-card-photo').hidden = !(newsCard && cardPhoto);
+      if (cardPhoto) $x('x-card-photo-thumb').src = cardPhoto.src;
+      else $x('x-card-photo-thumb').removeAttribute('src');
+    }
+    const cardFields = () => Object.assign({
       headline: $x('x-card-headline').value,
       line: $x('x-card-line').value,
       title: $x('x-card-title').value,
       icon: $x('x-card-emoji').value.trim() || $x('x-card-icon').value,
       source: $x('x-card-source').value,
       style: $x('x-card-style').value,
-    });
+    }, newsCard ? { layout: 'news', photoKey: cardPhoto && $x('x-card-photo-on').checked ? cardPhoto.key : '' } : {});
 
     // --- Tags: accounts a post could fairly credit ("... @MacRumors"),
     // offered as buttons. Nothing is tagged unless a button is pressed,
@@ -1014,18 +1032,84 @@
     // a card, the card opens the article (see outsideLink), and its source
     // line names the site.
     function useArticle(info) {
-      const post = window.FactsKit.articlePostText(info);
-      useIdea({ text: post, link: info.url, kind: 'News', linkInPost: true });
+      // The headline and credit alone, then with this site's own figure
+      // for the product the story is about, where it has one and it fits.
+      const plain = window.FactsKit.articlePostText(info);
+      const headline = plain.replace(/\s+via\s+@?\S+$/i, '');
+      const angle = window.FactsKit.articleAngle(headline, cachedProducts);
+      const fits = (t) => window.FactsKit.xPostLength(window.FactsKit.xPostText(t, { products: cachedProducts, link: info.url, hashtags: $x('x-tags').checked })) <= 280;
+      const post = window.FactsKit.articlePostText(info, { angle, fits });
+      if (!useIdea({ text: post, link: info.url, kind: 'News', linkInPost: true })) return;
       const site = String(info.site || '').trim();
+      // The news card: the headline beside the article's photo, with the
+      // figure in a box of its own. Every field can still be changed.
+      setNewsCard(true);
+      $x('x-card-label').value = 'In the news';
+      cardLabelOwn = true;
       $x('x-card-source').value = site ? 'Source: ' + site : '';
-      // The card starts as the article's headline in large type (no big
-      // figure), which suits news; every field can still be changed.
-      $x('x-card-headline').value = '';
-      $x('x-card-line').value = post.replace(/\s+via\s+@?\S+$/i, '');
+      $x('x-card-title').value = '';
+      $x('x-card-headline').value = angle ? angle.figure + ' ' + angle.meaning : '';
+      $x('x-card-line').value = headline;
       cardFieldsOwn = true;
       $x('x-article').value = '';
-      $x('x-article-note').textContent = 'Ready: check the wording below, then Post to X.';
+      $x('x-article-note').textContent = 'Ready: check the wording below, then send it.' + (angle ? '' : ' (No figure of yours was added: the headline names no product line the site tracks.)');
       refresh();
+      loadArticlePhoto(info);
+    }
+
+    // The article's own picture, for the card. Its address comes with the
+    // headline (or is asked for now, for the "Tweet this" bookmark, which
+    // doesn't send one); the picture is fetched through the site, as a
+    // browser can't read another site's picture into a card, and made
+    // small enough to draw quickly.
+    async function articleInfo(body) {
+      const token = await ownerToken();
+      const res = await fetch('/.netlify/functions/article-info', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'the site answered ' + res.status);
+      return data;
+    }
+    function smallerPhoto(dataUrl) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight));
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+          c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          resolve({ src: c.toDataURL('image/jpeg', 0.88), width: c.width, height: c.height });
+        };
+        img.onerror = () => reject(new Error('the picture couldn\u2019t be opened'));
+        img.src = dataUrl;
+      });
+    }
+    async function loadArticlePhoto(info) {
+      const forLink = info.url;
+      const still = () => newsCard && linkValue() === forLink;
+      const note = $x('x-card-photo-note');
+      try {
+        let image = info.image;
+        if (image === undefined) image = (await articleInfo({ url: info.url })).image;
+        if (!image || !still()) return;
+        const got = await articleInfo({ image });
+        const photo = await smallerPhoto('data:' + got.type + ';base64,' + got.data);
+        if (!still()) return;
+        // Too small a picture (a logo, an icon) would only blur.
+        if (photo.width < 300 || photo.height < 200) return;
+        window.FactsKit.setCardPhoto(image, photo.src);
+        cardPhoto = { key: image, src: photo.src };
+        $x('x-card-photo-on').checked = true;
+        note.textContent = 'From the article. Untick for a card of words alone.';
+        paintCardPhoto();
+        refresh();
+      } catch (err) {
+        if (still()) $x('x-article-note').textContent += ' The article\u2019s photo couldn\u2019t be fetched (' + err.message + '), so the card is words alone.';
+      }
     }
 
     $x('x-article-btn').addEventListener('click', async () => {
@@ -1046,7 +1130,7 @@
         });
         const body = await res.json().catch(() => ({}));
         if (!res.ok || !body.title) throw new Error(body.error || 'no headline found');
-        useArticle({ url: body.url || url, title: body.title, site: body.site, via: body.via });
+        useArticle({ url: body.url || url, title: body.title, site: body.site, via: body.via, image: body.image || '' });
       } catch (err) {
         // Still useful without the headline: the link is in, type the rest.
         useIdea({ text: '', link: url, kind: 'News' });
@@ -1080,6 +1164,7 @@
       if ($x('x-text').value.trim() && !sentThisPost && !window.confirm('Replace the post you are writing with this idea?')) return false;
       // Whatever draft the composer held goes with the post it replaces.
       composerDraft = null;
+      setNewsCard(false);
       setEditing(false);
       $x('x-sent-done').hidden = true;
       $x('x-done-row').hidden = false;
@@ -1254,7 +1339,7 @@
     const markIcon = () => { if ($x('x-card-icon-picker').markPicked) $x('x-card-icon-picker').markPicked(); };
     $x('x-preview').addEventListener('input', () => { previewOwn = true; updateCount(); });
     $x('x-preview-reset').addEventListener('click', () => { previewOwn = false; refresh(); });
-    ['x-tags', 'x-link-where', 'x-card-on'].forEach((id) => $x(id).addEventListener('change', refresh));
+    ['x-tags', 'x-link-where', 'x-card-on', 'x-card-photo-on'].forEach((id) => $x(id).addEventListener('change', refresh));
 
     // The writing fields, always editable when the page is in view (a
     // phone coming back from X can leave them looking stuck).
@@ -1269,6 +1354,7 @@
     // Everything that belongs to one post, beyond its text: hand edits
     // to the X box and the card, the saved card, and the drawn image.
     function forgetPostState() {
+      setNewsCard(false);
       cardFieldsOwn = false;
       cardLabelOwn = false;
       previewOwn = false;
@@ -1297,8 +1383,8 @@
       $x('x-text').value = '';
       $x('x-link').value = '';
       $x('x-link-where').value = 'reply';
-      // Back to the defaults (sharing an article turns the card off).
-      $x('x-tags').checked = false;
+      // Back to the defaults.
+      $x('x-tags').checked = true;
       $x('x-card-on').checked = true;
       $x('x-card-label').value = 'Did you know?';
       $x('x-topic').value = '';
@@ -2282,7 +2368,7 @@
       const replyOn = replyRow.querySelector('input');
       if (replyWords) main.appendChild(replyRow);
       // The words alone (no hashtags, no link), for the card and the composer.
-      const wordsOnly = () => window.FactsKit.xWithoutLead(window.FactsKit.xWithoutHashtags(link ? text.value.split(link).join('') : text.value)).trim();
+      const wordsOnly = () => window.FactsKit.xUntag(window.FactsKit.xWithoutLead(window.FactsKit.xWithoutHashtags(link ? text.value.split(link).join('') : text.value)), cachedProducts).trim();
       const draftReply = () => (replyWords && replyOn.checked ? replyWords : '');
       if (Array.isArray(d.sources) && d.sources.length) {
         const src = document.createElement('p');

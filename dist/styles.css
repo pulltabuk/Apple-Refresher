@@ -5555,3 +5555,12 @@ html.admin-embed main { max-width: none; margin: 0; padding: 0 1px 6px; }
 .x-tag-find-note { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--text-secondary); }
 .x-tag-drop { padding: 0 10px 0 2px; border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
 .x-tag-drop:hover { color: #b3261e; }
+
+/* A shared article's card: its photo (a thumbnail and a tick box), and
+   the fields the news card has no use for put away. */
+.x-card-photo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
+.x-card-photo[hidden] { display: none; }
+.x-card-photo-thumb { width: 96px; height: 60px; object-fit: cover; border-radius: 8px; background: #eee; }
+.x-card-news-hint { margin: 0 0 4px; }
+.x-card-news-hint[hidden] { display: none; }
+.x-card-fields.is-news label[for="x-card-title"], .x-card-fields.is-news #x-card-title, .x-card-fields.is-news .x-icon-box, .x-card-fields.is-news .x-format { display: none; }
