@@ -1481,6 +1481,40 @@
     return [title, credit].filter(Boolean).join(' ');
   }
 
+  // A headline worked out from an article's own link, for a site that
+  // can't be read: ".../iphone-duo-passes-million-fold-milestone" ->
+  // "iPhone Duo passes million fold milestone". Apple's names are spelt
+  // its way. '' when the link has no words to go on (an id, a short code).
+  function headlineFromLink(url, products) {
+    let parts = [];
+    try { parts = new URL(String(url || '').trim()).pathname.split('/').filter(Boolean); } catch (e) { return ''; }
+    let slug = '';
+    for (let i = parts.length - 1; i >= 0 && !slug; i--) {
+      let part = parts[i];
+      try { part = decodeURIComponent(part); } catch (e) { /* as it is */ }
+      part = part.replace(/\.(?:html?|php|aspx?)$/i, '');
+      if ((part.match(/[a-z]{2,}/gi) || []).length >= 4 && /[-_]/.test(part)) slug = part;
+    }
+    if (!slug) return '';
+    // An id at either end ("12345-story-words", "story-words-a1b2c3d4").
+    const words = slug.split(/[-_]+/).filter(Boolean);
+    while (words.length && /^\d{4,}$/.test(words[0])) words.shift();
+    while (words.length && (/^\d{4,}$/.test(words[words.length - 1]) || /^(?=.*\d)[a-z0-9]{8,}$/i.test(words[words.length - 1]))) words.pop();
+    if (words.length < 4) return '';
+    let text = appleName(words.join(' ').toLowerCase());
+    tagLines(products).forEach((line) => {
+      text = text.replace(new RegExp('(?<![\\w])' + line.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+') + '(s?)(?![\\w])', 'gi'), line.name + '$1');
+    });
+    // A link has no full stops or capitals: "ios 27 3" is iOS 27.3, and
+    // the commonest initials and chip names get theirs back.
+    text = text.replace(/\b((?:iOS|iPadOS|macOS|watchOS|tvOS|visionOS) \d{1,2}) (\d)\b/g, '$1.$2')
+      .replace(/\b(?:oled|lcd|usb|wwdc|ceo|eu|uk|ai|ar|vr|ssd|ram|nfc|uwb|5g)\b/g, (m) => m.toUpperCase())
+      .replace(/\b([ma])(\d{1,2})\b/g, (m, letter, n) => letter.toUpperCase() + n)
+      .replace(/\besim\b/g, 'eSIM');
+    // A first word that is all lower case takes a capital ("iPhone" doesn't).
+    return /^[a-z]+\b/.test(text) ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+  }
+
   // One or two sentences of an article's own summary, as a line of
   // context under its headline: whole sentences only, none that merely
   // repeats the headline or teases ("Here's what's new"), 190 characters
@@ -4095,6 +4129,7 @@
     articlePostText,
     articleAngle,
     articleContext,
+    headlineFromLink,
     xInlineTags,
     xUntag,
     setCardPhoto,

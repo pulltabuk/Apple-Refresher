@@ -124,6 +124,13 @@ exports.handler = async (event) => {
       res = null;
     }
     if (!res) return json(502, { error: 'The page redirected too many times.' });
+    // A site that asks every visitor to prove it is a person in a browser
+    // (a challenge page), or simply refuses, can't be read from here.
+    // "blocked" tells the composer, which works from the link instead.
+    if (!res.ok && (res.headers.get('cf-mitigated') || [401, 403, 429, 503].indexOf(res.status) !== -1)) {
+      console.log('article-info: turned away by', url.hostname, res.status, res.headers.get('cf-mitigated') || '');
+      return json(502, { error: 'This site turns away automated readers.', blocked: true });
+    }
     if (!res.ok) return json(502, { error: 'The site answered ' + res.status + '.' });
     if (wantsImage) {
       const type = String(res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();

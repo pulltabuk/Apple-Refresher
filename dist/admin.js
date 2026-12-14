@@ -1048,7 +1048,7 @@
       const fits = (t) => window.FactsKit.xPostLength(window.FactsKit.xPostText(t, { products: cachedProducts, link: info.url, hashtags: $x('x-tags').checked })) <= 280;
       const post = window.FactsKit.articlePostText(info, { angle, context: info.description, fits });
       const added = post !== plain;
-      if (!useIdea({ text: post, link: info.url, kind: 'News', linkInPost: true })) return;
+      if (!useIdea({ text: post, link: info.url, kind: 'News', linkInPost: true })) return false;
       const site = String(info.site || '').trim();
       // The news card: the headline beside the article's photo, with the
       // figure in a box of its own. Every field can still be changed.
@@ -1065,6 +1065,7 @@
         (angle && added ? '' : added ? ' The line under the headline is from the article\u2019s own summary: reword it as you like.' : ' (No line of context was added: the article gave no summary that fits.)');
       refresh();
       loadArticlePhoto(info);
+      return true;
     }
 
     // The article's own picture, for the card. Its address comes with the
@@ -1139,9 +1140,21 @@
           body: JSON.stringify({ url }),
         });
         const body = await res.json().catch(() => ({}));
-        if (!res.ok || !body.title) throw new Error(body.error || 'no headline found');
+        if (!res.ok || !body.title) throw Object.assign(new Error(body.error || 'no headline found'), { blocked: !!body.blocked });
         useArticle({ url: body.url || url, title: body.title, site: body.site, via: body.via, image: body.image || '', description: body.description || '' });
       } catch (err) {
+        // A site that can't be read (some turn every automated reader
+        // away): the headline is worked out from the link's own words,
+        // to be checked, and the site and its X account from its address.
+        const guess = window.FactsKit.headlineFromLink(url, cachedProducts);
+        const site = window.FactsKit.linkSite(url);
+        const account = window.FactsKit.xAccountFor('', url);
+        if (guess && useArticle({ url, title: guess, site, via: account ? account.handle : '', image: '', description: '' })) {
+          $x('x-article-note').textContent = (err.blocked ? site + ' turns away automated readers' : 'The article couldn\u2019t be read (' + err.message + ')') +
+            ', so this headline is worked out from the link: check it against the article. No photo or summary could be fetched. ' +
+            'The Tweet this button, clicked while you are on the article, gets all three.';
+          return;
+        }
         // Still useful without the headline: the link is in, type the rest.
         useIdea({ text: '', link: url, kind: 'News' });
         try { $x('x-card-source').value = 'Source: ' + new URL(url).hostname.replace(/^www\./, ''); } catch (e) { /* not a link */ }
