@@ -27,7 +27,7 @@
 // (with the site's own figure for the product, where it has one) are
 // made here. Only from the outlets in NEWS_HOSTS (some three dozen:
 // Apple's own newsroom, the Apple sites, the tech press and the big
-// news desks), three a day.
+// news desks), five a day.
 //   "articles": [ { "headline": "...", "url": "https://article",
 //     "context": "One sentence on what the story reports." } ]
 //
@@ -62,8 +62,8 @@ const NEWS_HOSTS = [
   'bloomberg.com', 'reuters.com', 'cnbc.com', 'ft.com', 'wsj.com', 'nytimes.com', 'bbc.co.uk', 'bbc.com',
   'theguardian.com', 'nikkei.com', 'axios.com',
 ];
-const MAX_ARTICLES_PER_CALL = 3;
-const MAX_ARTICLES_PER_DAY = 4;
+const MAX_ARTICLES_PER_CALL = 5;
+const MAX_ARTICLES_PER_DAY = 6;
 
 const reply = (statusCode, body) => ({ statusCode, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, body: JSON.stringify(body) });
 
