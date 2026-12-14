@@ -1112,7 +1112,7 @@
       setNewsCard(true);
       $x('x-card-label').value = 'In the news';
       cardLabelOwn = true;
-      $x('x-card-source').value = site ? 'Source: ' + site : '';
+      $x('x-card-source').value = site ? 'Source: ' + site.charAt(0).toUpperCase() + site.slice(1) : '';
       $x('x-card-title').value = '';
       $x('x-card-headline').value = angle ? angle.figure + ' ' + angle.meaning : '';
       $x('x-card-line').value = headline;

@@ -1234,10 +1234,15 @@
   // own, an archive copy of Apple's, or someone else's coverage.
   var PRESS_SITES_JS = {
     'techradar.com': 'TechRadar', 'macrumors.com': 'MacRumors', '9to5mac.com': '9to5Mac', 'theverge.com': 'The Verge',
-    'appleinsider.com': 'AppleInsider', 'macworld.com': 'Macworld', 'engadget.com': 'Engadget', 'cnet.com': 'CNET',
+    'appleinsider.com': 'AppleInsider', 'bloomberg.com': 'Bloomberg', 'macworld.com': 'Macworld', 'engadget.com': 'Engadget', 'cnet.com': 'CNET',
     'wired.com': 'Wired', 'arstechnica.com': 'Ars Technica', 'techcrunch.com': 'TechCrunch', 'bbc.co.uk': 'BBC', 'bbc.com': 'BBC',
     'theguardian.com': 'The Guardian', 'nytimes.com': 'The New York Times', 'wikipedia.org': 'Wikipedia', 'everymac.com': 'EveryMac',
-    'lowendmac.com': 'Low End Mac', 'archive.org': 'the Internet Archive', 'tech-insider.org': 'Tech Insider', 'apple.com': 'Apple'
+    'lowendmac.com': 'Low End Mac', 'archive.org': 'the Internet Archive', 'tech-insider.org': 'Tech Insider', 'apple.com': 'Apple',
+    'cultofmac.com': 'Cult of Mac', 'macstories.net': 'MacStories', 'sixcolors.com': 'Six Colors', 'daringfireball.net': 'Daring Fireball',
+    'macobserver.com': 'The Mac Observer', 'idownloadblog.com': 'iDownloadBlog', 'tomsguide.com': 'Tom\u2019s Guide', 'zdnet.com': 'ZDNET',
+    'theregister.com': 'The Register', 'gizmodo.com': 'Gizmodo', 'pcmag.com': 'PCMag', 'ifixit.com': 'iFixit',
+    'theinformation.com': 'The Information', 'reuters.com': 'Reuters', 'cnbc.com': 'CNBC', 'ft.com': 'the Financial Times',
+    'wsj.com': 'The Wall Street Journal', 'nikkei.com': 'Nikkei Asia', 'axios.com': 'Axios'
   };
   function pressRowJS(url) {
     var raw = String(url || '').trim();
