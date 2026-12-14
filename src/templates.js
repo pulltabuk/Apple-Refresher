@@ -1389,7 +1389,6 @@ ${bodyHtml}
   <div class="site-footer">
     <nav class="footer-nav">
       <a href="/about/">About us</a>
-      <a href="/admin/">Admin</a>
       <a href="/events/">Apple Events</a>
       <a href="/contact/">Contact</a>
       <a href="/earnings/">Earnings</a>
