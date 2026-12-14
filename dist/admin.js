@@ -2255,7 +2255,7 @@
       if (!xViewPicked && !xViewOpened && !data.length) showXView('compose');
       xViewOpened = true;
       list.innerHTML = '';
-      data.forEach((d) => list.appendChild(draftItem(d)));
+      data.forEach((d) => list.appendChild(d.card && d.card.layout === 'news' ? newsDraftItem(d) : draftItem(d)));
     }
     // Is the list still what is waiting? If a draft was sent or rejected
     // since (here, or on the phone), or new ones arrived, list them again.
@@ -2356,6 +2356,175 @@
         item.remove();
         showReplyCount();
         await markDraft(d.id, { status: 'rejected' });
+      });
+      return item;
+    }
+
+    // A story from the morning brief, to share as an article post: the
+    // headline, a line of context and the credit, with the article's
+    // link in the post and the news card (the article's photo beside the
+    // headline). The photo is fetched once per article, however often
+    // the list is drawn.
+    const newsPhotos = {};
+    function newsPhoto(link) {
+      if (!newsPhotos[link]) {
+        newsPhotos[link] = (async () => {
+          const info = await articleInfo({ url: link });
+          if (!info.image) throw new Error('the article offers no photo');
+          const got = await articleInfo({ image: info.image });
+          const photo = await smallerPhoto('data:' + got.type + ';base64,' + got.data);
+          if (photo.width < 300 || photo.height < 200) throw new Error('its photo is too small');
+          window.FactsKit.setCardPhoto(info.image, photo.src);
+          return { key: info.image, src: photo.src };
+        })();
+      }
+      return newsPhotos[link];
+    }
+    function newsDraftItem(d) {
+      const card = d.card || {};
+      const link = d.link || '';
+      const label = card.label || 'In the news';
+      const fields = { layout: 'news', photoKey: '', headline: card.headline || '', line: card.line || '', title: '', icon: 'auto', source: card.source || '', style: card.style || 'auto' };
+      const item = document.createElement('article');
+      item.className = 'x-draft x-draft--news';
+      item.setAttribute('data-draft-id', d.id);
+      const meta = document.createElement('div');
+      meta.className = 'x-draft-meta';
+      meta.innerHTML = '<span class="x-idea-kind"></span><span class="x-draft-origin is-claude"></span><span class="x-draft-date"></span>';
+      meta.children[0].textContent = d.kind || 'In the news';
+      meta.children[1].textContent = 'From your morning brief';
+      meta.children[2].textContent = whenText(d.created_at);
+      const body = document.createElement('div');
+      body.className = 'x-draft-body';
+      const img = document.createElement('img');
+      img.className = 'x-draft-card';
+      img.alt = 'The card for this post';
+      const main = document.createElement('div');
+      main.className = 'x-draft-main';
+      // What is in this box is exactly what is sent: the words, then the
+      // article's own link.
+      const text = document.createElement('textarea');
+      text.className = 'x-draft-text';
+      text.rows = 9;
+      text.value = window.FactsKit.xPostText(d.text, { products: cachedProducts, link });
+      text.setAttribute('aria-label', 'The post as it will go out');
+      main.appendChild(text);
+      const count = document.createElement('p');
+      count.className = 'admin-hint x-count x-draft-count';
+      const showCount = () => {
+        const len = window.FactsKit.xPostLength(text.value.trim());
+        count.textContent = len + ' / 280 characters';
+        count.classList.toggle('is-over', len > 280);
+      };
+      text.addEventListener('input', showCount);
+      showCount();
+      main.appendChild(count);
+      // The story itself, to read before it is shared.
+      const src = document.createElement('p');
+      src.className = 'x-draft-sources';
+      src.appendChild(document.createTextNode('Read it first: '));
+      const a = document.createElement('a');
+      a.href = link;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.textContent = (card.line || 'the article') + (card.source ? ' (' + String(card.source).replace(/^source:\s*/i, '') + ')' : '');
+      src.appendChild(a);
+      main.appendChild(src);
+      const photoNote = document.createElement('p');
+      photoNote.className = 'admin-hint x-draft-photo-note';
+      photoNote.textContent = 'Fetching the article\u2019s photo for the card\u2026';
+      main.appendChild(photoNote);
+      const wordsOnly = () => window.FactsKit.xUntag(window.FactsKit.xWithoutLead(link ? text.value.split(link).join('') : text.value), cachedProducts).trim();
+      const actions = document.createElement('div');
+      actions.className = 'x-actions x-draft-actions';
+      const btn = (labelText, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'admin-btn' + (cls ? ' ' + cls : ''); b.textContent = labelText; actions.appendChild(b); return b; };
+      const queueBtn = btn('Add to Buffer queue', 'admin-btn--primary');
+      const nowBtn = btn('Post now on Buffer');
+      const schedBtn = btn('Schedule\u2026');
+      const editBtn = btn('Edit in composer');
+      const rejectBtn = btn('Reject', 'admin-btn--ghost');
+      main.appendChild(actions);
+      const when = document.createElement('div');
+      when.className = 'x-buffer-when';
+      when.hidden = true;
+      when.innerHTML = '<input type="datetime-local" aria-label="When to post"> <button type="button" class="admin-btn admin-btn--primary">Schedule</button> <span class="admin-hint x-buffer-when-note" aria-live="polite"></span>';
+      main.appendChild(when);
+      const note = document.createElement('p');
+      note.className = 'admin-hint x-draft-note';
+      main.appendChild(note);
+      body.appendChild(img);
+      body.appendChild(main);
+      item.appendChild(meta);
+      item.appendChild(body);
+
+      // The card: words alone at once, then with the photo when it comes.
+      const draw = () => window.FactsKit.xCardPreview(d.text, label, fields).then((p) => { img.src = p.url; }).catch(() => { img.hidden = true; });
+      draw();
+      let photo = null;
+      const photoDone = newsPhoto(link).then((got) => {
+        photo = got;
+        fields.photoKey = got.key;
+        photoNote.textContent = 'The card has the article\u2019s photo.';
+        return draw();
+      }).catch((err) => {
+        photoNote.textContent = 'No photo on the card (' + (err.blocked ? 'the site turns away automated readers' : err.message) + '). To add one, press Edit in composer and paste it in.';
+      });
+
+      const busy = (on) => { [queueBtn, nowBtn, schedBtn, editBtn, rejectBtn].forEach((b) => { b.disabled = on; }); };
+      async function send(mode, dueAt) {
+        busy(true);
+        note.classList.remove('x-card-note');
+        note.textContent = 'Sending to Buffer\u2026';
+        try {
+          const postBody = text.value.trim();
+          const words = wordsOnly();
+          if (!postBody) throw new Error('the post is empty');
+          if (window.FactsKit.xPostLength(postBody) > 280) throw new Error('it is over X\u2019s 280 characters: shorten it a little');
+          await photoDone;
+          const imageUrl = await cardImageUrl(words, label, fields);
+          const sent = await sendToBuffer({ text: postBody, imageUrl, reply: '' }, mode, dueAt);
+          await markDraft(d.id, { status: mode === 'schedule' ? 'scheduled' : 'queued', buffer_post_id: sent.id || null, scheduled_for: sent.dueAt || dueAt || null, text: words });
+          item.classList.add('is-done', 'is-sent');
+          note.classList.add('x-sent-note');
+          note.textContent = '\u2713 ' + (mode === 'schedule' ? 'Scheduled in Buffer for ' + whenText(sent.dueAt || dueAt) + '.' : 'Added to your Buffer queue' + (sent.dueAt ? ', going out ' + whenText(sent.dueAt) : '') + '.');
+          setTimeout(loadDrafts, 2500);
+          setTimeout(loadScheduled, 1500);
+        } catch (err) {
+          note.classList.add('x-card-note');
+          note.textContent = 'Not sent: ' + err.message;
+          busy(false);
+        }
+      }
+      queueBtn.addEventListener('click', () => send('queue'));
+      const draftWhen = whenRow(when, (at) => send('schedule', at));
+      nowBtn.addEventListener('click', () => draftWhen.soon());
+      schedBtn.addEventListener('click', () => draftWhen.pick(defaultPickTime()));
+      editBtn.addEventListener('click', () => {
+        showXView('compose', true);
+        // (Not taken if the post already being written was kept.)
+        if (!useIdea({ kind: 'News', text: wordsOnly(), link, linkInPost: true, sources: d.sources || [] })) return;
+        // Its news card comes with it, photo and all, to change there.
+        setNewsCard(true);
+        $x('x-card-label').value = label;
+        cardLabelOwn = true;
+        $x('x-card-headline').value = fields.headline;
+        $x('x-card-line').value = fields.line;
+        $x('x-card-title').value = '';
+        $x('x-card-source').value = fields.source;
+        $x('x-card-style').value = fields.style || 'auto';
+        if (photo) { cardPhoto = { key: photo.key, src: photo.src }; $x('x-card-photo-on').checked = true; paintCardPhoto(); }
+        cardFieldsOwn = true;
+        $x('x-card-on').checked = true;
+        composerDraft = d.id;
+        setEditing(true);
+        refresh();
+        $x('tab-x').scrollIntoView({ block: 'start' });
+      });
+      rejectBtn.addEventListener('click', async () => {
+        busy(true);
+        await markDraft(d.id, { status: 'rejected' });
+        item.remove();
+        loadDrafts();
       });
       return item;
     }

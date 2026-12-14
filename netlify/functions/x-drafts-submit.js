@@ -21,6 +21,14 @@
 //     "product": "iPad mini", "handle": "MacRumors",
 //     "post_url": "https://x.com/MacRumors/status/123..." } ]
 //
+// The day's top stories, to share as article posts ("In the news"):
+// the headline as published, the article's address and a line of
+// context in the brief's own words. The post, its credit and its card
+// (with the site's own figure for the product, where it has one) are
+// made here. Only from the outlets in NEWS_HOSTS, three a day.
+//   "articles": [ { "headline": "...", "url": "https://article",
+//     "context": "One sentence on what the story reports." } ]
+//
 // And the homepage's "Did you know?" of the day, in the brief's own
 // words as a post (the fact itself is in /daily-fact.json):
 //   "fact": { "text": "Did you know? ..." }
@@ -40,6 +48,10 @@ const MAX_PER_CALL = 6;
 const MAX_PER_DAY = 12;
 const MAX_REPLIES_PER_CALL = 8;
 const MAX_REPLIES_PER_DAY = 10;
+const NEWS_KIND = 'In the news';
+const NEWS_HOSTS = ['macrumors.com', '9to5mac.com', 'appleinsider.com', 'bloomberg.com', 'theverge.com'];
+const MAX_ARTICLES_PER_CALL = 3;
+const MAX_ARTICLES_PER_DAY = 4;
 
 const reply = (statusCode, body) => ({ statusCode, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, body: JSON.stringify(body) });
 
@@ -154,6 +166,22 @@ function cleanStory(r) {
   return { headline, url, product, handle, post: post ? { handle: post[1], id: post[2] } : null };
 }
 
+// One story to share, made safe to store: a plain headline, the
+// article's https address on one of the outlets, and a line of context
+// with no links, tags or handles. null when it isn't usable.
+function cleanArticle(a) {
+  if (!a || typeof a !== 'object') return null;
+  const plain = (v, max) => String(v || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+  const headline = plain(a.headline, 160);
+  const url = String(a.url || '').trim();
+  if (headline.length < 12 || !/^https:\/\/[^\s"'<>]{4,300}$/i.test(url)) return null;
+  let host = '';
+  try { host = new URL(url).hostname.toLowerCase(); } catch (e) { return null; }
+  if (!NEWS_HOSTS.some((h) => host === h || host.slice(-h.length - 1) === '.' + h)) return null;
+  const handle = (/^@?([A-Za-z0-9_]{1,15})$/.exec(String(a.handle || '').trim()) || [])[1] || '';
+  return { headline, url, context: cleanText(a.context).slice(0, 220), handle };
+}
+
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') return reply(405, { error: 'POST only.' });
   if (!tokenOk(event)) return reply(401, { error: 'Not allowed.' });
@@ -164,15 +192,16 @@ exports.handler = async (event) => {
   const asked = (Array.isArray(body && body.drafts) ? body.drafts : []).slice(0, MAX_PER_CALL);
   const usable = asked.map((d) => clean(d, today)).filter(Boolean);
   const stories = (Array.isArray(body && body.replies) ? body.replies : []).slice(0, MAX_REPLIES_PER_CALL).map(cleanStory).filter(Boolean);
+  const articles = (Array.isArray(body && body.articles) ? body.articles : []).slice(0, MAX_ARTICLES_PER_CALL).map(cleanArticle).filter(Boolean);
   const factText = cleanText(body && body.fact && body.fact.text);
   const factUsable = factText.length >= 25 && factText.length <= 240;
-  if (!usable.length && !stories.length && !factUsable) return reply(400, { error: 'Nothing usable. A draft needs a kind (' + KINDS.join(', ') + '), 25 to 240 characters of text and at least one https source. A reply needs a headline, the article\u2019s https url and a product.' });
+  if (!usable.length && !stories.length && !articles.length && !factUsable) return reply(400, { error: 'Nothing usable. A draft needs a kind (' + KINDS.join(', ') + '), 25 to 240 characters of text and at least one https source. A reply needs a headline, the article\u2019s https url and a product. An article needs a headline and its https url on ' + NEWS_HOSTS.join(', ') + '.' });
 
   try {
     const since = new Date(Date.now() - 365 * 86400000).toISOString();
     const recent = await rest('x_drafts?select=kind,origin,text,created_at&created_at=gte.' + encodeURIComponent(since) + '&order=created_at.desc&limit=500');
     const dayAgo = Date.now() - 20 * 3600000;
-    let room = MAX_PER_DAY - recent.filter((r) => r.origin === 'brief' && r.kind !== 'Reply' && Date.parse(r.created_at) > dayAgo).length;
+    let room = MAX_PER_DAY - recent.filter((r) => r.origin === 'brief' && r.kind !== 'Reply' && r.kind !== NEWS_KIND && Date.parse(r.created_at) > dayAgo).length;
     const fortnight = Date.now() - 14 * 86400000;
     const products = (await rest('products?select=*')).map((p) => Object.assign({}, p, { name: FactsKit.appleName(p.name), category: FactsKit.appleName(p.category) }));
     FactsKit.setCardProducts(products);
@@ -232,11 +261,39 @@ exports.handler = async (event) => {
         replyRoom -= 1;
       });
     }
-    const rows = saved.concat(repliesSaved);
+    // Stories to share. The post is the headline, the brief's line of
+    // context and the credit, with the article's link in it; the card is
+    // the news card, carrying the site's own figure where it has one.
+    const articlesSaved = [];
+    const articlesSkipped = [];
+    if (articles.length) {
+      const month = new Date(Date.now() - 30 * 86400000).toISOString();
+      const earlier = await rest('x_drafts?select=link,card,created_at&kind=eq.' + encodeURIComponent(NEWS_KIND) + '&created_at=gte.' + encodeURIComponent(month) + '&order=created_at.desc&limit=300');
+      let newsRoom = MAX_ARTICLES_PER_DAY - earlier.filter((r) => Date.parse(r.created_at) > dayAgo).length;
+      articles.forEach((a) => {
+        const skip = (why) => articlesSkipped.push({ headline: a.headline, why });
+        if (newsRoom <= 0) return skip('the day\u2019s limit of ' + MAX_ARTICLES_PER_DAY + ' is reached');
+        if (earlier.concat(articlesSaved).find((r) => r.link === a.url || sameText((r.card && r.card.line) || '', a.headline))) return skip('already listed');
+        const account = FactsKit.xAccountFor(a.handle, a.url);
+        const site = FactsKit.linkSite(a.url);
+        const fits = (t) => FactsKit.xPostLength(FactsKit.xPostText(t, { products, link: a.url })) <= 280;
+        const text = FactsKit.articlePostText({ title: a.headline, site, via: account ? account.handle : '' }, { context: a.context, fits });
+        const angle = FactsKit.articleAngle(a.headline, products, today);
+        articlesSaved.push({
+          kind: NEWS_KIND, origin: 'brief', status: 'new', text, link: a.url,
+          sources: [{ title: site || 'Article', url: a.url }],
+          card: { label: NEWS_KIND, layout: 'news', line: a.headline, headline: angle ? angle.figure + ' ' + angle.meaning : '', title: '', icon: 'auto', source: site ? 'Source: ' + site : '' },
+        });
+        newsRoom -= 1;
+      });
+    }
+    const rows = saved.concat(repliesSaved, articlesSaved);
+    // (Rows of one insert must share their columns, which these do.)
     if (rows.length) await rest('x_drafts', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: rows });
     const fact = factUsable ? await fileFact(factText, products)
       : body && body.fact ? { saved: false, why: 'the fact post needs 25 to 240 characters of text' } : null;
     return reply(200, Object.assign({ saved: saved.length, skipped, replies_saved: repliesSaved.length, replies_skipped: repliesSkipped },
+      articles.length || (body && body.articles) ? { articles_saved: articlesSaved.length, articles_skipped: articlesSkipped } : {},
       fact ? { fact_saved: fact.saved, fact_skipped: fact.saved ? '' : fact.why } : {}));
   } catch (err) {
     console.error('x-drafts-submit failed:', err);
