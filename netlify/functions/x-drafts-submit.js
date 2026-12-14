@@ -25,7 +25,9 @@
 // the headline as published, the article's address and a line of
 // context in the brief's own words. The post, its credit and its card
 // (with the site's own figure for the product, where it has one) are
-// made here. Only from the outlets in NEWS_HOSTS, three a day.
+// made here. Only from the outlets in NEWS_HOSTS (some three dozen:
+// Apple's own newsroom, the Apple sites, the tech press and the big
+// news desks), three a day.
 //   "articles": [ { "headline": "...", "url": "https://article",
 //     "context": "One sentence on what the story reports." } ]
 //
@@ -49,7 +51,17 @@ const MAX_PER_DAY = 12;
 const MAX_REPLIES_PER_CALL = 8;
 const MAX_REPLIES_PER_DAY = 10;
 const NEWS_KIND = 'In the news';
-const NEWS_HOSTS = ['macrumors.com', '9to5mac.com', 'appleinsider.com', 'bloomberg.com', 'theverge.com'];
+const NEWS_HOSTS = [
+  // Apple itself (the Newsroom) and the Apple-only sites.
+  'apple.com', 'macrumors.com', '9to5mac.com', 'appleinsider.com', 'macworld.com', 'cultofmac.com', 'macstories.net',
+  'sixcolors.com', 'daringfireball.net', 'macobserver.com', 'idownloadblog.com',
+  // The tech press.
+  'theverge.com', 'engadget.com', 'arstechnica.com', 'techcrunch.com', 'wired.com', 'cnet.com', 'techradar.com',
+  'tomsguide.com', 'zdnet.com', 'theregister.com', 'gizmodo.com', 'pcmag.com', 'ifixit.com', 'theinformation.com',
+  // News desks that break Apple stories.
+  'bloomberg.com', 'reuters.com', 'cnbc.com', 'ft.com', 'wsj.com', 'nytimes.com', 'bbc.co.uk', 'bbc.com',
+  'theguardian.com', 'nikkei.com', 'axios.com',
+];
 const MAX_ARTICLES_PER_CALL = 3;
 const MAX_ARTICLES_PER_DAY = 4;
 
@@ -195,7 +207,7 @@ exports.handler = async (event) => {
   const articles = (Array.isArray(body && body.articles) ? body.articles : []).slice(0, MAX_ARTICLES_PER_CALL).map(cleanArticle).filter(Boolean);
   const factText = cleanText(body && body.fact && body.fact.text);
   const factUsable = factText.length >= 25 && factText.length <= 240;
-  if (!usable.length && !stories.length && !articles.length && !factUsable) return reply(400, { error: 'Nothing usable. A draft needs a kind (' + KINDS.join(', ') + '), 25 to 240 characters of text and at least one https source. A reply needs a headline, the article\u2019s https url and a product. An article needs a headline and its https url on ' + NEWS_HOSTS.join(', ') + '.' });
+  if (!usable.length && !stories.length && !articles.length && !factUsable) return reply(400, { error: 'Nothing usable. A draft needs a kind (' + KINDS.join(', ') + '), 25 to 240 characters of text and at least one https source. A reply needs a headline, the article\u2019s https url and a product. An article needs a headline and its https url on one of the ' + NEWS_HOSTS.length + ' news sites the scan covers.' });
 
   try {
     const since = new Date(Date.now() - 365 * 86400000).toISOString();
@@ -282,7 +294,7 @@ exports.handler = async (event) => {
         articlesSaved.push({
           kind: NEWS_KIND, origin: 'brief', status: 'new', text, link: a.url,
           sources: [{ title: site || 'Article', url: a.url }],
-          card: { label: NEWS_KIND, layout: 'news', line: a.headline, headline: angle ? angle.figure + ' ' + angle.meaning : '', title: '', icon: 'auto', source: site ? 'Source: ' + site : '' },
+          card: { label: NEWS_KIND, layout: 'news', line: a.headline, headline: angle ? angle.figure + ' ' + angle.meaning : '', title: '', icon: 'auto', source: site ? 'Source: ' + site.charAt(0).toUpperCase() + site.slice(1) : '' },
         });
         newsRoom -= 1;
       });
