@@ -573,11 +573,68 @@
       $x('x-card-news-hint').hidden = !on;
       paintCardPhoto();
     }
+    // The photo row shows for every news card: with the article's photo
+    // (or one put in by hand) and a tick box, or, with none, how to add
+    // one. A site that turns the fetch away leaves it to the writer.
     function paintCardPhoto() {
-      $x('x-card-photo').hidden = !(newsCard && cardPhoto);
+      $x('x-card-photo').hidden = !newsCard;
+      $x('x-card-photo-thumb').hidden = !cardPhoto;
+      $x('x-card-photo-on-label').hidden = !cardPhoto;
       if (cardPhoto) $x('x-card-photo-thumb').src = cardPhoto.src;
       else $x('x-card-photo-thumb').removeAttribute('src');
+      $x('x-card-photo-pick').textContent = cardPhoto ? 'Change photo' : 'Choose a photo';
+      $x('x-card-photo-note').textContent = cardPhoto
+        ? (cardPhoto.own ? 'Your photo.' : 'From the article.') + ' Untick for a card of words alone.'
+        : 'No photo on the card yet. Copy the article\u2019s picture (right-click it, Copy image) and paste it anywhere on this page, or choose one.';
     }
+    // A photo put in by hand: chosen, pasted or dropped.
+    async function useOwnCardPhoto(file) {
+      if (!file || !/^image\//.test(file.type || '')) return;
+      try {
+        const data = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error('the file couldn\u2019t be read'));
+          reader.readAsDataURL(file);
+        });
+        const photo = await smallerPhoto(data);
+        if (!newsCard) return;
+        const key = 'own:' + Date.now();
+        window.FactsKit.setCardPhoto(key, photo.src);
+        cardPhoto = { key, src: photo.src, own: true };
+        $x('x-card-photo-on').checked = true;
+        $x('x-card-on').checked = true;
+        paintCardPhoto();
+        refresh();
+      } catch (err) {
+        $x('x-card-photo-note').textContent = 'That picture couldn\u2019t be used (' + err.message + ').';
+      }
+    }
+    const imageIn = (list) => Array.from(list || []).map((i) => (i.kind === 'file' && i.getAsFile ? i.getAsFile() : i)).filter((f) => f && /^image\//.test(f.type || ''))[0] || null;
+    $x('x-card-photo-pick').addEventListener('click', () => $x('x-card-photo-file').click());
+    $x('x-card-photo-file').addEventListener('change', () => {
+      useOwnCardPhoto($x('x-card-photo-file').files[0]);
+      $x('x-card-photo-file').value = '';
+    });
+    // Pasting a picture anywhere on the page, while a news card is being
+    // made, puts it on the card (words pasted are left to go where they go).
+    document.addEventListener('paste', (e) => {
+      if (!newsCard || $x('x-card-photo').offsetParent === null) return;
+      const file = imageIn(e.clipboardData && e.clipboardData.items);
+      if (!file) return;
+      e.preventDefault();
+      useOwnCardPhoto(file);
+    });
+    ['x-card-photo', 'x-card'].forEach((id) => {
+      $x(id).addEventListener('dragover', (e) => { if (newsCard) e.preventDefault(); });
+      $x(id).addEventListener('drop', (e) => {
+        if (!newsCard) return;
+        const file = imageIn(e.dataTransfer && e.dataTransfer.files);
+        if (!file) return;
+        e.preventDefault();
+        useOwnCardPhoto(file);
+      });
+    });
     const cardFields = () => Object.assign({
       headline: $x('x-card-headline').value,
       line: $x('x-card-line').value,
@@ -1081,7 +1138,7 @@
         body: JSON.stringify(body),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'the site answered ' + res.status);
+      if (!res.ok) throw Object.assign(new Error(data.error || 'the site answered ' + res.status), { blocked: !!data.blocked });
       return data;
     }
     function smallerPhoto(dataUrl) {
@@ -1102,24 +1159,23 @@
     async function loadArticlePhoto(info) {
       const forLink = info.url;
       const still = () => newsCard && linkValue() === forLink;
-      const note = $x('x-card-photo-note');
       try {
         let image = info.image;
         if (image === undefined) image = (await articleInfo({ url: info.url })).image;
         if (!image || !still()) return;
         const got = await articleInfo({ image });
         const photo = await smallerPhoto('data:' + got.type + ';base64,' + got.data);
-        if (!still()) return;
+        // (A photo put in by hand meanwhile stays.)
+        if (!still() || cardPhoto) return;
         // Too small a picture (a logo, an icon) would only blur.
         if (photo.width < 300 || photo.height < 200) return;
         window.FactsKit.setCardPhoto(image, photo.src);
         cardPhoto = { key: image, src: photo.src };
         $x('x-card-photo-on').checked = true;
-        note.textContent = 'From the article. Untick for a card of words alone.';
         paintCardPhoto();
         refresh();
       } catch (err) {
-        if (still()) $x('x-article-note').textContent += ' The article\u2019s photo couldn\u2019t be fetched (' + err.message + '), so the card is words alone.';
+        if (still() && !cardPhoto) $x('x-article-note').textContent += ' The article\u2019s photo couldn\u2019t be fetched (' + (err.blocked ? 'the site turns away automated readers' : err.message) + '): add it under The picture, by pasting or choosing it.';
       }
     }
 
@@ -1152,7 +1208,7 @@
         if (guess && useArticle({ url, title: guess, site, via: account ? account.handle : '', image: '', description: '' })) {
           $x('x-article-note').textContent = (err.blocked ? site + ' turns away automated readers' : 'The article couldn\u2019t be read (' + err.message + ')') +
             ', so this headline is worked out from the link: check it against the article. No photo or summary could be fetched. ' +
-            'The Tweet this button, clicked while you are on the article, gets all three.';
+            'The Tweet this button, clicked while you are on the article, gets the headline and summary; the photo you can paste in under The picture.';
           return;
         }
         // Still useful without the headline: the link is in, type the rest.

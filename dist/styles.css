@@ -5564,3 +5564,5 @@ html.admin-embed main { max-width: none; margin: 0; padding: 0 1px 6px; }
 .x-card-news-hint { margin: 0 0 4px; }
 .x-card-news-hint[hidden] { display: none; }
 .x-card-fields.is-news label[for="x-card-title"], .x-card-fields.is-news #x-card-title, .x-card-fields.is-news .x-icon-box, .x-card-fields.is-news .x-format { display: none; }
+.x-card-photo-thumb[hidden], .x-card-photo .checkbox-label[hidden] { display: none; }
+.x-card-photo .admin-hint { flex: 1 1 220px; margin: 0; }
