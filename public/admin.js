@@ -2977,7 +2977,12 @@
     const editId = params.get('edit');
     const editPhotoId = params.get('editPhoto');
     const shareUrl = params.get('share');
-    if (shareUrl && /^https?:\/\//i.test(shareUrl)) {
+    if (importInAddress()) {
+      // From a chat's product card: the New product form, filled in.
+      productsUrlReady = true;
+      showProductList();
+      try { importProduct(importInAddress()); } catch (e) { adminToast(e.message, false); }
+    } else if (shareUrl && /^https?:\/\//i.test(shareUrl)) {
       // From the "Tweet this" bookmark on an article.
       showProductList();
       if (window.history && window.history.replaceState) window.history.replaceState({}, '', '/admin/#x');
@@ -6125,23 +6130,10 @@
     });
   }
 
-  function editProduct(id, options) {
-    // By id, or by slug (the site's "Edit this product" link).
-    const p = cachedProducts.find((x) => x.id === id) || cachedProducts.find((x) => x.slug === id);
-    if (!p) return;
-    id = p.id;
-    editingId = id;
-    editingSlug = p.slug;
-    clearFormErrors();
-    const advancedSection = document.querySelector('.admin-advanced');
-    if (advancedSection) advancedSection.open = false;
-    if (window.history && window.history.pushState) {
-      window.history.pushState({}, '', '/admin/?edit=' + id);
-    }
-    // Opened straight from its address (a refresh) or the search: back
-    // goes to its family's list.
-    if (!comingView && !allView && !selectedFamily && p.category) selectedFamily = canonicalFamily(p.category);
-    document.getElementById('form-title').textContent = 'Edit ' + (p.name || 'product');
+  // Every field of the product form, from a product: one being edited,
+  // or one being imported (not saved yet, so it has no id). Returns the
+  // date taken from its models when the product itself had none.
+  function fillProductForm(p) {
     document.getElementById('name').value = p.name || '';
     document.getElementById('category').value = canonicalFamily(p.category || '');
     document.getElementById('new-family-wrap').style.display = 'none';
@@ -6160,7 +6152,7 @@
     document.getElementById('specs_url').value = p.specs_url || '';
     document.getElementById('specs_url_unavailable').checked = !!p.specs_url_unavailable;
     document.getElementById('rumor_note_editor').innerHTML = p.rumor_note || '';
-    updateFeaturedSlotOptions(p.id);
+    updateFeaturedSlotOptions(p.id || null);
     document.getElementById('in_countdown').checked = !!p.in_countdown;
     loadedInCountdown = !!p.in_countdown;
     setReleaseTimeFields(p.release_time || null);
@@ -6203,6 +6195,28 @@
     renderRefreshHistory();
     updateStatusReadout();
     renderVideoStatus();
+    return fromModels;
+  }
+
+  function editProduct(id, options) {
+    // By id, or by slug (the site's "Edit this product" link).
+    const p = cachedProducts.find((x) => x.id === id) || cachedProducts.find((x) => x.slug === id);
+    if (!p) return;
+    id = p.id;
+    editingId = id;
+    editingSlug = p.slug;
+    clearFormErrors();
+    const advancedSection = document.querySelector('.admin-advanced');
+    if (advancedSection) advancedSection.open = false;
+    if (window.history && window.history.pushState) {
+      window.history.pushState({}, '', '/admin/?edit=' + id);
+    }
+    // Opened straight from its address (a refresh) or the search: back
+    // goes to its family's list.
+    if (!comingView && !allView && !selectedFamily && p.category) selectedFamily = canonicalFamily(p.category);
+    document.getElementById('form-title').textContent = 'Edit ' + (p.name || 'product');
+    hideImportNote();
+    const fromModels = fillProductForm(p);
     document.getElementById('delete-product-btn').style.display = '';
     showProductForm();
     if (fromModels) {
@@ -6222,6 +6236,7 @@
   }
 
   function startNewProduct(options) {
+    hideImportNote();
     editingId = null;
     editingSlug = null;
     loadedInCountdown = false;
@@ -6275,6 +6290,304 @@
   }
 
   document.getElementById('new-product-btn').addEventListener('click', () => startNewProduct());
+
+  // --- Importing a product written elsewhere (a chat's product card).
+  // It arrives as one block of JSON: in the address (/admin/#import=...,
+  // base64url) from the card's link, or pasted into the Import box. It
+  // only fills the New product form. Nothing is saved until Save product
+  // is pressed, so every import is checked by eye first.
+  const importNoteEl = document.getElementById('import-note');
+  function hideImportNote() {
+    importNoteEl.hidden = true;
+    importNoteEl.innerHTML = '';
+  }
+  const importEsc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // The product in the address, if there is one ('' otherwise).
+  function importInAddress() {
+    const m = /^#import=(.+)$/.exec(window.location.hash || '');
+    return m ? m[1] : '';
+  }
+  // The pasted or linked text as an object: plain JSON (with or without
+  // a code fence), a whole link, or the link's encoded part.
+  function readImport(text) {
+    let t = String(text || '').trim();
+    const inLink = /#import=([^\s]+)/.exec(t);
+    if (inLink) t = inLink[1];
+    t = t.replace(/^```[a-z]*\s*/i, '').replace(/\s*```$/, '').trim();
+    const tries = [
+      () => t,
+      () => decodeURIComponent(t),
+      () => new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/').replace(/\s+/g, '')), (c) => c.charCodeAt(0))),
+    ];
+    for (let i = 0; i < tries.length; i++) {
+      try {
+        const data = JSON.parse(tries[i]());
+        if (data && typeof data === 'object' && !Array.isArray(data)) return data;
+      } catch (e) { /* try the next form */ }
+    }
+    throw new Error('That isn’t a product from your chat. Copy it again with “Copy all for Apple Sunset” and paste the whole thing.');
+  }
+  // A date as the form keeps it (YYYY-MM-DD), from that, "10 February
+  // 1993" or 10/02/1993 (day first). '' when it isn't a real date.
+  function importDate(v) {
+    const t = String(v == null ? '' : v).trim();
+    if (!t) return '';
+    const months = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+    let y; let m; let d;
+    let x = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t);
+    if (x) { y = +x[1]; m = +x[2]; d = +x[3]; }
+    if (!x && (x = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t))) { d = +x[1]; m = +x[2]; y = +x[3]; }
+    if (!x && (x = /^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/.exec(t))) { d = +x[1]; m = months.findIndex((n) => n.indexOf(x[2].toLowerCase()) === 0 && x[2].length >= 3) + 1; y = +x[3]; }
+    if (!x || !m) return '';
+    const real = new Date(Date.UTC(y, m - 1, d));
+    if (real.getUTCFullYear() !== y || real.getUTCMonth() !== m - 1 || real.getUTCDate() !== d || y < 1970 || y > 2100) return '';
+    return y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+  }
+  // The notes as the editor keeps them: paragraphs, with bold, italics
+  // and links only. Given as a list of paragraphs or one text (a blank
+  // line between paragraphs), with **bold**; or as simple HTML.
+  function importNotes(v) {
+    if (v == null || v === '') return '';
+    const bold = (t) => String(t == null ? '' : t).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    // As HTML first: paragraphs given one by one (or split at blank
+    // lines) are wrapped; text that already has paragraphs is taken as is.
+    const html = Array.isArray(v) || !/<(p|ul|ol)\b/i.test(String(v))
+      ? (Array.isArray(v) ? v : String(v).split(/\n\s*\n/)).map((t) => String(t == null ? '' : t).trim()).filter(Boolean).map((t) => '<p>' + bold(t) + '</p>').join('')
+      : bold(v);
+    // Then only what the editor makes itself is kept.
+    const doc = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html');
+    const keep = { P: 'p', STRONG: 'strong', B: 'strong', EM: 'em', I: 'em', BR: 'br', UL: 'ul', OL: 'ol', LI: 'li', A: 'a' };
+    const walk = (node) => Array.from(node.childNodes).map((n) => {
+      if (n.nodeType === 3) return importEsc(n.textContent.replace(/\s+/g, ' '));
+      if (n.nodeType !== 1 || /^(SCRIPT|STYLE|IFRAME|OBJECT|TEMPLATE)$/.test(n.tagName)) return '';
+      const tag = keep[n.tagName];
+      const inner = walk(n);
+      if (!tag) return inner;
+      if (tag === 'br') return '<br>';
+      if (tag === 'a') {
+        const href = n.getAttribute('href') || '';
+        return /^https?:\/\//i.test(href) ? '<a href="' + importEsc(href) + '">' + inner + '</a>' : inner;
+      }
+      const block = /^(p|ul|ol|li)$/.test(tag);
+      const body = block ? inner.trim() : inner;
+      return body.trim() ? '<' + tag + '>' + body + '</' + tag + '>' : '';
+    }).join('');
+    return walk(doc.body.firstChild).trim();
+  }
+  // The imported object as a product row would be, plus anything to
+  // check by hand (things left out because they didn't make sense).
+  function productFromImport(d) {
+    const checks = [];
+    const text = (v) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+    const link = (v, what) => {
+      const u = String(v == null ? '' : v).trim();
+      if (!u) return null;
+      if (/^https?:\/\/[^\s"'<>]+$/i.test(u)) return u;
+      checks.push('The ' + what + ' wasn’t a full web address, so it was left out.');
+      return null;
+    };
+    const kind = (v) => (/^(official|apple|independent)$/.test(String(v || '')) ? String(v) : '');
+    const date = (v, what) => {
+      if (v == null || String(v).trim() === '') return null;
+      const iso = importDate(v);
+      if (!iso) checks.push('The ' + what + ' (“' + text(v) + '”) couldn’t be read, so it was left out.');
+      return iso || null;
+    };
+    const name = text(d.name);
+    if (!name) throw new Error('The product has no name. Copy it again from your chat.');
+    const family = text(d.family || d.category);
+    // The price with its currency in front, as the form saves it.
+    let price = text(d.price).replace(/[\s,]/g, '');
+    if (price && !/^[£$€]/.test(price)) {
+      const sym = /^[£$€]$/.test(text(d.currency)) ? text(d.currency) : '$';
+      if (!/^[£$€]$/.test(text(d.currency))) checks.push('The price came without a currency, so $ was assumed.');
+      price = sym + price;
+    }
+    if (!price) checks.push('There is no launch price: add it in step 2 (it is needed to save).');
+    // Releases, oldest first: each a release date, with its announcement
+    // and pre-order dates and a name where it has them.
+    const given = Array.isArray(d.releases) && d.releases.length ? d.releases : [{ released: d.released || d.release, announced: d.announced, preorder: d.preorder }];
+    const history = [];
+    const details = {};
+    given.forEach((r, i) => {
+      if (!r || typeof r !== 'object') return;
+      const which = given.length > 1 ? ' of release ' + (i + 1) : '';
+      const released = date(r.released || r.release || r.date, 'release date' + which);
+      const announced = date(r.announced, 'announced date' + which);
+      const preorder = date(r.preorder || r.pre_order, 'pre-order date' + which);
+      if (!released) {
+        if (announced || preorder) checks.push('A release came with no release date, so its other dates were left out.');
+        return;
+      }
+      if (history.indexOf(released) !== -1) return;
+      history.push(released);
+      const info = { name: text(r.name) || null, announced: announced && announced !== released ? announced : null, preorder: preorder || null };
+      if (info.name || info.announced || info.preorder) details[released] = info;
+    });
+    if (!history.length) checks.push('There is no release date: add it in step 3.');
+    // What it replaced and what replaced it: a product already on the
+    // site, by name or web address.
+    const find = (v, what) => {
+      const t = text(v);
+      if (!t) return null;
+      const key = t.toLowerCase();
+      const hit = cachedProducts.find((p) => p.slug === key || p.slug === slugify(t) || (p.name || '').toLowerCase() === key);
+      if (!hit) checks.push('“' + t + '” (' + what + ') isn’t a product on the site yet, so that was left empty: pick it in step 4 once it exists.');
+      return hit ? hit.slug : null;
+    };
+    const replaces = text(d.replaces || d.previous_model);
+    const allNew = /^(new|new line|all-new|none|nothing)$/i.test(replaces);
+    const discontinued = date(d.discontinued || d.discontinued_date, 'discontinued date');
+    const press = link(d.press_release_url, 'press release link');
+    const video = link(d.video_url, 'video link');
+    const p = {
+      name,
+      category: family,
+      timeline_name: text(d.timeline_name) || null,
+      price,
+      did_you_know: text(d.did_you_know) ? '<p>' + importEsc(text(d.did_you_know)) + '</p>' : '',
+      rumor_note: importNotes(d.notes),
+      refresh_history: history.slice().sort(),
+      generation_details: details,
+      original_launch_date: null,
+      days_basis: d.days_basis === 'launch' ? 'launch' : 'refresh',
+      discontinued: !!discontinued,
+      discontinued_date: discontinued,
+      is_new_launch: allNew,
+      previous_model: allNew ? null : find(replaces, 'what it replaced'),
+      replaced_by: find(d.replaced_by, 'what replaced it'),
+      last_in_line: !!discontinued && d.last_in_line === true,
+      apple_url: link(d.apple_url, 'Apple page link'),
+      apple_url_unavailable: d.apple_url_unavailable === true,
+      specs_url: link(d.specs_url, 'tech specs link'),
+      specs_url_unavailable: d.specs_url_unavailable === true,
+      external_link: link(d.external_link, 'more information link'),
+      press_release_url: press && kind(d.press_release_kind) ? window.FactsKit.videoWithKind(press, kind(d.press_release_kind)) : press,
+      video_url: video && kind(d.video_kind) ? window.FactsKit.videoWithKind(video, kind(d.video_kind)) : video,
+      in_countdown: false,
+    };
+    if (!family) checks.push('There is no family: pick one in step 1.');
+    const clash = cachedProducts.find((x) => x.slug === slugify(name));
+    if (clash) checks.push('A product called “' + clash.name + '” is already on the site, so this one can’t be saved under the same name. Edit that one instead, or change the name.');
+    return { p, checks };
+  }
+  // Opens the New product form filled in from an import. Returns true,
+  // or throws with a message when the text can't be read.
+  function importProduct(text) {
+    const made = productFromImport(readImport(text));
+    const p = made.p;
+    const newFamily = !!p.category && !allFamilyNames().some((n) => n.toLowerCase() === p.category.toLowerCase());
+    startNewProduct({ category: p.category });
+    fillProductForm(p);
+    if (newFamily) {
+      document.getElementById('new-family-wrap').style.display = '';
+      made.checks.push('“' + p.category + '” is a new family: it is created when you save. Check its spelling in step 1.');
+    }
+    document.getElementById('form-title').textContent = 'New product: ' + p.name;
+    document.getElementById('delete-product-btn').style.display = 'none';
+    productFormDirty = true;
+    importNoteEl.className = 'admin-import-note' + (made.checks.length ? ' has-checks' : '');
+    importNoteEl.innerHTML = '<strong>Filled in from your chat. Nothing is saved yet.</strong>' +
+      'Check each step, add an icon if it needs its own, then press Save product.' +
+      (made.checks.length ? '<ul>' + made.checks.map((c) => '<li>' + importEsc(c) + '</li>').join('') + '</ul>' : '');
+    importNoteEl.hidden = false;
+    window.scrollTo({ top: 0 });
+    return true;
+  }
+  // What to tell the chat, once: how to hand a product over.
+  const IMPORT_HOWTO = [
+    'From now on, add two things to the top of every Apple Sunset product card. Change nothing else: the fields, the wording and the style and standard already agreed all stay exactly as they are, and the copy buttons stay too.',
+    '',
+    '1. A link, "Open in Apple Sunset admin", that opens in a new tab:',
+    '   https://applesunset.com/admin/#import=ENCODED',
+    '   where ENCODED is the JSON below, encoded like this in JavaScript:',
+    '   btoa(unescape(encodeURIComponent(JSON.stringify(product)))).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/, "")',
+    '2. A button, "Copy all for Apple Sunset", that copies JSON.stringify(product, null, 2) as plain text.',
+    '',
+    'The product is one JSON object with exactly these keys. Use the same text as the card’s own fields. Use null for anything unknown or not applicable. Dates are always YYYY-MM-DD, whatever the card’s "Copy dates as" setting.',
+    '',
+    '{',
+    '  "family": "PowerBook 100 series",',
+    '  "name": "PowerBook 165c",',
+    '  "price": "$3399",',
+    '  "did_you_know": "The Did you know? text, as plain text.",',
+    '  "notes": ["First paragraph of the Notes. Mark bold with **two asterisks**, as in **PowerBook 165c**.", "Second paragraph.", "And so on, one item per paragraph."],',
+    '  "releases": [{ "released": "1993-02-10", "announced": "1993-02-10", "preorder": null, "name": null }],',
+    '  "discontinued": "1993-12-01",',
+    '  "replaces": null,',
+    '  "replaced_by": null,',
+    '  "last_in_line": false,',
+    '  "apple_url": null,',
+    '  "apple_url_unavailable": true,',
+    '  "specs_url": "https://support.apple.com/en-us/112150",',
+    '  "specs_url_unavailable": false,',
+    '  "external_link": "https://en.wikipedia.org/wiki/PowerBook_160",',
+    '  "press_release_url": null,',
+    '  "press_release_kind": null,',
+    '  "video_url": null,',
+    '  "video_kind": null',
+    '}',
+    '',
+    'Notes on the keys:',
+    '- "price": the launch price with its currency symbol in front and no comma ("$3399", "£999").',
+    '- "releases": one item for each release, oldest first. Most older products have one. "name" is only for a release that has its own name.',
+    '- "discontinued": the date, or null if it is still on sale.',
+    '- "replaces": the exact name of the product it replaced, as that product is named on Apple Sunset; "new" if it was an all-new product; null if not set.',
+    '- "replaced_by": the exact name of the product that replaced it, or null.',
+    '- "last_in_line": true only if it was discontinued and nothing replaced it.',
+    '- "apple_url_unavailable" and "specs_url_unavailable": true when Apple no longer has that page.',
+    '- "press_release_kind" and "video_kind": "official" (Apple’s own page), "apple" (an archive copy of Apple’s) or "independent" (someone else’s), or null.',
+    '- Leave the icon out: I add it myself.',
+    '',
+    'The admin opens its New product form filled in from this. Nothing is saved or published until I have checked it and pressed Save there.',
+  ].join('\n');
+  (function () {
+    const box = document.getElementById('import-box');
+    const btn = document.getElementById('admin-import-btn');
+    const area = document.getElementById('import-text');
+    const err = document.getElementById('import-error');
+    const howNote = document.getElementById('import-howto-note');
+    const show = (on) => {
+      box.hidden = !on;
+      btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+      err.textContent = '';
+      howNote.hidden = true;
+      if (on) area.focus();
+    };
+    btn.addEventListener('click', () => show(box.hidden));
+    document.getElementById('import-cancel-btn').addEventListener('click', () => { area.value = ''; show(false); });
+    document.getElementById('import-go-btn').addEventListener('click', () => {
+      err.textContent = '';
+      if (!area.value.trim()) { err.textContent = 'Paste the product from your chat first.'; area.focus(); return; }
+      if (!okToLeaveForm()) return;
+      try {
+        document.getElementById('search-screen').style.display = 'none';
+        importProduct(area.value);
+        area.value = '';
+        show(false);
+      } catch (e) {
+        err.textContent = e.message;
+      }
+    });
+    document.getElementById('import-howto-btn').addEventListener('click', async () => {
+      howNote.hidden = false;
+      try {
+        await navigator.clipboard.writeText(IMPORT_HOWTO);
+        howNote.textContent = 'Copied. Paste it into your product chat once; every card after that comes with the link and the button.';
+      } catch (e) {
+        area.value = IMPORT_HOWTO;
+        area.select();
+        howNote.textContent = 'Couldn’t copy by itself: the instructions are in the box above, selected. Copy them from there, then clear the box.';
+      }
+    });
+    // The card's link opened in a tab that already has the admin in it.
+    window.addEventListener('hashchange', () => {
+      const linked = importInAddress();
+      if (!linked || dashboard.style.display === 'none' || !okToLeaveForm()) return;
+      try { importProduct(linked); } catch (e) { adminToast(e.message, false); }
+    });
+  })();
+
 
   function backToList() {
     if (window.history && window.history.pushState) {
