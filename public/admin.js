@@ -2023,7 +2023,11 @@
                 '<div class="x-sched-move" hidden>' +
                   '<label class="x-sched-edit"><span>The words</span><textarea rows="6" aria-label="The words of this post"></textarea></label>' +
                   '<p class="admin-hint x-count x-sched-edit-count"></p>' +
-                  '<span class="x-sched-move-label">' + (opts.kind === 'failed' ? 'Send it at' : 'Goes out at') + '</span>' +
+                  '<div class="x-sched-send">' +
+                    '<button type="button" class="admin-btn admin-btn--primary admin-btn--small" data-act="send-queue">Add to Buffer queue</button>' +
+                    '<button type="button" class="admin-btn admin-btn--small" data-act="send-now">Post now on Buffer</button>' +
+                  '</div>' +
+                  '<span class="x-sched-move-label">Or at a time</span>' +
                   '<input type="datetime-local" aria-label="New time for this post">' +
                   '<div class="x-sched-quick">' +
                     '<button type="button" class="x-sched-chip" data-shift="60">+1 hour</button>' +
@@ -2031,7 +2035,7 @@
                     '<button type="button" class="x-sched-chip" data-shift="10080">+1 week</button>' +
                   '</div>' +
                   '<div class="x-sched-move-btns">' +
-                    '<button type="button" class="admin-btn admin-btn--primary admin-btn--small" data-act="move-go">' + (opts.kind === 'failed' ? 'Save and try again' : 'Save') + '</button>' +
+                    '<button type="button" class="admin-btn admin-btn--small" data-act="move-go">Schedule</button>' +
                     '<button type="button" class="admin-btn admin-btn--small" data-act="move-cancel">Cancel</button>' +
                   '</div>' +
                 '</div>' +
@@ -2106,11 +2110,10 @@
         picker.value = pickerValue(from + Number(chip.getAttribute('data-shift')) * 60000);
       }));
       li.querySelector('[data-act="move-cancel"]').addEventListener('click', () => { moveBox.hidden = true; picker.value = ''; delete words.dataset.set; say(''); });
-      goBtn.addEventListener('click', async () => {
-        const when = picker.value ? new Date(picker.value) : null;
-        if (!when || isNaN(when)) { picker.focus(); return; }
-        if (when.getTime() < Date.now() + 60000) { say('That time has passed. Pick a time in the future.', true); return; }
-        // The words as edited here; left alone when they haven't changed.
+      // The words as edited here (left alone when they haven't changed),
+      // sent on one of the usual ways: the next queue slot, now (about
+      // ten minutes off, as Buffer needs a moment), or a chosen time.
+      async function save(mode, when) {
         const edited = words.value.trim();
         const changed = edited !== String(post.text || '').trim();
         if (changed && !edited && !post.image) { say('A post needs some words.', true); words.focus(); return; }
@@ -2119,15 +2122,30 @@
         say('Saving\u2026');
         try {
           // The text and card go with it: Buffer wants the whole post again.
-          const done = await bufferRequest(Object.assign({ action: 'move', id: post.id, dueAt: when.toISOString(), text: post.text || '', imageUrl: post.image || '' }, changed ? { newText: edited } : {}));
-          say((changed ? 'Saved with the new words, for ' : 'Moved to ') + whenText(done.dueAt || when.toISOString()) + '.' + (done.imageLost ? ' Buffer dropped the card image: add it back in Buffer.' : '') + (done.replyLost ? ' Its reply (the link) may not have moved with it: check it in Buffer.' : ''), !!done.imageLost || !!done.replyLost);
+          const done = await bufferRequest(Object.assign({ action: 'move', id: post.id, mode, dueAt: when ? when.toISOString() : null, text: post.text || '', imageUrl: post.image || '' }, changed ? { newText: edited } : {}));
+          const where = mode === 'queue'
+            ? 'Added to your Buffer queue' + (done.dueAt ? ', for ' + whenText(done.dueAt) : '')
+            : mode === 'now' ? 'Goes out at about ' + clockText(done.dueAt || when.toISOString())
+            : 'Scheduled for ' + whenText(done.dueAt || when.toISOString());
+          say(where + (changed ? ', with the new words.' : '.') +
+            (done.imageLost ? ' Buffer dropped the card image: add it back in Buffer.' : '') +
+            (done.replyLost ? ' Its reply (the link) may not have moved with it: check it in Buffer.' : '') +
+            (done.oldLeft ? ' The old copy couldn\u2019t be removed: delete it here.' : ''), !!done.imageLost || !!done.replyLost || !!done.oldLeft);
           li.classList.add('is-changed');
-          setTimeout(loadScheduled, 900);
+          setTimeout(loadScheduled, done.imageLost || done.replyLost || done.oldLeft ? 6000 : 1500);
         } catch (err) {
           busy(false);
           say('Not saved: ' + err.message, true);
         }
+      }
+      goBtn.addEventListener('click', () => {
+        const when = picker.value ? new Date(picker.value) : null;
+        if (!when || isNaN(when)) { picker.focus(); return; }
+        if (when.getTime() < Date.now() + 60000) { say('That time has passed. Pick a time in the future.', true); return; }
+        save('schedule', when);
       });
+      li.querySelector('[data-act="send-queue"]').addEventListener('click', () => save('queue', null));
+      li.querySelector('[data-act="send-now"]').addEventListener('click', () => save('now', soonTime()));
       delBtn.addEventListener('click', async () => {
         if (!confirmByTap(delBtn, 'Tap again to delete')) return;
         busy(true);

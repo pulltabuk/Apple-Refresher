@@ -250,7 +250,9 @@ function assetsInput(assets) {
     return '{ ' + (/video/i.test(kind) ? 'video' : 'image') + ': { url: ' + lit(a.source) + ' } }';
   });
 }
-async function movePost(id, dueAt, hint) {
+// mode 'queue' puts it in the next queue slot; otherwise it goes out at
+// dueAt. channel is only needed for the queue's fallback (below).
+async function movePost(id, dueAt, hint, mode, channel) {
   const post = await readPost(id);
   // New words for the post, when it was edited on the way (hint.newText);
   // otherwise the words Buffer holds, or the ones the page was showing.
@@ -274,7 +276,7 @@ async function movePost(id, dueAt, hint) {
   const inputWith = (extra) => 'input: { id: ' + lit(id) +
     (text.trim() ? ', text: ' + lit(text) : '') +
     (media.length ? ', assets: [' + media.join(', ') + ']' : '') + extra +
-    ', mode: customScheduled, dueAt: ' + lit(dueAt) + ' }';
+    (mode === 'queue' ? ', mode: addToQueue }' : ', mode: customScheduled, dueAt: ' + lit(dueAt) + ' }');
   const errors = ['NotFoundError', 'UnauthorizedError', 'UnexpectedError', 'LimitReachedError', 'InvalidInputError'].map((t) => '... on ' + t + ' { message }').join(' ');
   const variants = (input) => [
     'mutation { editPost(' + input + ') { __typename ... on PostActionSuccess { post { id dueAt assets { source } } } ... on MutationError { message } } }',
@@ -284,22 +286,57 @@ async function movePost(id, dueAt, hint) {
   ];
   let result;
   let replyLost = false;
-  if (threadInput) {
-    try {
-      result = await runMutation(variants(inputWith(threadInput)), (d) => d && d.editPost, 'move the post');
-    } catch (err) {
-      // Buffer wouldn't take the thread back in that form: the post still
-      // moves, and the page says its reply may have gone.
-      if (err.fatal || !/format/i.test(err.message)) throw err;
-      replyLost = true;
+  try {
+    if (threadInput) {
+      try {
+        result = await runMutation(variants(inputWith(threadInput)), (d) => d && d.editPost, 'move the post');
+      } catch (err) {
+        // Buffer wouldn't take the thread back in that form: the post still
+        // moves, and the page says its reply may have gone.
+        if (err.fatal || !/format/i.test(err.message)) throw err;
+        replyLost = true;
+      }
     }
+    if (!result) result = await runMutation(variants(inputWith('')), (d) => d && d.editPost, 'move the post');
+  } catch (err) {
+    // Buffer may not put an existing post back in the queue by editing
+    // it. Then the same post is added to the queue afresh, the way a new
+    // one is, and the old copy deleted.
+    const pictures = assets.every((a) => a && a.source && !/video|pdf|document/i.test(String(a.type || a.mimeType || 'image')));
+    if (mode !== 'queue' || err.fatal || !channel || !pictures) throw err;
+    const urls = assets.map((a) => a.source);
+    const reply = thread ? String(thread[1].text || '') : '';
+    let made = await createAttempt(channel, text, urls, 'queue', null, reply);
+    if (reply && !made.ok) { replyLost = true; made = await createAttempt(channel, text, urls, 'queue', null, ''); }
+    if (!made.ok) throw err;
+    let oldLeft = false;
+    try { await deletePost(id); } catch (e) { oldLeft = true; }
+    return { post: made.post || null, imageLost: false, replyLost, oldLeft };
   }
-  if (!result) result = await runMutation(variants(inputWith('')), (d) => d && d.editPost, 'move the post');
   // Said, never silent: the card was sent with the move but isn't on the
   // post Buffer handed back.
   const after = result.post && result.post.assets;
   const imageLost = media.length > 0 && Array.isArray(after) && after.length === 0;
   return { post: result.post || null, imageLost, replyLost };
+}
+
+// Sends a new post one way: { ok, post } when Buffer took it, { refused }
+// when Buffer said no to the post, { shape } when no form was accepted.
+async function createAttempt(channel, text, imageUrls, mode, dueAt, reply) {
+  let lastShapeError = '';
+  for (const m of mutations(text, channel.id, imageUrls, mode, dueAt, reply)) {
+    const r = await gql(m);
+    if (r.errors.length) {
+      const msg = r.errors.map((e) => e.message).join('; ');
+      if (SHAPE_ERROR.test(msg)) { lastShapeError = msg; continue; }
+      return { refused: msg };
+    }
+    const result = r.data && r.data.createPost;
+    if (result && result.message) return { refused: result.message };
+    if (result && result.__typename && /error/i.test(result.__typename)) return { refused: '(' + result.__typename + ')' };
+    return { ok: true, post: result && result.post };
+  }
+  return { shape: lastShapeError };
 }
 
 exports.handler = async (event) => {
@@ -323,12 +360,18 @@ exports.handler = async (event) => {
         await deletePost(id);
         return json(200, { ok: true, id });
       }
-      const t = Date.parse(input.dueAt);
-      if (isNaN(t)) return json(400, { error: 'Pick a date and time to move it to.' });
-      if (t < Date.now() + 60000) return json(400, { error: 'That time has passed. Pick a time in the future.' });
-      const dueAt = new Date(t).toISOString();
-      const result = await movePost(id, dueAt, { text: input.text, imageUrl: input.imageUrl, newText: input.newText });
-      return json(200, { ok: true, id, dueAt: result.post && result.post.dueAt ? result.post.dueAt : dueAt, imageLost: result.imageLost, replyLost: result.replyLost });
+      // To the next queue slot, or to a time ("now" comes as a time a few
+      // minutes off).
+      const toQueue = input.mode === 'queue';
+      let dueAt = null;
+      if (!toQueue) {
+        const t = Date.parse(input.dueAt);
+        if (isNaN(t)) return json(400, { error: 'Pick a date and time to move it to.' });
+        if (t < Date.now() + 60000) return json(400, { error: 'That time has passed. Pick a time in the future.' });
+        dueAt = new Date(t).toISOString();
+      }
+      const result = await movePost(id, dueAt, { text: input.text, imageUrl: input.imageUrl, newText: input.newText }, toQueue ? 'queue' : 'schedule', channel);
+      return json(200, { ok: true, id: result.post && result.post.id ? result.post.id : id, dueAt: result.post && result.post.dueAt ? result.post.dueAt : dueAt, imageLost: result.imageLost, replyLost: result.replyLost, oldLeft: !!result.oldLeft });
     }
     if (input.action === 'list') {
       const lists = await listAll(channel);
@@ -354,24 +397,7 @@ exports.handler = async (event) => {
     // The reply to go out under it (the post's link), if there is one.
     const reply = String(input.reply || '').trim().slice(0, 280);
 
-    // Sends it one way: { ok, post } when Buffer took it, { refused } when
-    // Buffer said no to the post, { shape } when no form was accepted.
-    async function attempt(withReply) {
-      let lastShapeError = '';
-      for (const m of mutations(text, channel.id, imageUrls, mode, dueAt, withReply ? reply : '')) {
-        const r = await gql(m);
-        if (r.errors.length) {
-          const msg = r.errors.map((e) => e.message).join('; ');
-          if (SHAPE_ERROR.test(msg)) { lastShapeError = msg; continue; }
-          return { refused: msg };
-        }
-        const result = r.data && r.data.createPost;
-        if (result && result.message) return { refused: result.message };
-        if (result && result.__typename && /error/i.test(result.__typename)) return { refused: '(' + result.__typename + ')' };
-        return { ok: true, post: result && result.post };
-      }
-      return { shape: lastShapeError };
-    }
+    const attempt = (withReply) => createAttempt(channel, text, imageUrls, mode, dueAt, withReply ? reply : '');
     let sent = await attempt(!!reply);
     // With a reply it is a thread, which Buffer may not take (its free
     // plan allows one waiting at a time): the post still goes, by itself,
