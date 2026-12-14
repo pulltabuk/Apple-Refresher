@@ -4501,6 +4501,11 @@ button.x-sched-tool { width: 34px; padding: 0; font-size: 18px; line-height: 1; 
 .x-sched-move { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 10px; padding: 12px; border-radius: 12px; background: #f8f6f1; border: 1px solid #ece7dc; }
 .x-sched-move[hidden] { display: none; }
 .x-sched-move input[type="datetime-local"] { flex: 0 1 220px; min-width: 0; height: 36px; padding: 0 10px; border: 1px solid #d9d0c2; border-radius: 9px; background: #fff; font: inherit; font-size: 14px; }
+.x-sched-edit { flex: 1 1 100%; display: block; }
+.x-sched-edit span, .x-sched-move-label { font-size: 12.5px; font-weight: 700; color: #5d5148; }
+.x-sched-edit span { display: block; margin-bottom: 5px; }
+.x-sched-edit textarea { display: block; width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #d9d0c2; border-radius: 9px; background: #fff; font: inherit; font-size: 15px; line-height: 1.45; resize: vertical; }
+.x-sched-edit-count { flex: 1 1 100%; margin: 0; }
 .x-sched-quick { display: flex; flex-wrap: wrap; gap: 6px; }
 .x-sched-chip { height: 30px; padding: 0 11px; border-radius: 999px; border: 1px solid #ddd3e2; background: #ece6ef; color: #2a1c30; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
 .x-sched-chip:hover { border-color: #2a1c30; }

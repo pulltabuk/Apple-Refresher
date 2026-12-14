@@ -252,7 +252,10 @@ function assetsInput(assets) {
 }
 async function movePost(id, dueAt, hint) {
   const post = await readPost(id);
-  const text = post ? post.text : String((hint && hint.text) || '');
+  // New words for the post, when it was edited on the way (hint.newText);
+  // otherwise the words Buffer holds, or the ones the page was showing.
+  const edited = hint && typeof hint.newText === 'string' ? hint.newText.trim().slice(0, 4000) : '';
+  const text = edited || (post ? post.text : String((hint && hint.text) || ''));
   const assets = post && post.assets
     ? post.assets
     : hint && /^https:\/\//i.test(String(hint.imageUrl || '')) ? [{ source: String(hint.imageUrl), type: 'image' }] : [];
@@ -262,9 +265,10 @@ async function movePost(id, dueAt, hint) {
   // so moving it doesn't cost it the reply.
   const thread = post && post.thread && post.thread.length > 1 ? post.thread : null;
   const threadInput = thread
-    ? ', metadata: { twitter: { thread: [' + thread.map((t) => {
+    ? ', metadata: { twitter: { thread: [' + thread.map((t, i) => {
       const own = t.assets.length ? assetsInput(t.assets) : [];
-      return '{ text: ' + lit(t.text) + (own.length ? ', assets: [' + own.join(', ') + ']' : '') + ' }';
+      // The thread's first post is the post itself: it takes the new words.
+      return '{ text: ' + lit(i === 0 && edited ? edited : t.text) + (own.length ? ', assets: [' + own.join(', ') + ']' : '') + ' }';
     }).join(', ') + '] } }'
     : '';
   const inputWith = (extra) => 'input: { id: ' + lit(id) +
@@ -323,7 +327,7 @@ exports.handler = async (event) => {
       if (isNaN(t)) return json(400, { error: 'Pick a date and time to move it to.' });
       if (t < Date.now() + 60000) return json(400, { error: 'That time has passed. Pick a time in the future.' });
       const dueAt = new Date(t).toISOString();
-      const result = await movePost(id, dueAt, { text: input.text, imageUrl: input.imageUrl });
+      const result = await movePost(id, dueAt, { text: input.text, imageUrl: input.imageUrl, newText: input.newText });
       return json(200, { ok: true, id, dueAt: result.post && result.post.dueAt ? result.post.dueAt : dueAt, imageLost: result.imageLost, replyLost: result.replyLost });
     }
     if (input.action === 'list') {

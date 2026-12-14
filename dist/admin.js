@@ -2017,10 +2017,13 @@
             (post.image ? '<a class="x-sched-card-link" target="_blank" rel="noopener">Open the card full size <span aria-hidden="true">\u2197</span></a>' : '') +
             (opts.kind !== 'sent' && post.id
               ? '<div class="x-sched-actions">' +
-                  '<button type="button" class="x-sched-act" data-act="move">' + (opts.kind === 'failed' ? 'Try again at\u2026' : 'Move\u2026') + '</button>' +
+                  '<button type="button" class="x-sched-act" data-act="move">' + (opts.kind === 'failed' ? 'Edit and try again\u2026' : 'Edit or move\u2026') + '</button>' +
                   '<button type="button" class="x-sched-act x-sched-act--delete" data-act="delete">Delete</button>' +
                 '</div>' +
                 '<div class="x-sched-move" hidden>' +
+                  '<label class="x-sched-edit"><span>The words</span><textarea rows="6" aria-label="The words of this post"></textarea></label>' +
+                  '<p class="admin-hint x-count x-sched-edit-count"></p>' +
+                  '<span class="x-sched-move-label">' + (opts.kind === 'failed' ? 'Send it at' : 'Goes out at') + '</span>' +
                   '<input type="datetime-local" aria-label="New time for this post">' +
                   '<div class="x-sched-quick">' +
                     '<button type="button" class="x-sched-chip" data-shift="60">+1 hour</button>' +
@@ -2028,7 +2031,7 @@
                     '<button type="button" class="x-sched-chip" data-shift="10080">+1 week</button>' +
                   '</div>' +
                   '<div class="x-sched-move-btns">' +
-                    '<button type="button" class="admin-btn admin-btn--primary admin-btn--small" data-act="move-go">Move here</button>' +
+                    '<button type="button" class="admin-btn admin-btn--primary admin-btn--small" data-act="move-go">' + (opts.kind === 'failed' ? 'Save and try again' : 'Save') + '</button>' +
                     '<button type="button" class="admin-btn admin-btn--small" data-act="move-cancel">Cancel</button>' +
                   '</div>' +
                 '</div>' +
@@ -2066,11 +2069,19 @@
       if (!res.ok || !data.ok) throw new Error(data.error || 'Buffer didn\u2019t answer (' + res.status + ')');
       return data;
     }
-    // Move (a new time, quick +1 hour / day / week) and Delete (tap twice),
-    // inside an opened post.
+    // Edit the words, move (a new time, quick +1 hour / day / week) and
+    // Delete (tap twice), inside an opened post.
     function wireSchedActions(li, post, at) {
       const moveBox = li.querySelector('.x-sched-move');
       const picker = moveBox.querySelector('input');
+      const words = moveBox.querySelector('textarea');
+      const count = moveBox.querySelector('.x-sched-edit-count');
+      const showCount = () => {
+        const len = window.FactsKit.xPostLength(words.value.trim());
+        count.textContent = len + ' / 280 characters';
+        count.classList.toggle('is-over', len > 280);
+      };
+      words.addEventListener('input', showCount);
       const note = li.querySelector('.x-sched-act-note');
       const moveBtn = li.querySelector('[data-act="move"]');
       const delBtn = li.querySelector('[data-act="delete"]');
@@ -2085,29 +2096,36 @@
         if (!moveBox.hidden) {
           picker.min = pickerValue(Date.now() + 120000);
           if (!picker.value) picker.value = pickerValue(base());
-          picker.focus();
+          if (!words.dataset.set) { words.value = post.text || ''; words.dataset.set = '1'; }
+          showCount();
+          words.focus();
         }
       });
       moveBox.querySelectorAll('[data-shift]').forEach((chip) => chip.addEventListener('click', () => {
         const from = picker.value ? new Date(picker.value).getTime() : base();
         picker.value = pickerValue(from + Number(chip.getAttribute('data-shift')) * 60000);
       }));
-      li.querySelector('[data-act="move-cancel"]').addEventListener('click', () => { moveBox.hidden = true; picker.value = ''; say(''); });
+      li.querySelector('[data-act="move-cancel"]').addEventListener('click', () => { moveBox.hidden = true; picker.value = ''; delete words.dataset.set; say(''); });
       goBtn.addEventListener('click', async () => {
         const when = picker.value ? new Date(picker.value) : null;
         if (!when || isNaN(when)) { picker.focus(); return; }
         if (when.getTime() < Date.now() + 60000) { say('That time has passed. Pick a time in the future.', true); return; }
+        // The words as edited here; left alone when they haven't changed.
+        const edited = words.value.trim();
+        const changed = edited !== String(post.text || '').trim();
+        if (changed && !edited && !post.image) { say('A post needs some words.', true); words.focus(); return; }
+        if (changed && window.FactsKit.xPostLength(edited) > 280) { say('That is over 280 characters. Shorten it first.', true); words.focus(); return; }
         busy(true);
-        say('Moving\u2026');
+        say('Saving\u2026');
         try {
           // The text and card go with it: Buffer wants the whole post again.
-          const done = await bufferRequest({ action: 'move', id: post.id, dueAt: when.toISOString(), text: post.text || '', imageUrl: post.image || '' });
-          say('Moved to ' + whenText(done.dueAt || when.toISOString()) + '.' + (done.imageLost ? ' Buffer dropped the card image: add it back in Buffer.' : '') + (done.replyLost ? ' Its reply (the link) may not have moved with it: check it in Buffer.' : ''), !!done.imageLost || !!done.replyLost);
+          const done = await bufferRequest(Object.assign({ action: 'move', id: post.id, dueAt: when.toISOString(), text: post.text || '', imageUrl: post.image || '' }, changed ? { newText: edited } : {}));
+          say((changed ? 'Saved with the new words, for ' : 'Moved to ') + whenText(done.dueAt || when.toISOString()) + '.' + (done.imageLost ? ' Buffer dropped the card image: add it back in Buffer.' : '') + (done.replyLost ? ' Its reply (the link) may not have moved with it: check it in Buffer.' : ''), !!done.imageLost || !!done.replyLost);
           li.classList.add('is-changed');
           setTimeout(loadScheduled, 900);
         } catch (err) {
           busy(false);
-          say('Not moved: ' + err.message, true);
+          say('Not saved: ' + err.message, true);
         }
       });
       delBtn.addEventListener('click', async () => {
@@ -2145,7 +2163,7 @@
       if (failed.length) {
         const box = document.createElement('div');
         box.className = 'x-sched-group x-sched-group--failed';
-        box.innerHTML = '<h4 class="x-sched-day"><span>Didn\u2019t go out</span><small>Fix or retry these in Buffer</small></h4><ol class="x-sched-items"></ol>';
+        box.innerHTML = '<h4 class="x-sched-day"><span>Didn\u2019t go out</span><small>Open one to edit its words or pick a new time</small></h4><ol class="x-sched-items"></ol>';
         failed.forEach((p) => box.lastChild.appendChild(schedItem(p, { kind: 'failed' })));
         body.appendChild(box);
       }
