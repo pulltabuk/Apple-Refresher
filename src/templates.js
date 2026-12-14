@@ -4166,6 +4166,19 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
       <button type="button" id="admin-home-btn" class="admin-btn admin-btn--ghost admin-search-bar-btn" title="Back to the start: every family" aria-label="Admin home">&#8962;<span class="admin-search-bar-btn-text"> Home</span></button>
       <input type="search" id="product-search-input" class="admin-search-input" placeholder="Search every product by name…" aria-label="Search products" autocomplete="off">
       <button type="button" id="admin-new-btn" class="admin-btn admin-btn--primary admin-search-bar-btn" title="Add a new product (in the family you are in)" aria-label="New product">+<span class="admin-search-bar-btn-text"> New product</span></button>
+      <button type="button" id="admin-import-btn" class="admin-btn admin-search-bar-btn" title="Fill in a new product from your chat&rsquo;s product card" aria-label="Import a product" aria-expanded="false" aria-controls="import-box">&#8615;<span class="admin-search-bar-btn-text"> Import</span></button>
+    </div>
+    <div id="import-box" class="admin-import-box" hidden>
+      <h3>Import a product from your chat</h3>
+      <p class="admin-hint">Paste what &ldquo;Copy all for Apple Sunset&rdquo; gave you (or the card&rsquo;s link). The New product form opens filled in. Nothing is saved until you press Save product there.</p>
+      <textarea id="import-text" rows="5" aria-label="The product, as copied from your chat" spellcheck="false"></textarea>
+      <p id="import-error" class="form-error" role="alert"></p>
+      <div class="admin-import-btns">
+        <button type="button" id="import-go-btn" class="admin-btn admin-btn--primary">Fill in the form</button>
+        <button type="button" id="import-cancel-btn" class="admin-btn">Cancel</button>
+        <button type="button" id="import-howto-btn" class="admin-btn admin-btn--ghost">Copy the instructions for your chat</button>
+      </div>
+      <p id="import-howto-note" class="admin-hint" hidden></p>
     </div>
     <div id="search-screen" style="display:none;">
       <div id="search-results" class="line-card-grid"></div>
@@ -4202,6 +4215,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
     <div id="product-form-view" style="display:none;">
       <button type="button" id="back-to-list-btn" class="admin-back-link">&larr; Back to products</button>
       <h2 id="form-title" class="admin-form-title">New product line</h2>
+      <div id="import-note" class="admin-import-note" role="status" hidden></div>
       <form id="product-form" class="admin-form admin-form--steps" novalidate autocomplete="off">
 
         <section class="admin-step" id="step-family">
