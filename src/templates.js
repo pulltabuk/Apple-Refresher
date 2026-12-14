@@ -4741,8 +4741,10 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
             <p class="form-error" id="x-photos-error"></p>
           </div>
           <div class="x-card-photo" id="x-card-photo" hidden>
-            <img id="x-card-photo-thumb" class="x-card-photo-thumb" alt="">
-            <label class="checkbox-label"><input type="checkbox" id="x-card-photo-on" checked> Use the article&rsquo;s photo on the card</label>
+            <img id="x-card-photo-thumb" class="x-card-photo-thumb" alt="" hidden>
+            <label class="checkbox-label" id="x-card-photo-on-label" hidden><input type="checkbox" id="x-card-photo-on" checked> Use this photo on the card</label>
+            <button type="button" class="admin-btn admin-btn--small" id="x-card-photo-pick">Choose a photo</button>
+            <input type="file" id="x-card-photo-file" accept="image/*" hidden>
             <span class="admin-hint" id="x-card-photo-note"></span>
           </div>
           <div class="x-card-fields" id="x-card-fields">
