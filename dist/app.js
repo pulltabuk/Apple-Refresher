@@ -778,7 +778,7 @@
         all.className = 'site-search-all';
         all.href = searchPageHrefJS(typed);
         all.innerHTML = SEARCH_ALL_ICON_JS + '<span>All results for \u201c' + escapeHtmlJS(typed) + '\u201d</span>' +
-          '<span class="site-search-note">' + (total || matches.length) + ' found</span>';
+          '<span class="site-search-note">' + (total || matches.length) + ' found</span><span class="site-search-all-arrow" aria-hidden="true">\u2192</span>';
         dropdown.appendChild(all);
       }
       siteSearchForm.appendChild(dropdown);
@@ -788,7 +788,7 @@
     // An album's cover, small and square from the image CDN. If the CDN
     // can't serve it, the original; if that fails too, a photo icon
     // rather than a broken image.
-    var SEARCH_ALL_ICON_JS = '<span class="site-search-all-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg></span>';
+    var SEARCH_ALL_ICON_JS = '<span class="site-search-all-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M20.5 20.5 16 16"/></svg></span>';
     var SEARCH_PHOTO_ICON_JS = '<span class="site-search-thumb site-search-thumb--none" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg></span>';
     function searchThumbHtmlJS(url) {
       var cdn = cdnImageJS(url, 96);
