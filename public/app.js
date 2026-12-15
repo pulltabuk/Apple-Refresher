@@ -1881,7 +1881,7 @@
     for (var i = 0; i < PRODUCT_LINES_JS.length; i++) {
       if (PRODUCT_LINES_JS[i][1].test(name)) return PRODUCT_LINES_JS[i][0];
     }
-    return 'More';
+    return 'Other';
   }
   var lineBar = document.querySelector('[data-line-bar]');
   var activeLine = 'all';
@@ -1921,7 +1921,7 @@
     if (allBtn) {
       var label = allBtn.querySelector('[data-family-all-label]');
       var count = allBtn.querySelector('.filter-btn-count');
-      if (label) label.textContent = activeLine === 'More' || activeLine === 'all' ? 'All' : 'All ' + activeLine;
+      if (label) label.textContent = activeLine === 'all' ? 'All' : 'All ' + activeLine;
       if (count) count.textContent = String(total);
     }
     row.hidden = activeLine === 'all' || families < 2;
@@ -2132,6 +2132,9 @@
     if (push) history.pushState({ page: currentPage }, '', url);
     else history.replaceState(history.state, '', url);
   }
+  // The last line was called "More" until it became "Other"; old links
+  // (?line=More) still open it.
+  function lineFromAddress(line) { return line === 'More' ? 'Other' : line; }
   // Sets the filter buttons from the address (?show=, ?family=,
   // ?decade=), or back to none.
   function filtersFromUrl() {
@@ -2147,7 +2150,7 @@
     });
     if (lineBar) {
       var family = activeFilters.category;
-      showLine(family && family !== 'all' ? productLineJS(family) : (params.get('line') || 'all'), true);
+      showLine(family && family !== 'all' ? productLineJS(family) : (lineFromAddress(params.get('line')) || 'all'), true);
       updateStatusBarCounts();
     }
     var allGrid = document.getElementById('grid');

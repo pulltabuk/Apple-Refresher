@@ -2846,7 +2846,7 @@ ${pageIntroHtml(pageContent, siteUrl, 'footer')}`;
 // Product lines: the All products page shows nine or so lines (iPhone,
 // Mac, iPod...) and a line's families only once it is picked, rather
 // than every family at once. A family joins the first line whose rule
-// its name matches; anything else lands in "More". Keep in step with
+// its name matches; anything else lands in "Other". Keep in step with
 // PRODUCT_LINES_JS and productLineJS() in public/app.js.
 const PRODUCT_LINES = [
   { name: 'iPhone', icon: 'iPhone', test: /^iphone/i },
@@ -2857,12 +2857,12 @@ const PRODUCT_LINES = [
   { name: 'iPod', icon: 'iPod', test: /^ipod/i },
   { name: 'TV & Home', icon: 'Apple TV', test: /^(apple tv|homepod|apple home|siri remote|airport|time capsule)/i },
   { name: 'Classic', icon: 'Classic', test: /^(apple (1|i{1,3}(e|c|gs|\+| plus)?)( |$)|lisa|macintosh|newton|pippin|performa|quadra|centris)/i },
-  { name: 'More', icon: 'More', test: null },
+  { name: 'Other', icon: 'More', test: null },
 ];
 function productLine(family) {
   const name = String(family || '').trim();
   const hit = PRODUCT_LINES.find((l) => l.test && l.test.test(name));
-  return hit ? hit.name : 'More';
+  return hit ? hit.name : 'Other';
 }
 // The little drawings on the line chips: the built-in family shapes, so
 // the row reads as one set (families' own uploaded icons vary in style).
