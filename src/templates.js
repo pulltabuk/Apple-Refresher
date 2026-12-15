@@ -1282,6 +1282,31 @@ function contactThanksPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
   });
 }
 
+// The header search as a page of its own (/search/?q=mac): every
+// result rather than the dropdown's few of each kind, and still there
+// after Back from one of them. Filled in by public/app.js from the same
+// data as the dropdown; kept out of search engines.
+function searchPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
+  const body = `<h1>Search</h1>
+  <form class="search-page-form" id="search-page-form" action="/search/" method="get" role="search">
+    <input type="search" id="search-page-input" name="q" class="search-input" placeholder="Search products, events and photos" aria-label="Search the site" autocomplete="off">
+    <button type="submit" class="intro-cta search-page-go">Search</button>
+  </form>
+  <p class="page-intro" id="search-page-summary" role="status" aria-live="polite"></p>
+  <div id="search-page-results"></div>
+  <noscript><p class="page-intro">Search needs JavaScript. You can browse <a href="/products/">all products</a> or the <a href="/categories/">categories</a> instead.</p></noscript>`;
+  return shell({
+    title: 'Search \u00b7 Apple Sunset',
+    description: 'Search Apple Sunset: products, families, Apple Events and photo albums.',
+    siteUrl,
+    path: '/search/',
+    bodyHtml: `<div class="search-page">${body}</div>`,
+    supabaseUrl,
+    supabaseAnonKey,
+    noindex: true,
+  });
+}
+
 // How the gallery photos may be used. Every photo's structured data
 // points here as its licence, which Google Images asks for.
 function photoLicencePage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
@@ -5375,6 +5400,7 @@ module.exports = {
   productPage,
   aboutPage,
   contactPage,
+  searchPage,
   contactThanksPage,
   notFoundPage,
   adminPage,

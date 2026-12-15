@@ -739,7 +739,7 @@
       activeDropdownIndex = -1;
     }
 
-    function renderSearchDropdown(matches, query, closest) {
+    function renderSearchDropdown(matches, query, closest, total) {
       closeSearchDropdown();
       var dropdown = document.createElement('div');
       dropdown.className = 'site-search-dropdown';
@@ -771,6 +771,15 @@
           wireSearchThumbJS(link.querySelector('img.site-search-thumb'));
           dropdown.appendChild(link);
         });
+        // The same search as a page of its own: every result, and still
+        // there after Back from one of them.
+        var typed = siteSearchInput.value.trim();
+        var all = document.createElement('a');
+        all.className = 'site-search-all';
+        all.href = searchPageHrefJS(typed);
+        all.innerHTML = SEARCH_ALL_ICON_JS + '<span>All results for \u201c' + escapeHtmlJS(typed) + '\u201d</span>' +
+          '<span class="site-search-note">' + (total || matches.length) + ' found</span>';
+        dropdown.appendChild(all);
       }
       siteSearchForm.appendChild(dropdown);
       activeDropdown = dropdown;
@@ -779,6 +788,7 @@
     // An album's cover, small and square from the image CDN. If the CDN
     // can't serve it, the original; if that fails too, a photo icon
     // rather than a broken image.
+    var SEARCH_ALL_ICON_JS = '<span class="site-search-all-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg></span>';
     var SEARCH_PHOTO_ICON_JS = '<span class="site-search-thumb site-search-thumb--none" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg></span>';
     function searchThumbHtmlJS(url) {
       var cdn = cdnImageJS(url, 96);
@@ -823,16 +833,32 @@
       fetchSearchProducts().then(function (data) {
         // Typing on while the data loads: answer only the latest query.
         if (siteSearchInput.value.trim().toLowerCase() !== query) return;
-        // Exact matches; if there are none, the closest (a letter out).
-        var matches = searchMatchesJS(data, query, false);
-        var closest = false;
-        if (!matches.length) {
-          matches = searchMatchesJS(data, query, true);
-          closest = matches.length > 0;
-        }
-        renderSearchDropdown(matches, query, closest);
+        var found = findSearchJS(data, query);
+        renderSearchDropdown(capSearchJS(found.matches), query, found.closest, found.matches.length);
       });
     });
+
+    // Everything that matches: exact matches or, if there are none, the
+    // closest (a letter out).
+    function findSearchJS(data, query) {
+      var matches = searchMatchesJS(data, query, false);
+      var closest = false;
+      if (!matches.length) {
+        matches = searchMatchesJS(data, query, true);
+        closest = matches.length > 0;
+      }
+      return { matches: matches, closest: closest };
+    }
+    // The dropdown's share: each group capped, so one busy group can't
+    // push the others out of sight. The results page shows them all.
+    function capSearchJS(matches) {
+      var perKind = {};
+      return matches.filter(function (m) {
+        perKind[m.kind] = (perKind[m.kind] || 0) + 1;
+        return perKind[m.kind] <= SEARCH_GROUP_CAPS_JS[m.kind];
+      });
+    }
+    function searchPageHrefJS(query) { return '/search/?q=' + encodeURIComponent(query); }
 
     function searchMatchesJS(data, query, fuzzy) {
       var matchesSearch = function (text, q) { return matchesSearchJS(text, q, fuzzy); };
@@ -900,11 +926,6 @@
             iconHtml: '<span class="site-search-page-dot" aria-hidden="true">&rarr;</span>', note: '' });
         });
 
-        var perKind = {};
-        matches = matches.filter(function (m) {
-          perKind[m.kind] = (perKind[m.kind] || 0) + 1;
-          return perKind[m.kind] <= SEARCH_GROUP_CAPS_JS[m.kind];
-        });
         return matches;
       }
     }
@@ -919,7 +940,7 @@
     var searchToggleBtn = document.getElementById('search-toggle');
     var searchCloseBtn = siteSearchForm.querySelector('.site-search-close');
     var searchClosing = null;
-    function setSearchOpen(open, refocus) {
+    function setSearchOpen(open, refocus, quietly) {
       var wasOpen = siteSearchForm.classList.contains('is-open');
       if (searchClosing) { clearTimeout(searchClosing); searchClosing = null; }
       siteSearchForm.classList.remove('is-closing');
@@ -949,7 +970,7 @@
           nav.classList.remove('is-open');
           if (navBtn) navBtn.setAttribute('aria-expanded', 'false');
         }
-        siteSearchInput.focus();
+        if (!quietly) siteSearchInput.focus();
       } else {
         closeSearchDropdown();
         if (refocus && searchToggleBtn) searchToggleBtn.focus();
@@ -988,6 +1009,7 @@
       } else if (e.key === 'Enter') {
         // Enter opens the highlighted result, or the top one.
         e.preventDefault();
+        rememberSearchJS();
         window.location.href = links[Math.max(activeDropdownIndex, 0)].getAttribute('href');
         return;
       } else if (e.key === 'Escape') {
@@ -1008,8 +1030,108 @@
     siteSearchForm.addEventListener('submit', function (e) {
       e.preventDefault();
       var first = activeDropdown && activeDropdown.querySelector('a');
-      if (first) window.location.href = first.getAttribute('href');
+      if (first) { rememberSearchJS(); window.location.href = first.getAttribute('href'); }
     });
+
+    // Back from a result brings the search back as it was left: the
+    // words are kept when a result is opened, and the field reopens
+    // with its list when this page is returned to with Back.
+    var SEARCH_BACK_KEY = 'as-search-back';
+    function rememberSearchJS() {
+      var typed = siteSearchInput.value.trim();
+      try {
+        if (typed) sessionStorage.setItem(SEARCH_BACK_KEY, JSON.stringify({ q: typed, path: window.location.pathname, at: Date.now() }));
+      } catch (e) { /* private window: Back just shows the page */ }
+    }
+    siteSearchForm.addEventListener('click', function (e) {
+      var link = e.target && e.target.closest ? e.target.closest('.site-search-dropdown a') : null;
+      if (link && !link.classList.contains('site-search-all')) rememberSearchJS();
+    });
+    window.addEventListener('pageshow', function (e) {
+      var nav = window.performance && performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
+      var cameBack = e.persisted || (nav && nav.type === 'back_forward');
+      var kept = null;
+      try {
+        kept = JSON.parse(sessionStorage.getItem(SEARCH_BACK_KEY) || 'null');
+        // Kept for the page it was typed on, and used once: arriving
+        // there any other way starts clean.
+        if (!kept || kept.path !== window.location.pathname) return;
+        sessionStorage.removeItem(SEARCH_BACK_KEY);
+      } catch (err) { kept = null; }
+      if (!cameBack || !kept || !kept.q || Date.now() - kept.at > 30 * 60000) return;
+      // The results page keeps its own search in its address.
+      if (document.getElementById('search-page-results')) return;
+      siteSearchInput.value = kept.q;
+      // No keyboard sliding up over the list on a phone.
+      setSearchOpen(true, false, window.matchMedia && window.matchMedia('(hover: none)').matches);
+      siteSearchInput.dispatchEvent(new Event('input'));
+    });
+
+    // --- The search results page (/search/?q=...) ---
+    var searchPageResults = document.getElementById('search-page-results');
+    if (searchPageResults) {
+      var searchPageInput = document.getElementById('search-page-input');
+      var searchPageSummary = document.getElementById('search-page-summary');
+      var searchPageTimer = null;
+      var showSearchPage = function () {
+        var typed = searchPageInput.value.trim();
+        var query = typed.toLowerCase();
+        document.title = (typed ? '\u201c' + typed + '\u201d \u00b7 ' : '') + 'Search \u00b7 Apple Sunset';
+        if (!query) {
+          searchPageSummary.textContent = 'Type above to search products, families, Apple Events, photo albums and pages.';
+          searchPageResults.innerHTML = '';
+          return;
+        }
+        fetchSearchProducts().then(function (data) {
+          // Typing on while the data loads: answer only the latest words.
+          if (searchPageInput.value.trim().toLowerCase() !== query) return;
+          var found = findSearchJS(data, query);
+          var n = found.matches.length;
+          searchPageSummary.textContent = !n ? 'Nothing on the site matches \u201c' + typed + '\u201d. Try fewer letters, or another spelling.'
+            : found.closest ? 'Nothing exactly matches \u201c' + typed + '\u201d. The closest ' + (n === 1 ? 'is' : n + ' are') + ':'
+            : n + (n === 1 ? ' result' : ' results') + ' for \u201c' + typed + '\u201d';
+          var groups = [];
+          found.matches.forEach(function (m) {
+            var g = groups[groups.length - 1];
+            if (!g || g.kind !== m.kind) { g = { kind: m.kind, rows: [] }; groups.push(g); }
+            g.rows.push(m);
+          });
+          searchPageResults.innerHTML = groups.map(function (g) {
+            return '<section class="search-page-group"><h2>' + escapeHtmlJS(SEARCH_GROUP_LABELS_JS[g.kind] || '') + ' <span class="search-page-count">' + g.rows.length + '</span></h2>' +
+              '<div class="search-page-list">' + g.rows.map(function (m) {
+                return '<a class="search-page-row" href="' + escapeHtmlJS(m.href) + '">' + m.iconHtml + '<span class="search-page-label">' + escapeHtmlJS(m.label) + '</span>' +
+                  (m.note ? '<span class="site-search-note">' + escapeHtmlJS(m.note) + '</span>' : '') + '</a>';
+              }).join('') + '</div></section>';
+          }).join('');
+          Array.prototype.forEach.call(searchPageResults.querySelectorAll('img.site-search-thumb'), wireSearchThumbJS);
+        });
+      };
+      // The words live in the address, so Back from a result (or a
+      // shared link) shows the same list again.
+      var searchPageAddress = function () {
+        var typed = searchPageInput.value.trim();
+        var url = '/search/' + (typed ? '?q=' + encodeURIComponent(typed) : '');
+        if (window.history && window.history.replaceState && url !== window.location.pathname + window.location.search) window.history.replaceState(window.history.state, '', url);
+      };
+      searchPageInput.value = new URLSearchParams(window.location.search).get('q') || '';
+      showSearchPage();
+      searchPageInput.addEventListener('input', function () {
+        clearTimeout(searchPageTimer);
+        searchPageTimer = setTimeout(function () { searchPageAddress(); showSearchPage(); }, 160);
+      });
+      document.getElementById('search-page-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        clearTimeout(searchPageTimer);
+        searchPageAddress();
+        showSearchPage();
+        searchPageInput.blur();
+      });
+      window.addEventListener('pageshow', function (e) {
+        if (!e.persisted) return;
+        searchPageInput.value = new URLSearchParams(window.location.search).get('q') || '';
+        showSearchPage();
+      });
+    }
   }
 
   function categoryIconJS(category, size) {
