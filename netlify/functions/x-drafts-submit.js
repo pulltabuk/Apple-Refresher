@@ -19,7 +19,15 @@
 // owner sends each reply by hand.
 //   "replies": [ { "headline": "...", "url": "https://article",
 //     "product": "iPad mini", "handle": "MacRumors",
-//     "post_url": "https://x.com/MacRumors/status/123..." } ]
+//     "post_url": "https://x.com/MacRumors/status/123...",
+//     "gist": "One sentence on what the story reports." } ]
+// The answer lists each reply just saved with the site's figures for
+// its product ("replies_to_write"), so the helper that called can write
+// a reply for that particular story and send it back:
+//   "reply_texts": [ { "id": "...", "text": "..." } ]
+// A reply that passes the check (plain words, no number that is not the
+// site's or the story's, at least one of the site's figures) takes the
+// place of the set one; any other is refused and the set one stays.
 //
 // The day's top stories, to share as article posts ("In the news"):
 // the headline as published, the article's address and a line of
@@ -39,6 +47,7 @@
 // x-drafts-background makes of the same fact.
 
 const crypto = require('crypto');
+const newId = () => (crypto.randomUUID ? crypto.randomUUID() : [8, 4, 4, 4, 12].map((n) => crypto.randomBytes(n / 2).toString('hex')).join('-'));
 const FactsKit = require('../../public/facts-kit.js');
 
 const TOKEN_SHA256 = '3e75852ff20aed05bd8b422305e5b8f3b1c95413b785fcfc2f660af78607ba63';
@@ -224,7 +233,29 @@ function cleanStory(r) {
   if (headline.length < 8 || !product || !/^https:\/\/[^\s"'<>]{4,300}$/i.test(url)) return null;
   const handle = (/^@?([A-Za-z0-9_]{1,15})$/.exec(String(r.handle || '').trim()) || [])[1] || '';
   const post = /^https:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/([A-Za-z0-9_]{1,15})\/status\/(\d{5,25})(?:[/?#].*)?$/i.exec(String(r.post_url || '').trim());
-  return { headline, url, product, handle, post: post ? { handle: post[1], id: post[2] } : null };
+  // What the story reports, in the brief's words: for whoever writes
+  // the reply, never posted itself.
+  return { headline, url, product, handle, gist: cleanText(r.gist).slice(0, 240), post: post ? { handle: post[1], id: post[2] } : null };
+}
+
+// A reply written for one story (by the morning helper, from the story
+// and the figures this function gave it), made safe and checked: plain
+// words of a sensible length, and no number that is not one of the
+// site's own figures for that product or in the story itself. A reply
+// has to carry at least one of the site's figures: that is its point.
+// { text } or { why }.
+const numbersIn = (t) => (String(t || '').match(/\d[\d,]*(?:\.\d+)?/g) || []).map((m) => m.replace(/,/g, '').replace(/\.$/, ''));
+function checkReplyText(given, facts, story) {
+  const text = cleanText(given).replace(/\s*[\u2014\u2013]\s*/g, ', ');
+  if (text.length < 30) return { why: 'too short to be a reply' };
+  if (text.length > 240) return { why: 'longer than 240 characters' };
+  const mine = facts.numbers;
+  const theirs = numbersIn(story.headline + ' ' + (story.gist || '') + ' ' + facts.model + ' ' + facts.family);
+  const used = numbersIn(text);
+  const stray = used.filter((v) => mine.indexOf(v) === -1 && theirs.indexOf(v) === -1);
+  if (stray.length) return { why: 'it gives a number (' + stray.join(', ') + ') that is in neither the site\u2019s figures nor the story' };
+  if (!used.some((v) => mine.indexOf(v) !== -1)) return { why: 'it uses none of the site\u2019s figures' };
+  return { text };
 }
 
 // One story to share, made safe to store: a plain headline, the
@@ -254,9 +285,11 @@ exports.handler = async (event) => {
   const usable = asked.map((d) => clean(d, today)).filter(Boolean);
   const stories = (Array.isArray(body && body.replies) ? body.replies : []).slice(0, MAX_REPLIES_PER_CALL).map(cleanStory).filter(Boolean);
   const articles = (Array.isArray(body && body.articles) ? body.articles : []).slice(0, MAX_ARTICLES_PER_CALL).map(cleanArticle).filter(Boolean);
+  const rewrites = (Array.isArray(body && body.reply_texts) ? body.reply_texts : []).slice(0, MAX_REPLIES_PER_CALL)
+    .filter((r) => r && /^[0-9a-f-]{36}$/i.test(String(r.id || '')) && typeof r.text === 'string');
   const factText = cleanText(body && body.fact && body.fact.text);
   const factUsable = factText.length >= 25 && factText.length <= 240;
-  if (!usable.length && !stories.length && !articles.length && !factUsable) return reply(400, { error: 'Nothing usable. A draft needs a kind (' + KINDS.join(', ') + '), 25 to 240 characters of text and at least one https source. A reply needs a headline, the article\u2019s https url and a product. An article needs a headline and its https url on one of the ' + NEWS_HOSTS.length + ' news sites the scan covers.' });
+  if (!usable.length && !stories.length && !articles.length && !factUsable && !rewrites.length) return reply(400, { error: 'Nothing usable. A draft needs a kind (' + KINDS.join(', ') + '), 25 to 240 characters of text and at least one https source. A reply needs a headline, the article\u2019s https url and a product. An article needs a headline and its https url on one of the ' + NEWS_HOSTS.length + ' news sites the scan covers.' });
 
   try {
     const since = new Date(Date.now() - 365 * 86400000).toISOString();
@@ -317,10 +350,32 @@ exports.handler = async (event) => {
           kind: 'Reply', origin: 'brief', text: idea.text, status: 'new',
           link: idea.product.slug ? ORIGIN + '/products/' + idea.product.slug + '/' : null,
           sources: [{ title: s.headline.slice(0, 80), url: s.url }],
-          card: { reply: { handle: account.handle, name: account.name, headline: s.headline, article_url: s.url, post_url: postUrl, family: idea.family, product: idea.product.name } },
+          card: { reply: { handle: account.handle, name: account.name, headline: s.headline, article_url: s.url, post_url: postUrl, family: idea.family, product: idea.product.name, asked: s.product, gist: s.gist } },
         });
         replyRoom -= 1;
       });
+    }
+    // Replies written story by story. The reply saved above says the
+    // site's figure in a set form; the helper is handed each story with
+    // the figures (replies_to_write, below) and sends back a reply of
+    // its own for each. One that passes the check takes the set form's
+    // place; one that doesn't is refused and the set form stays.
+    const rewritten = [];
+    if (rewrites.length) {
+      const mine = await rest('x_drafts?select=id,kind,origin,status,card,created_at&id=in.(' + rewrites.map((r) => encodeURIComponent(r.id)).join(',') + ')');
+      for (const r of rewrites) {
+        const row = (mine || []).find((m) => m.id === r.id);
+        const was = (row && row.card && row.card.reply) || {};
+        const say = (why) => rewritten.push(Object.assign({ id: r.id, saved: !why }, why ? { why } : {}));
+        if (!row || row.kind !== 'Reply' || row.origin !== 'brief') { say('no such reply'); continue; }
+        if (row.status !== 'new' || Date.parse(row.created_at) < dayAgo) { say('that reply has already been dealt with'); continue; }
+        const facts = FactsKit.xReplyFacts(was.asked || was.family || was.product, products, today);
+        if (!facts) { say('the site has no figures for it now'); continue; }
+        const checked = checkReplyText(r.text, facts, { headline: was.headline, gist: was.gist });
+        if (!checked.text) { say(checked.why); continue; }
+        await rest('x_drafts?id=eq.' + encodeURIComponent(r.id), { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { text: checked.text, card: Object.assign({}, row.card, { reply: Object.assign({}, was, { written: true }) }) } });
+        say('');
+      }
     }
     // Stories to share. The post is the headline, the brief's line of
     // context and the credit, with the article's link in it; the card is
@@ -360,11 +415,22 @@ exports.handler = async (event) => {
       });
     }
     const rows = saved.concat(repliesSaved, articlesSaved);
-    // (Rows of one insert must share their columns, which these do.)
+    // Each with an id of its own, so a reply can be found again when its
+    // words come back. (Rows of one insert must share their columns,
+    // which these do.)
+    rows.forEach((r) => { r.id = newId(); });
     if (rows.length) await rest('x_drafts', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: rows });
+    // The stories just listed, with what the site knows about each line.
+    const toWrite = repliesSaved.map((r) => {
+      const was = r.card.reply;
+      const facts = FactsKit.xReplyFacts(was.asked, products, today);
+      return facts ? { id: r.id, replying_to: was.name, headline: was.headline, gist: was.gist || '', product: facts.family, figures: facts.lines, plain_reply: r.text } : null;
+    }).filter(Boolean);
     const fact = factUsable ? await fileFact(factText, products)
       : body && body.fact ? { saved: false, why: 'the fact post needs 25 to 240 characters of text' } : null;
     return reply(200, Object.assign({ saved: saved.length, skipped, replies_saved: repliesSaved.length, replies_skipped: repliesSkipped },
+      toWrite.length ? { replies_to_write: toWrite } : {},
+      rewrites.length ? { reply_texts_saved: rewritten.filter((r) => r.saved).length, reply_texts: rewritten } : {},
       articles.length || (body && body.articles) ? { articles_saved: articlesSaved.length, articles_skipped: articlesSkipped } : {},
       fact ? { fact_saved: fact.saved, fact_skipped: fact.saved ? '' : fact.why } : {}));
   } catch (err) {
@@ -375,4 +441,5 @@ exports.handler = async (event) => {
 
 // For the tests.
 exports._sameNews = sameNews;
+exports._checkReplyText = checkReplyText;
 exports._releasedVersion = releasedVersion;

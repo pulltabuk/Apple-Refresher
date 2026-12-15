@@ -3272,6 +3272,56 @@
     return { text, product: current, family: name, figure, meaning, days };
   }
 
+  // What the site knows about a line, as plain sentences for whoever
+  // writes a reply about a particular story (the morning helper), and
+  // every number those sentences hold, so a written reply can be checked
+  // against them. { family, model, lines, numbers } or null.
+  function xReplyFacts(named, products, today) {
+    const line = xReplyLine(named, products);
+    if (!line) return null;
+    const now = today || new Date().toISOString().slice(0, 10);
+    const dates = [];
+    line.members.forEach((p) => pastReleases(p).forEach((d) => { if (d <= now && dates.indexOf(d) === -1) dates.push(d); }));
+    dates.sort();
+    if (!dates.length) return null;
+    const last = dates[dates.length - 1];
+    const current = line.members.find((p) => !p.discontinued && pastReleases(p).indexOf(last) !== -1);
+    if (!current) return null;
+    const n = (x) => x.toLocaleString('en-GB');
+    // "88 days (about 13 weeks, or about 3 months)": the rounder ways of
+    // saying a number of days, so they can be used and still be right.
+    const span = (d) => {
+      const also = [];
+      if (d >= 21 && d < 120) also.push('about ' + Math.round(d / 7) + ' weeks');
+      if (d >= 45 && d < 700) also.push('about ' + Math.round(d / 30.44) + ' months');
+      if (d >= 330) { const y = Math.round(d / 36.525) / 10; also.push('about ' + (y === Math.round(y) ? String(Math.round(y)) : y.toFixed(1)) + (y === 1 ? ' year' : ' years')); }
+      return n(d) + (d === 1 ? ' day' : ' days') + (also.length ? ' (' + also.join(', or ') + ')' : '');
+    };
+    const days = daysBetweenDates(last, now);
+    const gaps = dates.slice(1).map((d, i) => daysBetweenDates(dates[i], d)).filter((g) => g > 0);
+    const longest = gaps.length ? Math.max.apply(null, gaps) : 0;
+    const usual = gaps.length ? Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length) : 0;
+    const awkward = /\/|^other$|^accessories$|^displays$/i.test(String(line.family).trim());
+    const model = appleName(current.name);
+    const family = awkward ? model : appleName(line.family);
+    const lines = ['The current model is the ' + model + ', released ' + onLongDate(last) + ': ' + (days === 0 ? 'today' : span(days) + ' ago') + '.'];
+    if (!gaps.length) lines.push('It is the first of its kind: Apple has not updated it yet, so there is no usual gap to compare with.');
+    else {
+      const wait = gaps[gaps.length - 1];
+      lines.push('The gap before the current model (the wait for it) was ' + span(wait) + '.');
+      if (gaps.length > 1) {
+        lines.push('The usual gap between ' + family + ' models is about ' + span(usual) + '.');
+        lines.push('The longest gap between ' + family + ' models was ' + span(longest) + (wait === longest ? ', which was the wait for the current model' : '') + '.');
+        if (days > longest) lines.push('The current wait is already the longest between models.');
+        else if (days > usual) lines.push('It is ' + span(days - usual) + ' past its usual gap.');
+        else if (usual - days >= 14) lines.push('At its usual pace the next model would be about ' + span(usual - days) + ' away.');
+      }
+    }
+    const numbers = [];
+    lines.join(' ').replace(/\d[\d,]*(?:\.\d+)?/g, (m) => { const v = m.replace(/,/g, ''); if (numbers.indexOf(v) === -1) numbers.push(v); return m; });
+    return { family, model, lines, numbers };
+  }
+
   // Where a reply goes. With the source's own post known, X opens with
   // the reply written under it; without it, a search of that account's
   // latest posts for the product, to find the story and paste the reply.
@@ -4104,6 +4154,7 @@
     xTagSuggestions,
     xAccountFor,
     xReplyIdea,
+    xReplyFacts,
     xReplyTarget,
     xTagged,
     xAddTag,
