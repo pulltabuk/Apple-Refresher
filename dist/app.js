@@ -1750,6 +1750,8 @@
       for (var k in p) copy[k] = p[k];
       copy.name = appleNameJS(p.name);
       copy.category = appleNameJS(p.category);
+      // "N/A" (never had a launch price) is no price, as in build.js.
+      if (/^n\s*\/?\s*a\.?$/i.test(String(p.price || '').trim())) copy.price = null;
       modelsDiscontinuedJS(copy);
       return copy;
     }) : rows;

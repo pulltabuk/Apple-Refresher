@@ -100,6 +100,55 @@ function sameEvent(a, b) {
   return wa.filter((w) => wb.indexOf(w) !== -1).length >= 2;
 }
 
+// The same news told twice: by two outlets, or as several "X 27.3 is
+// out" stories on one release day. Judged from the headline and the line
+// of context. The brief is asked to hand each piece of news over once;
+// this is the net under it, and it looks back a week.
+const NEWS_COMMON = /^(?:apple|apples|the|and|for|with|from|that|this|these|those|its|it|has|have|had|will|would|could|may|might|are|was|were|been|being|new|now|more|most|some|all|out|not|but|you|your|can|how|why|what|when|who|says?|said|report|reports|reported|reportedly|according|rumou?rs?|rumou?red|claims?|leak|leaks|leaked|here|just|still|also|about|into|over|after|before|than|then|they|their|next|last|first|year|years|week|weeks|month|months|today|plans?|planned|planning|expects?|expected|aims?|set|get|gets|coming|come|comes|via|mark|ming-chi|update|updates|feature|features|both|yet|part|off|them|there|which|while|though|only|own|one|two|three|been|does|did|into|onto|ahead|during|until|under|between|across|using|use|used|make|makes|made|bring|brings|give|gives|gave|release|releases|released|launch|launches|launched|announce|announces|announced|confirm|confirms|confirmed)$/;
+function newsWords(t) {
+  const words = String(t || '').toLowerCase()
+    .replace(/https?:\/\/\S+/g, ' ').replace(/[@#]\w+/g, ' ').replace(/[‘’']s\b/g, '').replace(/[‘’']/g, '')
+    .match(/[a-z0-9][a-z0-9.+\-]*[a-z0-9+]|[a-z0-9]/g) || [];
+  const seen = {};
+  words.forEach((w) => {
+    // Short words say little ("to", "an", "is") unless they carry a
+    // number ("m6", "18").
+    if ((w.length < 3 && !/\d/.test(w)) || NEWS_COMMON.test(w)) return;
+    // "macs" and "mac", "pros" and "pro" are one word here.
+    seen[w.length > 3 && /[^s]s$/.test(w) ? w.slice(0, -1) : w] = true;
+  });
+  return Object.keys(seen);
+}
+// "Apple Releases macOS 27.3", "iOS 27.3 is out": the version a headline
+// says has been released (with its beta, where it names one), or ''.
+const ORDINALS = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8 };
+function releasedVersion(headline) {
+  const h = String(headline || '').toLowerCase();
+  const m = /\b(?:releases?|released|rolls? out|rolling out|seeds?|seeded|ships?|issues?)\s+(?:(?!(?:in|with|for|after|as|to|on)\b)[\w.\-’']+\s+){0,5}?(\d{1,2}\.\d{1,2}(?:\.\d{1,2})?)\b/.exec(h) ||
+    /\b(\d{1,2}\.\d{1,2}(?:\.\d{1,2})?)\s+(?:(?:is|are)\s+)?(?:out\b|now available|now rolling out|released|arrives|lands|has arrived|is here)/.exec(h);
+  if (!m) return '';
+  let stage = '';
+  if (/\brelease candidate\b|\brc\b/.test(h)) stage = ' rc';
+  else if (/\bbeta\b/.test(h)) {
+    const n = /\bbeta\s*(\d+)/.exec(h) || /\b(first|second|third|fourth|fifth|sixth|seventh|eighth)\s+(?:\w+\s+)?beta/.exec(h);
+    stage = ' beta ' + (n ? (ORDINALS[n[1]] || n[1]) : '?');
+  }
+  return m[1] + stage;
+}
+function sameNews(a, b) {
+  const va = releasedVersion(a.headline);
+  const vb = releasedVersion(b.headline);
+  if (va && vb) return va === vb;
+  const wa = newsWords(a.headline + ' ' + (a.context || ''));
+  const wb = newsWords(b.headline + ' ' + (b.context || ''));
+  const shared = wa.filter((w) => wb.indexOf(w) !== -1).length;
+  // Most of the shorter one's words, and half of the longer one's: a
+  // story that only covers part of another (a list of Macs inside a list
+  // of everything due by March) is its own news.
+  return shared >= 4 && shared / Math.max(1, Math.min(wa.length, wb.length)) >= 0.6 &&
+    shared / Math.max(1, wa.length, wb.length) >= 0.5;
+}
+
 // A post's words made safe to store: no links, hashtags or handles, no
 // control characters, single spaces.
 const cleanText = (value) => String(value || '')
@@ -280,12 +329,23 @@ exports.handler = async (event) => {
     const articlesSkipped = [];
     if (articles.length) {
       const month = new Date(Date.now() - 30 * 86400000).toISOString();
-      const earlier = await rest('x_drafts?select=link,card,created_at&kind=eq.' + encodeURIComponent(NEWS_KIND) + '&created_at=gte.' + encodeURIComponent(month) + '&order=created_at.desc&limit=300');
+      const earlier = await rest('x_drafts?select=link,card,text,created_at&kind=eq.' + encodeURIComponent(NEWS_KIND) + '&created_at=gte.' + encodeURIComponent(month) + '&order=created_at.desc&limit=300');
+      const weekAgo = Date.now() - 7 * 86400000;
       let newsRoom = MAX_ARTICLES_PER_DAY - earlier.filter((r) => Date.parse(r.created_at) > dayAgo).length;
       articles.forEach((a) => {
         const skip = (why) => articlesSkipped.push({ headline: a.headline, why });
         if (newsRoom <= 0) return skip('the day\u2019s limit of ' + MAX_ARTICLES_PER_DAY + ' is reached');
         if (earlier.concat(articlesSaved).find((r) => r.link === a.url || sameText((r.card && r.card.line) || '', a.headline))) return skip('already listed');
+        // The same news from another outlet, or another angle on the same
+        // release: one post is enough. Drafts of the last week count,
+        // whatever became of them (one turned down should not come back).
+        const twin = earlier.filter((r) => Date.parse(r.created_at) > weekAgo).concat(articlesSaved).find((r) => {
+          const line = (r.card && r.card.line) || '';
+          // A draft's words are its headline, the context, then the credit.
+          const rest = String(r.text || '').replace(line, ' ').replace(/\bvia\s+@?\w+\s*$/i, ' ');
+          return line && sameNews({ headline: a.headline, context: a.context }, { headline: line, context: rest });
+        });
+        if (twin) return skip('the same news as \u201c' + ((twin.card && twin.card.line) || '') + '\u201d, already drafted');
         const account = FactsKit.xAccountFor(a.handle, a.url);
         const site = FactsKit.linkSite(a.url);
         const fits = (t) => FactsKit.xPostLength(FactsKit.xPostText(t, { products, link: a.url })) <= 280;
@@ -312,3 +372,7 @@ exports.handler = async (event) => {
     return reply(502, { error: 'Could not save the drafts: ' + err.message });
   }
 };
+
+// For the tests.
+exports._sameNews = sameNews;
+exports._releasedVersion = releasedVersion;

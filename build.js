@@ -82,7 +82,9 @@ async function loadProducts() {
     }
     console.log(`Loaded ${data.length} products from Supabase.`);
     // Apple's spelling for names and categories ("Mac Mini" -> "Mac mini").
-    return data.map((p) => ({ ...p, name: appleName(p.name), category: appleName(p.category) }));
+    // A price of "N/A" (the admin's "never had a launch price") is no
+    // price as far as the pages go.
+    return data.map((p) => ({ ...p, name: appleName(p.name), category: appleName(p.category), price: /^n\s*\/?\s*a\.?$/i.test(String(p.price || '').trim()) ? null : p.price }));
   }
   console.log('No Supabase credentials set — building with sample data.');
   return require('./src/data.sample').products;
