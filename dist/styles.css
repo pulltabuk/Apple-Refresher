@@ -5196,8 +5196,11 @@ button.x-sched-tool { width: 34px; padding: 0; font-size: 18px; line-height: 1; 
 .family-row .filter-btn .filter-btn-count { color: var(--text-secondary); font-weight: 500; opacity: 1; }
 .family-row .filter-btn:hover { background: var(--accent-bg); border-color: var(--accent); color: var(--accent-dark); }
 .family-row .filter-btn:hover .filter-btn-count { color: var(--accent-dark); }
-.family-row .filter-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-.family-row .filter-btn.active .filter-btn-count { color: rgba(255, 255, 255, 0.82); }
+/* One look for whatever is chosen, on all three rows: filled navy. */
+.family-row .filter-btn.active,
+.family-row .filter-btn.active:hover { background: var(--navy); border-color: var(--navy); color: #fff; }
+.family-row .filter-btn.active .filter-btn-count,
+.family-row .filter-btn.active:hover .filter-btn-count { color: rgba(255, 255, 255, 0.78); }
 
 .browse-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
 .browse-seg.filter-bar {
@@ -5221,7 +5224,8 @@ button.x-sched-tool { width: 34px; padding: 0; font-size: 18px; line-height: 1; 
 .browse-seg .filter-btn .filter-btn-count { color: inherit; font-weight: 500; opacity: 0.75; }
 .browse-seg .filter-btn:hover { background: rgba(255, 255, 255, 0.6); color: var(--text); }
 .browse-seg .filter-btn.active,
-.browse-seg .filter-btn.active:hover { background: #fff; color: var(--text); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14); }
+.browse-seg .filter-btn.active:hover { background: var(--navy); color: #fff; box-shadow: 0 1px 4px rgba(20, 33, 61, 0.25); }
+.browse-seg .filter-btn.active .filter-btn-count { color: rgba(255, 255, 255, 0.78); opacity: 1; }
 .browse-tools .search-input {
   flex: 1 1 220px;
   max-width: none;
