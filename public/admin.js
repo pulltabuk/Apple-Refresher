@@ -2967,6 +2967,9 @@
   productForm.addEventListener('click', (e) => { if (e.target.closest('button')) productFormDirty = true; });
 
   async function showDashboard() {
+    // A chat's product link opened in a new tab: give the product to an
+    // admin tab that is already open, and let this one go.
+    if (importInAddress() && !importStaysHere() && await handImportToOpenTab(importInAddress())) return;
     loginSection.style.display = 'none';
     dashboard.style.display = 'block';
     await loadProducts();
@@ -6133,6 +6136,10 @@
   // Every field of the product form, from a product: one being edited,
   // or one being imported (not saved yet, so it has no id). Returns the
   // date taken from its models when the product itself had none.
+  // "N/A" in the price box: a product that never had a launch price (a
+  // prototype, something only sold in a bundle). Saved as N/A; the
+  // public pages then show no price for it.
+  function noPriceText(t) { return /^n\s*\/?\s*a\.?$/i.test(String(t || '').trim()); }
   function fillProductForm(p) {
     document.getElementById('name').value = p.name || '';
     document.getElementById('category').value = canonicalFamily(p.category || '');
@@ -6143,7 +6150,7 @@
       const symbol = symbolMatch ? symbolMatch[0] : '£';
       const radio = document.querySelector('input[name="price_currency"][value="' + symbol + '"]') || document.querySelector('input[name="price_currency"][value="£"]');
       radio.checked = true;
-      document.getElementById('price').value = symbolMatch ? raw.slice(1) : raw;
+      document.getElementById('price').value = noPriceText(raw) ? 'N/A' : symbolMatch ? raw.slice(1) : raw;
     })();
     document.getElementById('external_link').value = p.external_link || '';
     document.getElementById('apple_url').value = p.apple_url || '';
@@ -6302,6 +6309,64 @@
     importNoteEl.innerHTML = '';
   }
   const importEsc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // Admin tabs talk to each other here, so a product link opened in a
+  // new tab can be passed to the tab that is already open.
+  const importChannel = 'BroadcastChannel' in window ? new BroadcastChannel('apple-sunset-admin-import') : null;
+  const importTabId = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  // Asks the other admin tabs to take this product. True once one has
+  // it: this tab then closes itself, or says it can be closed where the
+  // browser won't let a page do that.
+  function handImportToOpenTab(text) {
+    if (!importChannel) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      let taker = '';
+      const done = (ok) => { importChannel.removeEventListener('message', hear); clearTimeout(timer); resolve(ok); };
+      const hear = (e) => {
+        const m = e.data || {};
+        if (m.to !== importTabId) return;
+        if (m.type === 'here' && !taker) {
+          taker = m.from;
+          importChannel.postMessage({ type: 'import', to: taker, from: importTabId, text });
+          clearTimeout(timer);
+          timer = setTimeout(() => done(false), 1500);
+        } else if (m.type === 'got' && m.from === taker) {
+          showHandedOver(text);
+          done(true);
+        }
+      };
+      importChannel.addEventListener('message', hear);
+      let timer = setTimeout(() => done(false), 450);
+      importChannel.postMessage({ type: 'who', from: importTabId });
+    });
+  }
+  function showHandedOver(text) {
+    let name = '';
+    try { name = String(readImport(text).name || ''); } catch (e) { /* the open tab says what is wrong */ }
+    loginSection.style.display = 'none';
+    dashboard.style.display = 'none';
+    const box = document.createElement('div');
+    box.className = 'admin-handed-over';
+    box.setAttribute('role', 'status');
+    box.innerHTML = '<strong>Sent to your open admin tab</strong>' +
+      '<p>' + (name ? importEsc(name) + ' is' : 'The product is') + ' filled in there, ready to check. You can close this tab.</p>' +
+      '<button type="button" class="admin-btn">Open it in this tab instead</button>';
+    box.querySelector('button').addEventListener('click', () => {
+      try { sessionStorage.setItem('as-import-here', '1'); } catch (e) { /* private window */ }
+      window.location.reload();
+    });
+    (dashboard.parentNode || document.body).insertBefore(box, dashboard);
+    document.title = 'Sent to your open admin tab';
+    window.close();
+  }
+  // "Open it in this tab instead" was pressed: this once, the product is
+  // filled in here even though another admin tab is open.
+  function importStaysHere() {
+    try {
+      if (sessionStorage.getItem('as-import-here') !== '1') return false;
+      sessionStorage.removeItem('as-import-here');
+      return true;
+    } catch (e) { return false; }
+  }
   // The product in the address, if there is one ('' otherwise).
   function importInAddress() {
     const m = /^#import=(.+)$/.exec(window.location.hash || '');
@@ -6398,12 +6463,13 @@
     const family = text(d.family || d.category);
     // The price with its currency in front, as the form saves it.
     let price = text(d.price).replace(/[\s,]/g, '');
-    if (price && !/^[£$€]/.test(price)) {
+    if (noPriceText(price)) price = 'N/A';
+    else if (price && !/^[£$€]/.test(price)) {
       const sym = /^[£$€]$/.test(text(d.currency)) ? text(d.currency) : '$';
       if (!/^[£$€]$/.test(text(d.currency))) checks.push('The price came without a currency, so $ was assumed.');
       price = sym + price;
     }
-    if (!price) checks.push('There is no launch price: add it in step 2 (it is needed to save).');
+    if (!price) checks.push('There is no launch price: add it in step 2, or type N/A there if it never had one (one or the other is needed to save).');
     // Releases, oldest first: each a release date, with its announcement
     // and pre-order dates and a name where it has them.
     const given = Array.isArray(d.releases) && d.releases.length ? d.releases : [{ released: d.released || d.release, announced: d.announced, preorder: d.preorder }];
@@ -6529,7 +6595,7 @@
     '}',
     '',
     'Notes on the keys:',
-    '- "price": the launch price with its currency symbol in front and no comma ("$3399", "£999").',
+    '- "price": the launch price with its currency symbol in front and no comma ("$3399", "£999"), or "N/A" for a product that never had a launch price.',
     '- "releases": one item for each release, oldest first. Most older products have one. "name" is only for a release that has its own name.',
     '- "discontinued": the date, or null if it is still on sale.',
     '- "replaces": the exact name of the product it replaced, as that product is named on Apple Sunset; "new" if it was an all-new product; null if not set.',
@@ -6580,6 +6646,37 @@
         howNote.textContent = 'Couldn’t copy by itself: the instructions are in the box above, selected. Copy them from there, then clear the box.';
       }
     });
+    // The card's link opened in a new tab while this one was already
+    // open: that tab asks who is here, then sends the product over. It is
+    // filled in here straight away, or, with unsaved changes on screen,
+    // once you are back on this tab and have said they can go.
+    if (importChannel) {
+      importChannel.addEventListener('message', (e) => {
+        const m = e.data || {};
+        if (m.from === importTabId || dashboard.style.display === 'none') return;
+        if (m.type === 'who') importChannel.postMessage({ type: 'here', to: m.from, from: importTabId });
+        if (m.type !== 'import' || m.to !== importTabId) return;
+        importChannel.postMessage({ type: 'got', to: m.from, from: importTabId });
+        const fill = () => {
+          if (!okToLeaveForm()) return;
+          try { importProduct(m.text); } catch (err) { adminToast(err.message, false); }
+        };
+        const busy = productFormView.style.display !== 'none' && productFormDirty;
+        let name = '';
+        try { name = String(readImport(m.text).name || ''); } catch (err) { /* said when it is filled in */ }
+        if (document.visibilityState === 'visible') return fill();
+        // Not on screen: mark the tab so it is easy to find.
+        const title = document.title;
+        document.title = '\u25cf Ready to check' + (name ? ': ' + name : '') + ' \u00b7 Admin';
+        if (!busy) fill();
+        document.addEventListener('visibilitychange', function back() {
+          if (document.visibilityState !== 'visible') return;
+          document.removeEventListener('visibilitychange', back);
+          document.title = title;
+          if (busy) fill();
+        });
+      });
+    }
     // The card's link opened in a tab that already has the admin in it.
     window.addEventListener('hashchange', () => {
       const linked = importInAddress();
@@ -6895,10 +6992,10 @@
       // The launch price is required: no product saves without one.
       const priceEntered = document.getElementById('price').value.trim();
       if (!priceEntered) {
-        document.getElementById('price-error').textContent = 'Add the launch price before saving, e.g. 999, and pick \u00a3 or $ beside it.';
+        document.getElementById('price-error').textContent = 'Add the launch price before saving, e.g. 999, and pick \u00a3 or $ beside it. Type N/A if it never had one.';
         firstError = firstError || document.querySelector('.admin-subfield--price');
-      } else if (!/\d/.test(priceEntered)) {
-        document.getElementById('price-error').textContent = 'That price doesn\u2019t look right. Type the number only, e.g. 999 or 1,299.';
+      } else if (!/\d/.test(priceEntered) && !noPriceText(priceEntered)) {
+        document.getElementById('price-error').textContent = 'That price doesn\u2019t look right. Type the number only, e.g. 999 or 1,299, or N/A if it never had one.';
         firstError = firstError || document.querySelector('.admin-subfield--price');
       }
       // The Dates step: a launch date with no release listed is the first
@@ -6996,6 +7093,7 @@
         price: (function () {
           const raw = document.getElementById('price').value.trim();
           if (!raw) return null;
+          if (noPriceText(raw)) return 'N/A';
           const symbol = document.querySelector('input[name="price_currency"]:checked').value;
           return symbol + raw;
         })(),
@@ -8496,7 +8594,7 @@
       discontinued_date: currentDiscontinuedDate,
       generation_details: currentGenerationDetails,
       previous_model: previousModelSlug(),
-      price: priceRaw ? symbol + priceRaw : null,
+      price: priceRaw && !noPriceText(priceRaw) ? symbol + priceRaw : null,
     };
   }
 

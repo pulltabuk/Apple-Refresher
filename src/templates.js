@@ -4293,7 +4293,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
               </div>
               <!-- No suggested figure: the field starts empty. The blank
                    placeholder lets the box show orange while it's empty. -->
-              <input type="text" id="price" placeholder=" " inputmode="decimal" autocomplete="off" aria-label="Launch price" aria-required="true" aria-describedby="price-error">
+              <input type="text" id="price" placeholder=" " autocomplete="off" aria-label="Launch price, or N/A if it never had one" title="The number only, e.g. 999. Type N/A if it never had a launch price." aria-required="true" aria-describedby="price-error">
             </div>
             <p id="price-error" class="form-error" role="alert"></p>
           </div>
