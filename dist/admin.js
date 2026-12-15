@@ -8502,6 +8502,7 @@
       { key: 'events', label: 'Apple Events page', path: '/events/' },
       { key: 'facts', label: 'Facts page', path: '/facts/' },
       { key: 'earnings', label: 'Earnings page', path: '/earnings/' },
+      { key: 'search', label: 'Search page', path: '/search/' },
     ].concat(
       families.map((f) => ({ key: 'category:' + slugify(f), label: f + ' family page', path: '/categories/' + slugify(f) + '/' }))
     );

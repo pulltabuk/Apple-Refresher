@@ -1286,15 +1286,28 @@ function contactThanksPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
 // result rather than the dropdown's few of each kind, and still there
 // after Back from one of them. Filled in by public/app.js from the same
 // data as the dropdown; kept out of search engines.
-function searchPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
-  const body = `<h1>Search</h1>
-  <form class="search-page-form" id="search-page-form" action="/search/" method="get" role="search">
-    <input type="search" id="search-page-input" name="q" class="search-input" placeholder="Search products, events and photos" aria-label="Search the site" autocomplete="off">
-    <button type="submit" class="intro-cta search-page-go">Search</button>
-  </form>
+function searchPage({ pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
+  // The picture at the top: a magnifying glass among the product lines
+  // it searches, drawn with the site's own line icons.
+  const glass = '<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>';
+  const bubble = (key) => `<span class="search-hero-bubble">${lineIcon(key)}</span>`;
+  const art = `<div class="search-hero-art" aria-hidden="true">${['iPod', 'iPad', 'iPhone'].map(bubble).join('')}<span class="search-hero-bubble search-hero-bubble--glass">${glass}</span>${['Mac', 'Apple Watch', 'AirPods'].map(bubble).join('')}</div>`;
+  // The heading, the line under it and any longer text are editable in
+  // the admin (Page text, "Search page"), like the other pages'.
+  const body = `<section class="search-hero">
+    ${art}
+    <h1>${pageHeading(pageContent, 'Search')}</h1>
+    ${pageStandardLine(pageContent, `<p class="page-intro">Find any Apple product, family, Apple Event or photo album on Apple Sunset.</p>`)}
+    <form class="search-page-form" id="search-page-form" action="/search/" method="get" role="search">
+      <input type="search" id="search-page-input" name="q" class="search-input" placeholder="Search products, events and photos" aria-label="Search the site" autocomplete="off">
+      <button type="submit" class="intro-cta search-page-go">Search</button>
+    </form>
+  </section>
+  ${pageIntroHtml(pageContent, siteUrl, 'intro')}
   <p class="page-intro" id="search-page-summary" role="status" aria-live="polite"></p>
   <div id="search-page-results"></div>
-  <noscript><p class="page-intro">Search needs JavaScript. You can browse <a href="/products/">all products</a> or the <a href="/categories/">categories</a> instead.</p></noscript>`;
+  <noscript><p class="page-intro">Search needs JavaScript. You can browse <a href="/products/">all products</a> or the <a href="/categories/">categories</a> instead.</p></noscript>
+  ${pageIntroHtml(pageContent, siteUrl, 'footer')}`;
   return shell({
     title: 'Search \u00b7 Apple Sunset',
     description: 'Search Apple Sunset: products, families, Apple Events and photo albums.',
