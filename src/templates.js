@@ -1289,7 +1289,7 @@ function contactThanksPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
 function searchPage({ pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
   // The picture at the top: a magnifying glass among the product lines
   // it searches, drawn with the site's own line icons.
-  const glass = '<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>';
+  const glass = '<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>';
   const bubble = (key) => `<span class="search-hero-bubble">${lineIcon(key)}</span>`;
   const art = `<div class="search-hero-art" aria-hidden="true">${['iPod', 'iPad', 'iPhone'].map(bubble).join('')}<span class="search-hero-bubble search-hero-bubble--glass">${glass}</span>${['Mac', 'Apple Watch', 'AirPods'].map(bubble).join('')}</div>`;
   // The heading, the line under it and any longer text are editable in

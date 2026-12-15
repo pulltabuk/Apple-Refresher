@@ -111,7 +111,9 @@ a { color: inherit; text-decoration: none; }
 .site-search-dropdown-empty { padding: 12px 14px; font-size: 13px; color: var(--text-secondary); }
 /* "All results": the last row of the list, kept in view while the rest
    scrolls, leading to the results page. */
-.site-search-dropdown a.site-search-all { position: sticky; bottom: 0; margin-top: 4px; border-top: 1px solid var(--border); background: #fff; font-weight: 700; color: var(--accent-dark); }
+/* (z-index: the rows' icons are lifted a layer by .placeholder-icon, and
+   would otherwise show through this row as they scroll under it.) */
+.site-search-dropdown a.site-search-all { position: sticky; bottom: 0; z-index: 2; margin-top: 4px; border-top: 1px solid var(--border); background: #fff; font-weight: 700; color: var(--accent-dark); }
 .site-search-dropdown a.site-search-all:hover, .site-search-dropdown a.site-search-all.is-active { background: var(--accent-bg); }
 .site-search-all-icon { display: inline-grid; place-items: center; width: 26px; height: 26px; margin: -2px; border-radius: 50%; flex-shrink: 0; background: var(--accent); color: #fff; }
 /* (.site-search svg greys every drawing in the search box; this one is white.) */
@@ -121,12 +123,12 @@ a { color: inherit; text-decoration: none; }
 .site-search-all .site-search-note { flex-shrink: 0; font-weight: 500; }
 
 /* The search results page. */
-.search-page { max-width: 760px; }
+.search-page { max-width: none; }
 /* Its top panel: the picture, the heading, the line under it and the
    search box, on the site's warm tint. */
-.search-hero { margin: 0.5rem 0 1.25rem; padding: 26px 24px 24px; border: 1px solid #f0d9c4; border-radius: 22px; background: radial-gradient(120% 140% at 50% 0%, #fff6ea 0%, #fdebd6 55%, #f9dcc0 100%); text-align: center; }
-.search-hero h1 { margin: 14px 0 4px; }
-.search-hero .page-intro { max-width: 520px; margin: 0 auto; font-size: 15px; color: var(--text); }
+.search-hero { margin: 0.5rem 0 1.25rem; padding: 20px 24px 22px; border: 1px solid #f0d9c4; border-radius: 22px; background: radial-gradient(120% 140% at 50% 0%, #fff6ea 0%, #fdebd6 55%, #f9dcc0 100%); text-align: center; }
+.search-hero h1 { margin: 10px 0 2px; }
+.search-hero .page-intro { max-width: 760px; margin: 0 auto; font-size: 15px; color: var(--text); }
 .search-hero-art { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .search-hero-bubble { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0; background: #fff; color: var(--accent-dark); box-shadow: 0 3px 10px rgba(125, 42, 74, 0.12); }
 .search-hero-bubble svg { width: 24px; height: 24px; }
@@ -136,7 +138,7 @@ a { color: inherit; text-decoration: none; }
 .search-hero-bubble:nth-child(2), .search-hero-bubble:nth-child(6) { width: 40px; height: 40px; opacity: 0.92; }
 .search-hero-bubble--glass { width: 76px; height: 76px; margin: 0 4px; background: linear-gradient(135deg, #f5b942 0%, #e8752c 35%, #c8432f 65%, #7d2a4a 100%); color: #fff; box-shadow: 0 8px 22px rgba(200, 67, 47, 0.35); }
 .search-hero-bubble--glass svg { width: 34px; height: 34px; }
-.search-hero .search-page-form { max-width: 560px; margin: 18px auto 0; }
+.search-hero .search-page-form { max-width: 640px; margin: 14px auto 0; }
 .search-hero .search-page-form .search-input { background: #fff; }
 @media (max-width: 480px) {
   .search-hero { padding: 20px 14px 18px; border-radius: 18px; }
@@ -163,6 +165,14 @@ a { color: inherit; text-decoration: none; }
 .search-page-row .placeholder-icon { width: 22px; height: 22px; flex-shrink: 0; }
 .search-page-label { min-width: 0; }
 .search-page-row .site-search-note { flex-shrink: 0; font-size: 12px; font-weight: 500; }
+/* On a wide screen the results run in two columns, so a long list is
+   half the scroll and a row's note stays near its name. */
+@media (min-width: 900px) {
+  .search-page-list { display: grid; grid-template-columns: 1fr 1fr; }
+  .search-page-row + .search-page-row { border-top: 0; }
+  .search-page-row:nth-child(n + 3) { border-top: 1px solid var(--border); }
+  .search-page-row:nth-child(odd) { border-right: 1px solid var(--border); }
+}
 .site-search-dropdown-near { padding: 10px 14px 4px; font-size: 13px; color: var(--text-secondary); }
 
 .site-footer-bg { background: var(--accent-bg); border-top: 1px solid var(--border); }
