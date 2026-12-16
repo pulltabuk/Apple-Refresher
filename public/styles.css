@@ -1532,6 +1532,14 @@ label.admin-btn { cursor: pointer; color: #fff; }
 .admin-hint { font-size: 13px; color: var(--text-secondary); margin: 4px 0 0; line-height: 1.5; }
 
 .richtext-toolbar { display: flex; gap: 6px; }
+/* The bar the link button opens under the toolbar, to paste an address into. */
+.richtext-linkbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; padding: 10px 12px; border: 1px solid #ecd4bb; border-radius: 10px; background: #fbf1e6; }
+.richtext-linkbar-input { flex: 1 1 260px; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: #fff; font: inherit; font-size: 14px; }
+.richtext-linkbar-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.richtext-linkbar button { height: 34px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.richtext-linkbar button.richtext-linkbar-add { border-color: var(--accent); background: var(--accent); color: #fff; }
+.richtext-linkbar-note { flex: 0 0 100%; margin: 2px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--text-secondary); }
+.richtext-linkbar-note--error { color: var(--overdue-text); font-weight: 600; }
 .richtext-toolbar button {
   min-width: 32px;
   height: 32px;

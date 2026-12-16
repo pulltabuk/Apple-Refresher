@@ -2562,6 +2562,17 @@
     return String(str == null ? '' : str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
+  // A link written the way notes apps and Claude write them,
+  // "[iPad Air (M3)](https://applesunset.com/products/ipad-air-m3/)",
+  // becomes a real link. Used wherever written text is shown, imported or
+  // saved, so the brackets never reach the page. Keep in step with
+  // mdLinksJS() in app.js.
+  function mdLinks(html) {
+    return String(html == null ? '' : html).replace(/\[([^\[\]<>]{1,200})\]\((https?:\/\/[^\s<>\"'()]+(?:\([^\s<>\"'()]*\)[^\s<>\"'()]*)*)\)/g, function (whole, words, url) {
+      return '<a href="' + url + '">' + words + '</a>';
+    });
+  }
+
   // The Facts page: every fact published to the homepage, newest first.
   // Product "Did you know?" notes stay on their product pages.
   // A published fact is fixed text, so one that states a site statistic
@@ -4177,6 +4188,7 @@
     videoWithKind,
     videoLabelHtml,
     linkSite,
+    mdLinks,
     pressKind,
     pressRow,
     claudeTarget,

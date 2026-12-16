@@ -5946,37 +5946,122 @@
     });
   });
 
-  // Turns the selected words into a link; with nothing selected, the
-  // address itself goes in as the link text, so a link is never silently
-  // lost.
-  function insertLink(editor, url) {
-    editor.focus();
+  // What was typed as a link's address, as a full web address: "https://"
+  // is added when it was left off, and "/products/…" becomes this site's
+  // own page. Empty when it isn't an address at all.
+  function linkAddress(raw) {
+    let url = String(raw || '').trim();
+    if (!url || /\s/.test(url)) return '';
+    if (url.charAt(0) === '/') url = window.location.origin + url;
+    else if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+    try {
+      const parsed = new URL(url);
+      return /^https?:$/.test(parsed.protocol) && parsed.hostname.indexOf('.') > 0 ? parsed.href : '';
+    } catch (e) { return ''; }
+  }
+
+  // Turns the highlighted words into a link (range is where the
+  // highlight was when the link button was pressed); with nothing
+  // highlighted, the address itself goes in as the link's words, so a
+  // link is never silently lost. Words already inside a link have that
+  // link's address changed instead.
+  function insertLink(editor, url, range) {
     const sel = window.getSelection();
-    const inside = sel && sel.rangeCount && editor.contains(sel.anchorNode);
-    if (inside && !sel.isCollapsed) {
-      document.execCommand('createLink', false, url);
-      return;
-    }
-    if (!inside) {
-      const range = document.createRange();
-      range.selectNodeContents(editor);
-      range.collapse(false);
+    const linkAt = (node) => {
+      for (let n = node; n && n !== editor; n = n.parentNode) if (n.nodeType === 1 && n.tagName === 'A') return n;
+      return null;
+    };
+    const done = (a) => {
+      editor.focus();
+      if (a) {
+        const after = document.createRange();
+        after.setStartAfter(a);
+        after.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(after);
+      }
+      editor.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    if (range && !editor.contains(range.commonAncestorContainer)) range = null;
+    const existing = range ? linkAt(range.startContainer) || linkAt(range.endContainer) : null;
+    if (existing) { existing.setAttribute('href', url); return done(existing); }
+    if (range && !range.collapsed) {
+      // Put the highlight back (asking for the address moved it), let the
+      // browser make the link, and build it by hand if that did nothing.
+      editor.focus();
       sel.removeAllRanges();
       sel.addRange(range);
+      const before = editor.querySelectorAll('a[href]').length;
+      try { document.execCommand('createLink', false, url); } catch (e) { /* built by hand below */ }
+      if (editor.querySelectorAll('a[href]').length > before) return done(null);
+      const a = document.createElement('a');
+      a.href = url;
+      a.appendChild(range.extractContents());
+      a.querySelectorAll('a').forEach((inner) => inner.replaceWith.apply(inner, Array.from(inner.childNodes)));
+      range.insertNode(a);
+      return done(a);
+    }
+    if (!range) {
+      range = document.createRange();
+      range.selectNodeContents(editor.lastElementChild && editor.lastElementChild.tagName === 'P' ? editor.lastElementChild : editor);
+      range.collapse(false);
     }
     const a = document.createElement('a');
     a.href = url;
     a.textContent = url;
-    document.execCommand('insertHTML', false, a.outerHTML + '&nbsp;');
+    range.insertNode(a);
+    a.after(document.createTextNode('\u00a0'));
+    done(a);
+  }
+
+  // The link button opens a small bar under the toolbar to paste the
+  // address into. (It used to ask in the browser's own pop-up box, which
+  // a browser can switch off for a page, leaving the button doing
+  // nothing; the highlight could also be lost while the box was open.)
+  function askForLink(btn, editor) {
+    const toolbar = btn.closest('.richtext-toolbar');
+    const wasOpen = toolbar.nextElementSibling && toolbar.nextElementSibling.classList.contains('richtext-linkbar') ? toolbar.nextElementSibling : null;
+    if (wasOpen) { wasOpen.remove(); return; }
+    const sel = window.getSelection();
+    const range = sel && sel.rangeCount && editor.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
+    const words = range && !range.collapsed ? range.toString().replace(/\s+/g, ' ').trim() : '';
+    const bar = document.createElement('div');
+    bar.className = 'richtext-linkbar';
+    bar.innerHTML = '<input type="text" inputmode="url" class="richtext-linkbar-input" placeholder="Paste the link address, e.g. https://applesunset.com/products/ipad-air-m3/" aria-label="Link address" autocomplete="off" autocapitalize="off" spellcheck="false">' +
+      '<button type="button" class="richtext-linkbar-add">Add link</button>' +
+      '<button type="button" class="richtext-linkbar-cancel">Cancel</button>' +
+      '<p class="richtext-linkbar-note"></p>';
+    const input = bar.querySelector('input');
+    const note = bar.querySelector('.richtext-linkbar-note');
+    note.textContent = words
+      ? 'Linking the words: \u201c' + (words.length > 60 ? words.slice(0, 58).trim() + '\u2026' : words) + '\u201d'
+      : 'No words are highlighted, so the address itself will be shown as the link. To link some words, highlight them first, then press the link button.';
+    const close = () => bar.remove();
+    const add = () => {
+      const url = linkAddress(input.value);
+      if (!url) {
+        note.textContent = 'That doesn\u2019t look like a web address. Paste the full address, e.g. https://applesunset.com/products/ipad-air-m3/';
+        note.classList.add('richtext-linkbar-note--error');
+        input.focus();
+        return;
+      }
+      close();
+      insertLink(editor, url, range);
+    };
+    bar.querySelector('.richtext-linkbar-add').addEventListener('click', add);
+    bar.querySelector('.richtext-linkbar-cancel').addEventListener('click', () => { close(); editor.focus(); });
+    input.addEventListener('keydown', (e) => {
+      // Enter adds the link rather than saving the whole form.
+      if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); add(); }
+      else if (e.key === 'Escape') { e.preventDefault(); close(); editor.focus(); }
+    });
+    toolbar.insertAdjacentElement('afterend', bar);
+    input.focus();
   }
 
   const richtextLinkBtn = document.getElementById('richtext-link-btn');
   richtextLinkBtn.addEventListener('mousedown', (e) => e.preventDefault());
-  richtextLinkBtn.addEventListener('click', () => {
-    const url = window.prompt('Link URL (include https://)');
-    if (!url) return;
-    insertLink(richTextEditor, url.trim());
-  });
+  richtextLinkBtn.addEventListener('click', () => askForLink(richtextLinkBtn, richTextEditor));
 
   function extractParagraphs(root) {
     const paragraphs = [];
@@ -6158,7 +6243,7 @@
     document.getElementById('apple_url_unavailable').checked = !!p.apple_url_unavailable;
     document.getElementById('specs_url').value = p.specs_url || '';
     document.getElementById('specs_url_unavailable').checked = !!p.specs_url_unavailable;
-    document.getElementById('rumor_note_editor').innerHTML = p.rumor_note || '';
+    document.getElementById('rumor_note_editor').innerHTML = window.FactsKit.mdLinks(p.rumor_note || '');
     updateFeaturedSlotOptions(p.id || null);
     document.getElementById('in_countdown').checked = !!p.in_countdown;
     loadedInCountdown = !!p.in_countdown;
@@ -6166,7 +6251,7 @@
     loadedReleaseTime = p.release_time || null;
     setPreorderTimeFields(p.preorder_time || null);
     loadedPreorderTime = p.preorder_time || null;
-    document.getElementById('did_you_know_editor').innerHTML = p.did_you_know || '';
+    document.getElementById('did_you_know_editor').innerHTML = window.FactsKit.mdLinks(p.did_you_know || '');
     updateDidYouKnowCount();
     loadedFactText = (document.getElementById('did_you_know_editor').textContent || '').trim();
     factDateTouched = false;
@@ -6417,8 +6502,8 @@
     // As HTML first: paragraphs given one by one (or split at blank
     // lines) are wrapped; text that already has paragraphs is taken as is.
     const html = Array.isArray(v) || !/<(p|ul|ol)\b/i.test(String(v))
-      ? (Array.isArray(v) ? v : String(v).split(/\n\s*\n/)).map((t) => String(t == null ? '' : t).trim()).filter(Boolean).map((t) => '<p>' + bold(t) + '</p>').join('')
-      : bold(v);
+      ? (Array.isArray(v) ? v : String(v).split(/\n\s*\n/)).map((t) => String(t == null ? '' : t).trim()).filter(Boolean).map((t) => '<p>' + window.FactsKit.mdLinks(bold(t)) + '</p>').join('')
+      : window.FactsKit.mdLinks(bold(v));
     // Then only what the editor makes itself is kept.
     const doc = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html');
     const keep = { P: 'p', STRONG: 'strong', B: 'strong', EM: 'em', I: 'em', BR: 'br', UL: 'ul', OL: 'ol', LI: 'li', A: 'a' };
@@ -7107,12 +7192,12 @@
         icon_url: currentIconUrl,
         original_launch_date: originalLaunchDate,
         rumor_note: (function () {
-          const html = document.getElementById('rumor_note_editor').innerHTML.trim();
+          const html = window.FactsKit.mdLinks(document.getElementById('rumor_note_editor').innerHTML.trim());
           return html && html !== '<br>' ? html : null;
         })(),
         featured: document.getElementById('featured_slot').value !== '0',
         in_countdown: document.getElementById('in_countdown').checked,
-        did_you_know: (() => { const h = document.getElementById('did_you_know_editor').innerHTML.trim(); return h && h !== '<br>' ? h : null; })(),
+        did_you_know: (() => { const h = window.FactsKit.mdLinks(document.getElementById('did_you_know_editor').innerHTML.trim()); return h && h !== '<br>' ? h : null; })(),
         days_basis: document.querySelector('input[name="days_basis"]:checked').value,
         is_new_launch: document.getElementById('previous_model').value === NEW_LINE,
         previous_model: previousModelSlug(),
@@ -8743,11 +8828,7 @@
 
   document.querySelectorAll('.richtext-toolbar [data-link-for]').forEach((btn) => {
     btn.addEventListener('mousedown', (e) => e.preventDefault());
-    btn.addEventListener('click', () => {
-      const url = window.prompt('Link URL (include https://)');
-      if (!url) return;
-      insertLink(document.getElementById(btn.getAttribute('data-link-for')), url.trim());
-    });
+    btn.addEventListener('click', () => askForLink(btn, document.getElementById(btn.getAttribute('data-link-for'))));
   });
 
   if (pagetextForm) {
