@@ -5832,3 +5832,32 @@ h2.tone-h { font-size: clamp(21px, 2.6vw, 28px); }
   .product-top--no-media .days-hero-status { flex: 0 0 auto; align-self: center; margin-right: 6px; }
   .product-top--no-media .days-hero--fresh::after, .product-top--no-media .days-hero--aging::after, .product-top--no-media .days-hero--overdue::after { right: -60px; top: -150px; }
 }
+
+/* The Discontinued tile, in step with the "days since refresh" tile:
+   "Discontinued" as a small label with a dot, the date heavier, a soft
+   stone fade with a thin line, and the same pale sun, here low in the
+   corner as if it has set. The last of a line keeps its black half; the
+   treatment goes on the grey half beside it. Still flat: no shadows. */
+.days-hero--discontinued { border: 1px solid #cdcac2; background: linear-gradient(165deg, #f2f1ed 0%, #e6e5e1 50%, #d5d2ca 100%); color: #3d3b36; }
+.days-hero--discontinued:not(.days-hero--end), .days-hero--end .days-hero-main { position: relative; overflow: hidden; isolation: isolate; }
+.days-hero--discontinued:not(.days-hero--end)::after, .days-hero--end .days-hero-main::after {
+  content: ""; position: absolute; z-index: -1; right: -70px; bottom: -190px; width: 320px; height: 320px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.66) 0 30%, rgba(255, 255, 255, 0.42) 30% 48%, rgba(255, 255, 255, 0.25) 48% 66%, rgba(255, 255, 255, 0.12) 66% 84%, transparent 84%);
+}
+.days-hero--discontinued .days-hero-label { align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px 5px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.75); font-size: 12px; font-weight: 800; line-height: 1.2; letter-spacing: 0.09em; }
+.days-hero--discontinued .days-hero-label::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: #8a877f; }
+.days-hero--discontinued .days-hero-soon { font-weight: 900; letter-spacing: -0.03em; color: #26251f; }
+.days-hero--discontinued .days-hero-caption { opacity: 1; font-weight: 600; }
+@media (min-width: 700px) {
+  .product-top--no-media .days-hero--discontinued:not(.days-hero--end) { align-items: center; }
+  .product-top--no-media .days-hero--discontinued:not(.days-hero--end) .days-hero-label { align-self: center; }
+  .product-top--no-media .days-hero--discontinued .days-hero-soon { font-size: 30px; }
+}
+/* Beside a video the tile is tall: the label at the top, the date and
+   how long it was on sale at the bottom. */
+@media (min-width: 761px) {
+  .product-top--video .days-hero--discontinued:not(.days-hero--end) { justify-content: flex-end; }
+  .product-top--video .days-hero--discontinued:not(.days-hero--end) .days-hero-label { margin-bottom: auto; }
+  .product-top--video .days-hero--discontinued:not(.days-hero--end) .days-hero-soon { font-size: 44px; line-height: 1.05; }
+  .product-top--video .days-hero--discontinued:not(.days-hero--end)::after { right: -120px; bottom: -150px; width: 380px; height: 380px; }
+}
