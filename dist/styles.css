@@ -5792,3 +5792,43 @@ h2.tone-h { font-size: clamp(21px, 2.6vw, 28px); }
    in place of pink: the tile on a product page and the badges in lists.
    (Admin warnings keep --overdue-bg.) */
 .days-hero--overdue, .badge--overdue, .prow-status--overdue { background: var(--tile-chip); color: #501d0a; }
+
+/* The "days since refresh" tile, made more of. Its status leads it as a
+   small label; the count is heavier with its words in spaced capitals;
+   the bar is thicker, in the sunset's colours, with a white tick where
+   the usual gap ended once a product has run past it; and a pale sun
+   sits in the corner of the tile. Still flat: no shadows. */
+.days-hero--fresh, .days-hero--aging, .days-hero--overdue { position: relative; overflow: hidden; isolation: isolate; border: 1px solid transparent; }
+.days-hero--aging { border-color: var(--tile-line); background: linear-gradient(165deg, #fdeee0 0%, #fbe2cd 50%, #f8d2b1 100%); }
+.days-hero--overdue { border-color: #e3a877; background: linear-gradient(165deg, #fbdcc0 0%, #f6cfab 50%, #f1b888 100%); }
+.days-hero--fresh { border-color: #c5ddb0; background: linear-gradient(165deg, #f3f9ea 0%, #eaf3de 50%, #d6e9c1 100%); }
+.days-hero--fresh::after, .days-hero--aging::after, .days-hero--overdue::after {
+  content: ""; position: absolute; z-index: -1; right: -110px; top: -120px; width: 320px; height: 320px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.62) 0 30%, rgba(255, 255, 255, 0.38) 30% 48%, rgba(255, 255, 255, 0.22) 48% 66%, rgba(255, 255, 255, 0.11) 66% 84%, transparent 84%);
+}
+.days-hero-status { align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px 5px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.72); font-size: 12px; font-weight: 800; line-height: 1.2; letter-spacing: 0.09em; text-transform: uppercase; }
+.days-hero-status::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.days-hero--fresh .days-hero-status::before { background: #3fa52a; }
+.days-hero--aging .days-hero-status::before { background: #e8752c; }
+.days-hero--overdue .days-hero-status::before { background: #c8432f; }
+.days-hero--fresh .days-hero-number, .days-hero--aging .days-hero-number, .days-hero--overdue .days-hero-number { font-weight: 900; letter-spacing: -0.035em; }
+.days-hero-unit { font-size: 13px; font-weight: 800; line-height: 1.3; letter-spacing: 0.09em; text-transform: uppercase; }
+.days-hero--fresh .days-hero-track, .days-hero--aging .days-hero-track, .days-hero--overdue .days-hero-track { height: 10px; background: rgba(255, 255, 255, 0.7); }
+.days-hero--fresh .days-hero-fill { opacity: 1; background: linear-gradient(90deg, #8fd65d, #3fa52a); }
+.days-hero--aging .days-hero-fill, .days-hero--overdue .days-hero-fill { opacity: 1; background: linear-gradient(90deg, #f5b942, #e8752c); }
+.days-hero-track.is-over .days-hero-fill { opacity: 1; background: linear-gradient(90deg, #f5b942 0%, #e8752c calc(var(--usual, 100%) - 2px), #fff calc(var(--usual, 100%) - 2px), #fff calc(var(--usual, 100%) + 2px), #c8432f calc(var(--usual, 100%) + 2px), #9a2c33 100%); }
+.days-hero--fresh .days-hero-caption, .days-hero--aging .days-hero-caption, .days-hero--overdue .days-hero-caption { opacity: 1; font-weight: 600; }
+/* Beside a video the tile is tall: the label sits at the top and the
+   count, bar and caption at the bottom, with the sun between them. */
+@media (min-width: 761px) {
+  .product-top--video .days-hero--fresh, .product-top--video .days-hero--aging, .product-top--video .days-hero--overdue { justify-content: flex-end; }
+  .product-top--video .days-hero-status { margin-bottom: auto; }
+  .product-top--video .days-hero--fresh .days-hero-number, .product-top--video .days-hero--aging .days-hero-number, .product-top--video .days-hero--overdue .days-hero-number { font-size: 76px; }
+  .product-top--video .days-hero-unit { font-size: 14px; }
+  .product-top--video .days-hero--fresh::after, .product-top--video .days-hero--aging::after, .product-top--video .days-hero--overdue::after { right: -120px; top: -90px; width: 380px; height: 380px; }
+}
+/* Without a video the tile is a wide strip: the label takes the first line. */
+@media (min-width: 700px) {
+  .product-top--no-media .days-hero-status { flex: 0 0 auto; align-self: center; margin-right: 6px; }
+  .product-top--no-media .days-hero--fresh::after, .product-top--no-media .days-hero--aging::after, .product-top--no-media .days-hero--overdue::after { right: -60px; top: -150px; }
+}

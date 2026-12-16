@@ -3806,7 +3806,10 @@ function heroStatHtml(product, statusInfo, cycleDays, endOfLine, allProducts) {
     const caption = over
       ? `${plural(info.days - gap, 'day', 'days')} past ${whose} ${plural(gap, 'day', 'days')} between updates`
       : `about ${plural(gap - info.days, 'day', 'days')} until ${whose} ${plural(gap, 'day', 'days')} between updates`;
-    bar = `<span class="days-hero-track" role="img" aria-label="${escapeHtml(caption)}"><span class="days-hero-fill${over ? ' is-over' : ''}" style="width:${pct}%"></span></span>
+    // Past its usual gap, the bar is the whole wait so far: --usual marks
+    // where the usual gap ended, and everything after it is the overrun.
+    const usual = over ? ` style="--usual:${Math.max(4, Math.min(96, Math.round((gap / info.days) * 100)))}%"` : '';
+    bar = `<span class="days-hero-track${over ? ' is-over' : ''}" role="img" aria-label="${escapeHtml(caption)}"${usual}><span class="days-hero-fill${over ? ' is-over' : ''}" style="width:${pct}%"></span></span>
       <span class="days-hero-caption">${caption}</span>`;
   }
   // Nothing to measure against: say so plainly rather than leave the box
@@ -3824,7 +3827,9 @@ function heroStatHtml(product, statusInfo, cycleDays, endOfLine, allProducts) {
   }
   // One release has never been refreshed: its days count from release.
   const suffix = info.suffix === 'since refresh' && (product.line_history || product.refresh_history || []).length <= 1 ? 'since release' : info.suffix;
-  return `<p class="days-hero days-hero--${statusInfo.status}"><span class="days-hero-number">${info.days}</span> ${info.days === 1 ? 'day' : 'days'} ${suffix}${bar}</p>`;
+  // Its status in words leads the tile (the same words as the lists).
+  const statusLabel = ROW_STATUS_LABELS[statusInfo.status];
+  return `<p class="days-hero days-hero--${statusInfo.status}">${statusLabel ? `<span class="days-hero-status">${statusLabel}</span>` : ''}<span class="days-hero-number">${info.days}</span> <span class="days-hero-unit">${info.days === 1 ? 'day' : 'days'} ${suffix}</span>${bar}</p>`;
 }
 
 // A Wikipedia link is named after the article it opens: Wikipedia often

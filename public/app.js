@@ -1664,7 +1664,8 @@
       var caption = over
         ? pluralJS(info.days - gap, 'day', 'days') + ' past ' + whose + ' ' + pluralJS(gap, 'day', 'days') + ' between updates'
         : 'about ' + pluralJS(gap - info.days, 'day', 'days') + ' until ' + whose + ' ' + pluralJS(gap, 'day', 'days') + ' between updates';
-      bar = '<span class="days-hero-track" role="img" aria-label="' + escapeHtmlJS(caption) + '">' +
+      var usual = over ? ' style="--usual:' + Math.max(4, Math.min(96, Math.round((gap / info.days) * 100))) + '%"' : '';
+      bar = '<span class="days-hero-track' + (over ? ' is-over' : '') + '" role="img" aria-label="' + escapeHtmlJS(caption) + '"' + usual + '>' +
         '<span class="days-hero-fill' + (over ? ' is-over' : '') + '" style="width:' + pct + '%"></span></span>' +
         '<span class="days-hero-caption">' + caption + '</span>';
     }
@@ -1676,7 +1677,8 @@
       bar = '<span class="days-hero-caption">' + text + '</span>';
     }
     var suffix = info.suffix === 'since refresh' && (product.line_history || product.refresh_history || []).length <= 1 ? 'since release' : info.suffix;
-    return '<p class="days-hero days-hero--' + statusInfo.status + '"><span class="days-hero-number">' + info.days + '</span> ' + (info.days === 1 ? 'day' : 'days') + ' ' + suffix + bar + '</p>';
+    var statusLabel = ROW_STATUS_LABELS_JS[statusInfo.status];
+    return '<p class="days-hero days-hero--' + statusInfo.status + '">' + (statusLabel ? '<span class="days-hero-status">' + statusLabel + '</span>' : '') + '<span class="days-hero-number">' + info.days + '</span> <span class="days-hero-unit">' + (info.days === 1 ? 'day' : 'days') + ' ' + suffix + '</span>' + bar + '</p>';
   }
 
   // Must stay in step with relatedProductsHtml() in src/templates.js.
