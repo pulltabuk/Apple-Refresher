@@ -8,7 +8,7 @@
 
   --fresh-bg: #eaf3de;
   --fresh-text: #173404;
-  --aging-bg: #faeeda;
+  --aging-bg: #fbe2cd;
   --aging-text: #412402;
   --overdue-bg: #fcebeb;
   --overdue-text: #501313;
@@ -5770,3 +5770,20 @@ h2.tone-h { font-size: clamp(21px, 2.6vw, 28px); }
   #fact-section .fact-subject { flex: 1 1 0; align-self: center; margin-top: 0; }
   #fact-section .fact-text, #fact-section .fact-label + .fact-text { margin-top: 12px; }
 }
+
+/* Filled tiles in a faded orange rather than cream, so they read as part
+   of the site's own colour: the "days since refresh" tile and Aging
+   badges (--aging-bg, above), the live bar, the Did you know? tile, the
+   search panel, and the label under a video that Apple didn't make
+   (burnt orange, like the header, in place of yellow and black). */
+:root { --tile-fill: #fbe2cd; --tile-line: #efc6a2; --tile-chip: #f6cfab; --burnt: #a3420b; }
+.live-bar { background: var(--tile-fill); border-color: var(--tile-line); }
+.live-bar strong { background: var(--tile-chip); }
+.live-bar a:hover strong { background: #f1c299; }
+.live-bar a.live-bar-sep::after { background: #dfa978; }
+.live-bar a.live-bar-latest { border-top-color: var(--tile-line); }
+#fact-section .fact-box { background: var(--tile-fill); border-color: var(--tile-line); }
+.search-hero { background: var(--tile-fill); border-color: var(--tile-line); }
+.video-label--independent { background: var(--tile-fill); border-color: #e3a877; color: #7a2f14; }
+.video-label--independent .video-label-pill { background: var(--burnt); color: #fff; }
+.video-label--independent .video-label-pill::before { background: #fff; color: var(--burnt); }
