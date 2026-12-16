@@ -5656,3 +5656,25 @@ html.admin-embed main { max-width: none; margin: 0; padding: 0 1px 6px; }
 .x-card-fields.is-news label[for="x-card-title"], .x-card-fields.is-news #x-card-title, .x-card-fields.is-news .x-icon-box, .x-card-fields.is-news .x-format { display: none; }
 .x-card-photo-thumb[hidden], .x-card-photo .checkbox-label[hidden] { display: none; }
 .x-card-photo .admin-hint { flex: 1 1 220px; margin: 0; }
+
+/* --- Two-tone capital headings ---------------------------------------
+   Page and section headings in heavy capitals: navy, with the last word
+   or two in burnt orange (.tone-2) and a full stop to finish. A product
+   or family name inside one keeps Apple's own lettering (.tone-name),
+   and a heading that is only a name (.tone-plain) takes the weight and
+   colour without the capitals. The words are split by twoTone() in
+   src/templates.js and twoToneJS() in app.js. */
+.tone-h { text-transform: uppercase; font-weight: 900; letter-spacing: -0.02em; line-height: 1.04; color: var(--navy); text-wrap: balance; }
+.tone-h .tone-2 { color: var(--accent); }
+.tone-h .tone-name { text-transform: none; }
+h1.tone-h { font-size: clamp(34px, 5.2vw, 54px); }
+h2.tone-h { font-size: clamp(21px, 2.6vw, 28px); }
+:where(h1.tone-h) { margin: 0.3em 0 0.32em; }
+.tone-plain { font-weight: 800; letter-spacing: -0.02em; color: var(--navy); }
+/* The small spaced-out label above a page's main heading. */
+.page-eyebrow { margin: 1.1rem 0 6px; font-size: 13px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-secondary); }
+.page-eyebrow + h1.tone-h, .page-eyebrow + .page-header-row h1.tone-h { margin-top: 0; }
+.page-header-row h1.tone-h { margin-bottom: 0.2em; }
+@media (max-width: 640px) {
+  .page-eyebrow { font-size: 12px; letter-spacing: 0.08em; }
+}

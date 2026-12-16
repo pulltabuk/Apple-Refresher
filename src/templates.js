@@ -416,7 +416,7 @@ function generationsSectionHtml(product) {
     <td data-label="Time on market">${onMarket}</td>
   </tr>`;
   }).join('\n');
-  return `<h2>Generations</h2>
+  return `<h2 class="tone-h">${twoTone('Generations')}</h2>
   <div class="generations-table-wrap">
   <table class="generations-table">
     <thead><tr><th>Generation</th>${showAnnounced ? '<th>Announced</th>' : ''}<th>Released</th><th>Time on market</th></tr></thead>
@@ -442,7 +442,7 @@ function normaliseGroupKey(value) {
 // timeline shows. A catch-all "Other" family keeps the plain heading.
 function releaseHistoryHeading(name) {
   const n = String(name || '').trim();
-  return !n || n.toLowerCase() === 'other' ? 'Release history' : `${escapeHtml(n)} release history`;
+  return !n || n.toLowerCase() === 'other' ? twoTone('Release history') : `${toneName(escapeHtml(n))} release history.`;
 }
 
 // The product a family ended with: marked "last of the line" in the
@@ -800,6 +800,32 @@ function daysBetween(a, b) {
 // The heading, the line under it and the intro are all editable in
 // admin. Anything left blank falls back to the built-in wording, so a
 // page is never left without a heading.
+// Two-tone capital headings: a page or section heading is set in heavy
+// capitals (.tone-h), with its last word or two in the accent colour
+// (.tone-2) and a full stop to finish. `escaped` is text that has
+// already been escaped. Keep in step with twoToneJS() in public/app.js.
+function twoTone(escaped) {
+  const words = String(escaped || '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return '';
+  const last = words[words.length - 1];
+  const stop = /[.?!:]$/.test(last) ? '' : '.';
+  if (words.length === 1) return stop ? `${last}<span class="tone-2">.</span>` : last;
+  const shortLast = last.replace(/&[a-z0-9#]+;/gi, 'x').replace(/[.?!:]$/, '').length <= 3;
+  const take = words.length >= 4 || (words.length === 3 && shortLast) ? 2 : 1;
+  return `${words.slice(0, -take).join(' ')} <span class="tone-2">${words.slice(-take).join(' ')}${stop}</span>`;
+}
+
+// A product or family name inside a capital heading keeps Apple's own
+// lettering (iPhone, never IPHONE) and takes the accent colour.
+function toneName(escapedName) {
+  return `<span class="tone-2 tone-name">${escapedName}</span>`;
+}
+
+// The small spaced-out label above a page's main heading.
+function pageEyebrow(text) {
+  return `<p class="page-eyebrow">${escapeHtml(text)}</p>`;
+}
+
 function pageHeading(pageContent, fallback) {
   const custom = pageContent && pageContent.heading && pageContent.heading.trim();
   return escapeHtml(custom || fallback);
@@ -821,7 +847,7 @@ function notFoundPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
   const body = `
 <script>(function(){var a=location.pathname.split('/');if(a[1]==='c'&&/^[0-9a-z]{1,16}$/i.test(a[2]||'')){var p='/'+a.slice(3).join('/');if(!/^[A-Za-z0-9._~/-]*$/.test(p)||p.indexOf('//')===0)p='/';location.replace(p);}})();</script>
 <div class="not-found">
-  <h1>That page has gone</h1>
+  <h1 class="tone-h">${twoTone('That page has gone')}</h1>
   <p class="page-intro">The product may have been renamed or merged into another line. These will get you back on track.</p>
   <p class="not-found-links">
     <a class="intro-cta" href="/products/">All products</a>
@@ -1210,7 +1236,7 @@ function contactPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
   // most bots without putting a puzzle in front of real people.
   const body = `<nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li class="crumb-sep" aria-hidden="true">&rsaquo;</li><li aria-current="page">Contact</li></ol></nav>
 
-  <h1>Get in touch</h1>
+  <h1 class="tone-h">${twoTone('Get in touch')}</h1>
   <p class="page-intro">Spotted something wrong, know a date we have missed, or want to suggest a product? Send us a note and we will read every one.</p>
   <p class="contact-email-line">Prefer email? Write to <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>.</p>
 
@@ -1267,7 +1293,7 @@ function contactPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
 }
 
 function contactThanksPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
-  const body = `<h1>Thanks, that has been sent</h1>
+  const body = `<h1 class="tone-h">${twoTone('Thanks, that has been sent')}</h1>
   <p class="page-intro">We read everything that comes in. If your note needs a reply, we will get back to you by email.</p>
   <p><a class="intro-cta" href="/products/">Back to all products</a></p>`;
   return shell({
@@ -1296,7 +1322,7 @@ function searchPage({ pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
   // the admin (Page text, "Search page"), like the other pages'.
   const body = `<section class="search-hero">
     ${art}
-    <h1>${pageHeading(pageContent, 'Search')}</h1>
+    <h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Search'))}</h1>
     ${pageStandardLine(pageContent, `<p class="page-intro">Find any Apple product, family, Apple Event or photo album on Apple Sunset.</p>`)}
     <form class="search-page-form" id="search-page-form" action="/search/" method="get" role="search">
       <input type="search" id="search-page-input" name="q" class="search-input" placeholder="Search products, events and photos" aria-label="Search the site" autocomplete="off">
@@ -1324,9 +1350,9 @@ function searchPage({ pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
 // points here as its licence, which Google Images asks for.
 function photoLicencePage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
   const mailto = `mailto:infoswiper@yahoo.com?subject=${encodeURIComponent('Can I use a photo from Apple Sunset?')}`;
-  const body = `<h1>Photo licence</h1>
+  const body = `<h1 class="tone-h">${twoTone('Photo licence')}</h1>
   <p class="page-intro">Every photo in the <a href="/gallery/">Apple Sunset gallery</a> was taken by Apple Sunset and is protected by copyright. All rights are reserved.</p>
-  <h2>Using a photo</h2>
+  <h2 class="tone-h">${twoTone('Using a photo')}</h2>
   <p>You are welcome to link to any photo page. To use a photo anywhere else, such as on a website, in an article or on social media, please ask first. Most requests are happily agreed, usually with a credit to Apple Sunset and a link back.</p>
   <p><a class="intro-cta" href="${mailto}">Request to use a photo</a></p>
   <p>Please include a link to the photo and say where and how you would like to use it. You can also get in touch through the <a href="/contact/">contact page</a>.</p>`;
@@ -1771,7 +1797,7 @@ function galleryPhotoPage({ photo, prevPhoto, nextPhoto, siteUrl, supabaseUrl, s
 <article class="gallery-photo-page">
   <div class="gallery-photo-header">
     <div class="page-header-row">
-      <h1>${escapeHtml(displayName)}</h1>
+      <h1 class="tone-plain">${escapeHtml(displayName)}</h1>
       <a class="admin-edit-link" data-admin-href="/admin/?editPhoto=${photo.id}" data-admin-label="Edit" style="display:none;"></a>
     </div>
     ${photo.date_taken ? `<p class="gallery-photo-date">${formatDate(photo.date_taken)}</p>` : ''}
@@ -1839,8 +1865,9 @@ function galleryPhotoPage({ photo, prevPhoto, nextPhoto, siteUrl, supabaseUrl, s
 function galleryPage({ photos, pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
   const body = photos.length
     ? `
+${pageEyebrow('Photos / Stores and products')}
 <div class="page-header-row">
-  <h1>${pageHeading(pageContent, 'Gallery')}</h1>
+  <h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Gallery'))}</h1>
   <a class="admin-edit-link" data-admin-href="/admin/" data-admin-label="Admin" style="display:none;"></a>
 </div>
 ${pageStandardLine(pageContent, `<p class="page-intro">Photos taken along the way, in Apple Stores and elsewhere.</p>`)}
@@ -1854,8 +1881,9 @@ ${pageIntroHtml(pageContent, siteUrl, 'intro')}
   ${photos.map(galleryPhotoCardHtml).join('\n')}
 </div>`
     : `
+${pageEyebrow('Photos / Stores and products')}
 <div class="page-header-row">
-  <h1>${pageHeading(pageContent, 'Gallery')}</h1>
+  <h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Gallery'))}</h1>
   <a class="admin-edit-link" data-admin-href="/admin/" data-admin-label="Admin" style="display:none;"></a>
 </div>
 <p class="page-intro">No photos yet.</p>`;
@@ -2122,14 +2150,14 @@ function eventDetailPage({ event, productsBySlug, siteUrl, supabaseUrl, supabase
   const body = `
 <article class="event-detail-page${tint ? '' : ' event-detail-page--orange'}"${tint ? ` style="${FactsKit.eventTintStyle(tint)}"` : ''}>
   <div class="page-header-row">
-    <h1>${escapeHtml(event.heading)}</h1>
+    <h1 class="tone-plain">${escapeHtml(event.heading)}</h1>
     <a class="admin-edit-link" data-admin-href="/admin/" data-admin-label="Admin" style="display:none;"></a>
   </div>
   ${eventDatePillsHtml(event)}
   ${FactsKit.eventCountdownHtml(event)}
   ${event.image_url ? cdnImgHtml(event.image_url, 1280, ' class="event-detail-image" alt=""') : ''}
   ${summaryHtml ? `<div class="page-copy event-summary">${summaryHtml}</div>` : ''}
-  ${productsList ? `<h2>What was announced</h2>${productsList}` : ''}
+  ${productsList ? `<h2 class="tone-h">${twoTone('What was announced')}</h2>${productsList}` : ''}
   ${event.event_url ? `<p><a class="intro-cta" href="${escapeHtml(event.event_url)}" target="_blank" rel="noopener">Watch on Apple's site</a></p>` : ''}
   <p><a href="/events/" class="gallery-nav-link">&larr; All Apple Events</a></p>
 </article>`;
@@ -2146,8 +2174,9 @@ function eventDetailPage({ event, productsBySlug, siteUrl, supabaseUrl, supabase
 
 function eventsPage({ events, productsBySlug, pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
   const body = `
+${pageEyebrow('Keynotes / Launches')}
 <div class="page-header-row">
-  <h1>${pageHeading(pageContent, 'Apple Events')}</h1>
+  <h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Apple Events'))}</h1>
   <a class="admin-edit-link" data-admin-href="/admin/" data-admin-label="Admin" style="display:none;"></a>
 </div>
 ${pageStandardLine(pageContent, `<p class="page-intro">A running record of every Apple Event announced here, and what was revealed at each one.</p>`)}
@@ -2185,7 +2214,7 @@ function factsArchiveHtml(months, skip) {
   if (!older.length) return '';
   const years = Array.from(new Set(older.map((m) => m.month.slice(0, 4))));
   return `<nav class="facts-archive" aria-labelledby="facts-archive-title">
-  <h2 class="facts-archive-title" id="facts-archive-title">Earlier facts</h2>
+  <h2 class="facts-archive-title tone-h" id="facts-archive-title">${twoTone('Earlier facts')}</h2>
   ${years.map((y) => `<div class="facts-archive-year"><a class="facts-archive-year-link" href="/facts/${y}/">${y}</a><ul class="facts-archive-months">${older.filter((m) => m.month.slice(0, 4) === y).map((m) => `<li><a href="/facts/${y}/${m.month.slice(5, 7)}/">${FACTS_MONTH_NAMES[Number(m.month.slice(5, 7)) - 1]} <span class="facts-archive-count">${m.count}</span></a></li>`).join('')}</ul></div>`).join('\n  ')}
 </nav>`;
 }
@@ -2193,8 +2222,9 @@ function factsArchiveHtml(months, skip) {
 function factsPage({ facts, products, todayKey, history, months, pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
   const inner = FactsKit.factsPageHtml(facts, products, { todayKey, history, recentMonths: FACTS_RECENT_MONTHS });
   const body = `
+${pageEyebrow('Did you know? / Apple history')}
 <div class="page-header-row">
-  <h1>${pageHeading(pageContent, 'Facts')}</h1>
+  <h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Facts'))}</h1>
   <a class="admin-edit-link" data-admin-href="/admin/" data-admin-label="Admin" style="display:none;"></a>
 </div>
 ${pageStandardLine(pageContent, `<p class="page-intro">Every &ldquo;Did you know?&rdquo; from the Apple Sunset homepage, newest first.</p>`)}
@@ -2229,7 +2259,7 @@ function factsMonthPage({ facts, products, todayKey, history, month, months, sit
   const name = factsMonthName(month);
   const body = `
 <nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li class="crumb-sep" aria-hidden="true">&rsaquo;</li><li><a href="/facts/">Facts</a></li><li class="crumb-sep" aria-hidden="true">&rsaquo;</li><li><a href="/facts/${month.slice(0, 4)}/">${month.slice(0, 4)}</a></li><li class="crumb-sep" aria-hidden="true">&rsaquo;</li><li aria-current="page">${FACTS_MONTH_NAMES[Number(month.slice(5, 7)) - 1]}</li></ol></nav>
-<h1>Facts from ${escapeHtml(name)}</h1>
+<h1 class="tone-h">${twoTone('Facts from ' + escapeHtml(name))}</h1>
 <p class="page-intro">Every &ldquo;Did you know?&rdquo; shown on the Apple Sunset homepage in ${escapeHtml(name)}, newest first.</p>
 <div class="controls-row facts-controls">
   <input type="search" id="facts-search" class="search-input" placeholder="Search these facts…" aria-label="Search facts">
@@ -2257,7 +2287,7 @@ function factsYearPage({ year, months, siteUrl, supabaseUrl, supabaseAnonKey }) 
   const at = years.indexOf(year);
   const body = `
 <nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li class="crumb-sep" aria-hidden="true">&rsaquo;</li><li><a href="/facts/">Facts</a></li><li class="crumb-sep" aria-hidden="true">&rsaquo;</li><li aria-current="page">${year}</li></ol></nav>
-<h1>Facts from ${year}</h1>
+<h1 class="tone-h">${twoTone('Facts from ' + year)}</h1>
 <p class="page-intro">${plural(total, 'fact', 'facts')} shown on the Apple Sunset homepage in ${year}, month by month.</p>
 <ul class="facts-year-months">
   ${inYear.map((m) => `<li><a href="/facts/${year}/${m.month.slice(5, 7)}/"><span class="facts-year-month-name">${FACTS_MONTH_NAMES[Number(m.month.slice(5, 7)) - 1]}</span><span class="facts-year-month-count">${plural(m.count, 'fact', 'facts')}</span><span class="facts-year-month-go" aria-hidden="true">&rarr;</span></a></li>`).join('\n  ')}
@@ -2688,7 +2718,7 @@ function heroRailHtml(items, earnings) {
 const FEATURED_TURN_SCRIPT = `<script>(function(){try{var c=document.querySelectorAll('#hero-cards [data-featured-turn]');if(c.length<2)return;var k='as-featured-turn',n=parseInt(localStorage.getItem(k),10);n=isNaN(n)?0:n+1;localStorage.setItem(k,String(n));for(var i=0;i<c.length;i++)c[i].hidden=i!==n%c.length;}catch(e){}})();</script>`;
 
 function heroFeaturedInnerHtml(cardsHtml) {
-  return `<div class="hx-head"><h2 class="hx-title">Featured products</h2><a class="hx-head-link" href="/products/?sort=days-desc">See all longest waits <span aria-hidden="true">&rarr;</span></a></div><div class="hero-stack-cards">${cardsHtml}</div>`;
+  return `<div class="hx-head"><h2 class="hx-title tone-h">Featured <span class="tone-2">products.</span></h2><a class="hx-head-link" href="/products/?sort=days-desc">See all longest waits <span aria-hidden="true">&rarr;</span></a></div><div class="hero-stack-cards">${cardsHtml}</div>`;
 }
 
 function earningsPage({ earnings, pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
@@ -2710,14 +2740,15 @@ function earningsPage({ earnings, pageContent, siteUrl, supabaseUrl, supabaseAno
       <td>${e.headline ? escapeHtml(e.headline) : ''}</td>
       <td>${e.press_release_url ? `<a href="${escapeHtml(e.press_release_url)}" rel="noopener" target="_blank">Press release <span aria-hidden="true">&#8599;</span></a>` : ''}</td>
     </tr>`;
-  const archive = years.map((y) => `<h2 class="earnings-year">Fiscal ${y}</h2>
+  const archive = years.map((y) => `<h2 class="earnings-year tone-h">${twoTone('Fiscal ' + y)}</h2>
 <div class="earnings-table-wrap"><table class="earnings-table">
   <thead><tr><th scope="col">Quarter</th><th scope="col">Results</th><th scope="col">Quarter ended</th><th scope="col">Headline</th><th scope="col"><span class="sr-only">Link</span></th></tr></thead>
   <tbody>${past.filter((e) => e.fiscal_year === y).map(row).join('')}</tbody>
 </table></div>`).join('\n');
   const body = `
+${pageEyebrow('Quarterly results')}
 <div class="page-header-row">
-  <h1>${pageHeading(pageContent, 'Apple earnings')}</h1>
+  <h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Apple earnings'))}</h1>
   <a class="admin-edit-link" data-admin-href="/admin/" data-admin-label="Admin" style="display:none;"></a>
 </div>
 ${pageStandardLine(pageContent, `<p class="page-intro">When Apple next reports its quarterly results, and every past quarter with a link to Apple&rsquo;s own press release.</p>`)}
@@ -2830,7 +2861,7 @@ function homePage({ heroItems, overdueItems, categoryLinks, totalCount, galleryP
 
   const gallerySection = galleryPicks && galleryPicks.length
     ? `<section class="homepage-section homepage-section--divided">
-  <h2>From the gallery</h2>
+  <h2 class="tone-h">${twoTone('From the gallery')}</h2>
   <div class="gallery-strip" id="gallery-strip">
     ${galleryPicks.map(galleryStripItemHtml).join('\n')}
   </div>
@@ -2851,12 +2882,13 @@ function homePage({ heroItems, overdueItems, categoryLinks, totalCount, galleryP
   ${siteStatsHtml(stats)}
   <div class="hx">
     <div class="hx-words">
-      <h1 class="intro-heading">${pageHeading(pageContent, 'Apple Sunset')}</h1>
+      ${pageEyebrow('Apple release dates / Refresh tracker')}
+      <h1 class="intro-heading tone-h">${twoTone(pageHeading(pageContent, 'Apple Sunset'))}</h1>
       ${pageIntroHtml(pageContent, siteUrl, 'intro') || `<p class="intro-subtitle">Apple Sunset tracks how long it&rsquo;s been since every Apple product was last refreshed or discontinued.</p>
       <p class="intro-subtitle">See the latest refresh cycles, release timelines, and what&rsquo;s still current, all in one place.</p>`}
     </div>
     <section class="hx-upnext" aria-labelledby="hx-upnext-title">
-      ${eventBoxHtml || spotHtml || railHtml ? '<div class="hx-head"><h2 class="hx-title" id="hx-upnext-title">Coming up</h2><a class="hx-head-link" href="/coming-soon/">Everything coming soon <span aria-hidden="true">&rarr;</span></a></div>' : ''}
+      ${eventBoxHtml || spotHtml || railHtml ? '<div class="hx-head"><h2 class="hx-title tone-h" id="hx-upnext-title">Coming <span class="tone-2">up.</span></h2><a class="hx-head-link" href="/coming-soon/">Everything coming soon <span aria-hidden="true">&rarr;</span></a></div>' : ''}
       <div class="hx-event" id="hero-event">${eventBoxHtml}</div>
       ${spotHtml}
       ${railHtml}
@@ -2923,7 +2955,8 @@ function allProductsPage({ items, pageContent, siteUrl, supabaseUrl, supabaseAno
   const lines = PRODUCT_LINES.map((l) => ({ ...l, count: items.filter((i) => productLine(i.product.category) === l.name).length })).filter((l) => l.count);
   const body = items.length
     ? `
-<h1>${pageHeading(pageContent, 'All products')}</h1>
+${pageEyebrow('Current and discontinued')}
+<h1 class="tone-h">${twoTone(pageHeading(pageContent, 'All products'))}</h1>
 ${pageStandardLine(pageContent, `<p class="page-intro">Everything on the site, current and discontinued, in one searchable place.</p>`)}
 ${pageIntroHtml(pageContent, siteUrl, 'intro')}
 <div class="browse-panel">
@@ -2953,7 +2986,8 @@ ${pageIntroHtml(pageContent, siteUrl, 'intro')}
 </div>
 <div id="pagination" class="pagination"></div>`
     : `
-<h1>${pageHeading(pageContent, 'All products')}</h1>
+${pageEyebrow('Current and discontinued')}
+<h1 class="tone-h">${twoTone(pageHeading(pageContent, 'All products'))}</h1>
 ${emptyState('products')}`;
   return shell({
     title: 'Apple Sunset: All Apple Products',
@@ -2971,7 +3005,8 @@ function discontinuedPage({ items, pageContent, siteUrl, supabaseUrl, supabaseAn
   const decadeCounts = decades.map((d) => items.filter((p) => p.discontinued_date && `${Math.floor(new Date(p.discontinued_date).getFullYear() / 10) * 10}s` === d).length);
   const body = items.length
     ? `
-<h1>${pageHeading(pageContent, 'Discontinued products')}</h1>
+${pageEyebrow('No longer on sale')}
+<h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Discontinued products'))}</h1>
 ${pageStandardLine(pageContent, `<p class="page-intro">The products Apple no longer sells, when they launched, when they went, and what took their place.</p>`)}
 ${pageIntroHtml(pageContent, siteUrl, 'intro')}
 <div class="controls-row">
@@ -2985,7 +3020,8 @@ ${filterBar('decade', decades, null, decadeCounts, items.length)}
 </div>
 <div id="pagination" class="pagination"></div>`
     : `
-<h1>${pageHeading(pageContent, 'Discontinued products')}</h1>
+${pageEyebrow('No longer on sale')}
+<h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Discontinued products'))}</h1>
 <p class="page-intro">No discontinued products yet.</p>`;
   return shell({
     title: 'Apple Sunset: Discontinued Apple Products',
@@ -3178,12 +3214,13 @@ function comingSoonPage({ products, pageContent, siteUrl, supabaseUrl, supabaseA
     </a>`;
     };
     body = `
-<h1>${pageHeading(pageContent, 'Coming soon')}</h1>
+${pageEyebrow('Launches / Release dates')}
+<h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Coming soon'))}</h1>
 ${pageIntroHtml(pageContent, siteUrl, 'intro')}
 <section class="coming-empty" aria-labelledby="coming-empty-title">
   <div class="coming-empty-art">${comingEmptyArtHtml()}</div>
   <div class="coming-empty-copy">
-    <h2 class="coming-empty-title" id="coming-empty-title">Nothing on the horizon just yet</h2>
+    <h2 class="coming-empty-title tone-h" id="coming-empty-title">${twoTone('Nothing on the horizon just yet')}</h2>
     <p class="coming-empty-text">No Apple product has a release date at the moment. When Apple announces one, it shows here with a countdown to the day it reaches shops.</p>
     <p class="coming-empty-cta"><a class="intro-cta" href="/events/">See Apple Events</a></p>
   </div>
@@ -3269,7 +3306,8 @@ ${pageIntroHtml(pageContent, siteUrl, 'footer')}`;
     order = 0;
     const flatHtml = groups.flatMap((g) => g.products.map((p) => tileHtml(p, g, true))).join('\n  ');
     body = `
-<h1>${pageHeading(pageContent, 'Coming soon')}</h1>
+${pageEyebrow('Launches / Release dates')}
+<h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Coming soon'))}</h1>
 ${pageStandardLine(pageContent, '<p class="page-intro">Every Apple product with a release date still to come, soonest first, counting down to the day it reaches shops.</p>')}
 ${pageIntroHtml(pageContent, siteUrl, 'intro')}
 ${comingControlsHtml(groups)}
@@ -3365,7 +3403,8 @@ function categoryRowHtml({ category, items }) {
 function categoriesIndexPage({ groups, pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
   const rows = groups.map(categoryRowHtml).join('\n');
   const body = `
-<h1>${pageHeading(pageContent, 'Browse by category')}</h1>
+${pageEyebrow('Product families')}
+<h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Browse by category'))}</h1>
 ${pageStandardLine(pageContent, `<p class="page-intro">Every product line on the site, current and discontinued.</p>`)}
 ${pageIntroHtml(pageContent, siteUrl, 'intro')}
 <div class="controls-row category-controls">
@@ -3476,7 +3515,7 @@ function categoryPage({ category, items, pageContent, siteUrl, supabaseUrl, supa
   const seedProduct = allProductsInCategory[0];
   const timelinePoints = seedProduct ? categoryTimelinePoints(seedProduct, allProductsInCategory) : [];
   const releaseHistorySection = timelinePoints.length
-    ? `<h2>${releaseHistoryHeading(category)}</h2>
+    ? `<h2 class="tone-h">${releaseHistoryHeading(category)}</h2>
   ${verticalTimelineHtml(seedProduct, allProductsInCategory)}`
     : '';
   // How many are on sale and how many have gone, as pills: green for
@@ -3496,7 +3535,7 @@ ${breadcrumbsHtml([
   { label: 'Categories', href: '/categories/' },
   { label: category },
 ])}
-<div class="category-page-heading" data-category="${escapeHtml(category)}">${categoryIcon(category, 36)}<h1>${pageHeading(pageContent, category)}</h1></div>
+<div class="category-page-heading" data-category="${escapeHtml(category)}">${categoryIcon(category, 36)}<h1 class="tone-plain">${pageHeading(pageContent, category)}</h1></div>
 ${endBanner}
 ${endBanner ? statsSentence : ''}
 ${pageStandardLine(pageContent, countPills)}
@@ -3513,7 +3552,7 @@ ${endBanner ? '' : statsSentence}
 <p id="no-results" class="page-intro" style="display:none;">No products match your search.</p>
 ${leagueTableHtml(items, category)}
 <section id="other-families" data-category-name="${escapeHtml(category)}" style="display:none;">
-  <h2 class="sort-heading">In other families</h2>
+  <h2 class="sort-heading tone-h">${twoTone('In other families')}</h2>
   <div id="other-families-grid" class="card-grid product-list"></div>
 </section>
 <!-- The products come straight under the filters that change them, so
@@ -3564,7 +3603,7 @@ function relatedProductsHtml(product, productsBySlug, statusBySlug, jumpToHistor
   if (!siblings.length) return '';
   const rows = siblings.map((p) => cardHtml(p, statusBySlug ? statusBySlug[p.slug] : null)).join('\n');
   return `<section class="related-section">
-    <div class="related-head"><h2>More in ${escapeHtml(product.category || 'this category')}</h2>${jumpToHistory ? jumpPillHtml('#release-history') : ''}</div>
+    <div class="related-head"><h2 class="tone-h">More in ${toneName(escapeHtml(product.category || 'this category') + '.')}</h2>${jumpToHistory ? jumpPillHtml('#release-history') : ''}</div>
     <div class="card-grid product-list related-list">${rows}</div>
     <p class="see-all"><a class="intro-cta" href="/categories/${slugify(product.category || 'other')}/">All ${escapeHtml(product.category || 'products')} &rarr;</a></p>
   </section>`;
@@ -3934,7 +3973,7 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
   // Named after what the timeline shows: the family, or the product's own
   // line when it is set to show that alone.
   const releaseHistorySection = timelinePoints.length
-    ? `<h2>${releaseHistoryHeading(product.timeline_name || product.category)}</h2>
+    ? `<h2 class="tone-h">${releaseHistoryHeading(product.timeline_name || product.category)}</h2>
   ${timelineHtml}`
     : '';
 
@@ -3958,7 +3997,7 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
         <div>
           <div class="product-title-row" data-category="${escapeHtml(product.category || '')}">
             <span class="product-title-icon">${productIcon(product, 40)}</span>
-            <h1>${escapeHtml(product.name)}</h1>
+            <h1 class="tone-plain">${escapeHtml(product.name)}</h1>
           </div>
         </div>
         <div class="admin-tools">
@@ -3994,7 +4033,7 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
 
   ${timelineCoversOnlyThisProduct ? '' : generationsSectionHtml(product)}
 
-  ${relatedPhotos.length ? `<h2>From the gallery</h2>
+  ${relatedPhotos.length ? `<h2 class="tone-h">${twoTone('From the gallery')}</h2>
   <div class="gallery-strip">
     ${relatedPhotos.map(galleryStripItemHtml).join('\n')}
   </div>` : ''}
@@ -4080,14 +4119,14 @@ function aboutGuideHtml(c) {
     c.photos ? stat('/gallery/', c.photos, c.photos === 1 ? 'gallery photo' : 'gallery photos') : '',
   ].filter(Boolean).join('\n    ');
   return `<section class="about-section">
-  <h2>What&rsquo;s on Apple Sunset</h2>
+  <h2 class="tone-h">${twoTone('What&rsquo;s on Apple Sunset')}</h2>
   ${stats ? `<div class="about-stats">
     ${stats}
   </div>
   <p class="about-asof">Counts as of ${escapeHtml(c.asOf)}, updated every day.</p>` : ''}
 </section>
 <section class="about-section">
-  <h2>How to read the numbers</h2>
+  <h2 class="tone-h">${twoTone('How to read the numbers')}</h2>
   <dl class="about-guide">
     <dt>Days since refresh</dt>
     <dd>How long it has been since Apple last released a new version of a product, counted from its most recent release date.</dd>
@@ -4114,7 +4153,8 @@ function aboutPage({ content, counts, siteUrl, supabaseUrl, supabaseAnonKey }) {
 
   const body = `
 <article class="about-page">
-  <h1>${escapeHtml(content.heading || 'About Apple Sunset')}</h1>
+  ${pageEyebrow('About the site')}
+  <h1 class="tone-h">${twoTone(escapeHtml(content.heading || 'About Apple Sunset'))}</h1>
   ${content.image_url ? `<div class="about-image">${cdnImgHtml(content.image_url, 1200, ' alt=""')}</div>` : ''}
   <div class="about-body">${paragraphs}</div>
   ${aboutGuideHtml(c)}

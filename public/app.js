@@ -258,15 +258,31 @@
         '<td data-label="Time on market">' + onMarket + '</td>' +
         '</tr>';
     }).join('');
-    return '<h2>Generations</h2><div class="generations-table-wrap"><table class="generations-table">' +
+    return '<h2 class="tone-h">' + twoToneJS('Generations') + '</h2><div class="generations-table-wrap"><table class="generations-table">' +
       '<thead><tr><th>Generation</th>' + (showAnnounced ? '<th>Announced</th>' : '') + '<th>Released</th><th>Time on market</th></tr></thead>' +
       '<tbody>' + rows + '</tbody></table></div>';
   }
 
   // Must match releaseHistoryHeading() in templates.js.
+  // Two-tone capital headings; keep in step with twoTone() and
+  // toneName() in src/templates.js.
+  function twoToneJS(escaped) {
+    var words = String(escaped || '').trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return '';
+    var last = words[words.length - 1];
+    var stop = /[.?!:]$/.test(last) ? '' : '.';
+    if (words.length === 1) return stop ? last + '<span class="tone-2">.</span>' : last;
+    var shortLast = last.replace(/&[a-z0-9#]+;/gi, 'x').replace(/[.?!:]$/, '').length <= 3;
+    var take = words.length >= 4 || (words.length === 3 && shortLast) ? 2 : 1;
+    return words.slice(0, -take).join(' ') + ' <span class="tone-2">' + words.slice(-take).join(' ') + stop + '</span>';
+  }
+  function toneNameJS(escapedName) {
+    return '<span class="tone-2 tone-name">' + escapedName + '</span>';
+  }
+
   function releaseHistoryHeadingJS(name) {
     var n = String(name || '').trim();
-    return !n || n.toLowerCase() === 'other' ? 'Release history' : escapeHtmlJS(n) + ' release history';
+    return !n || n.toLowerCase() === 'other' ? twoToneJS('Release history') : toneNameJS(escapeHtmlJS(n)) + ' release history.';
   }
 
   // Must match isEndOfLine() in src/templates.js.
@@ -1669,7 +1685,7 @@
     if (!siblings.length) return '';
     var rows = siblings.map(function (p) { return cardHtmlJS(p, p.discontinued ? null : computeStatusJS(p)); }).join('');
     var cat = product.category || 'this category';
-    return '<section class="related-section"><div class="related-head"><h2>More in ' + escapeHtmlJS(cat) + '</h2>' +
+    return '<section class="related-section"><div class="related-head"><h2 class="tone-h">More in ' + toneNameJS(escapeHtmlJS(cat) + '.') + '</h2>' +
       (jumpToHistory ? '<a class="jump-pill" href="#release-history">Release history <span aria-hidden="true">&darr;</span></a>' : '') + '</div>' +
       '<div class="card-grid product-list related-list">' + rows + '</div>' +
       '<p class="see-all"><a class="intro-cta" href="/categories/' + slugifyJS(product.category || 'other') + '/">All ' +
@@ -1777,7 +1793,7 @@
 
     var allProducts = productsBySlug ? Object.keys(productsBySlug).map(function (k) { return productsBySlug[k]; }) : [product];
     var timelinePoints = categoryTimelinePointsJS(product, allProducts);
-    var releaseHistorySection = timelinePoints.length ? '<h2>' + releaseHistoryHeadingJS(product.timeline_name || product.category) + '</h2>' + verticalTimelineHtmlJS(product, allProducts) : '';
+    var releaseHistorySection = timelinePoints.length ? '<h2 class="tone-h">' + releaseHistoryHeadingJS(product.timeline_name || product.category) + '</h2>' + verticalTimelineHtmlJS(product, allProducts) : '';
 
     return (
       '<nav class="breadcrumbs" aria-label="Breadcrumb"><ol>' +
@@ -1792,7 +1808,7 @@
             '<div>' +
               '<div class="product-title-row" data-category="' + escapeHtmlJS(product.category || '') + '">' +
                 '<span class="product-title-icon">' + productIconJS(product, 40) + '</span>' +
-                '<h1>' + escapeHtmlJS(product.name) + '</h1>' +
+                '<h1 class="tone-plain">' + escapeHtmlJS(product.name) + '</h1>' +
               '</div>' +
             '</div>' +
             '<div class="admin-tools">' +
@@ -1817,7 +1833,7 @@
       (releaseHistorySection ? '<div id="release-history" class="category-timeline-section">' + releaseHistorySection + '</div>' : '') +
       // One generation means the table only repeats the tiles and the timeline.
       (productGenerationsJS(product).length < 2 ? '' : generationsSectionHtmlJS(product)) +
-      (relatedPhotos.length ? '<h2>From the gallery</h2><div class="gallery-strip">' + relatedPhotos.map(galleryStripItemHtmlJS).join('') + '</div>' : '') +
+      (relatedPhotos.length ? '<h2 class="tone-h">' + twoToneJS('From the gallery') + '</h2><div class="gallery-strip">' + relatedPhotos.map(galleryStripItemHtmlJS).join('') + '</div>' : '') +
       '<p class="report-line"><a class="report-link" href="/contact/?topic=Correction&page=' +
         encodeURIComponent(product.name) + '&url=' + encodeURIComponent('/products/' + product.slug + '/') +
         '">Something not right on this page? Tell us</a></p>'
@@ -3350,7 +3366,7 @@
         return i.turns.map(function (t) { return featuredCardHtmlJS(t.product, t.status, products, t.role, { hidden: t.product.slug !== keep }); }).join('');
       }).join('');
       // Must match heroFeaturedInnerHtml() in src/templates.js.
-      var heroHtml = '<div class="hx-head"><h2 class="hx-title">Featured products</h2><a class="hx-head-link" href="/products/?sort=days-desc">See all longest waits <span aria-hidden="true">&rarr;</span></a></div>' +
+      var heroHtml = '<div class="hx-head"><h2 class="hx-title tone-h">Featured <span class="tone-2">products.</span></h2><a class="hx-head-link" href="/products/?sort=days-desc">See all longest waits <span aria-hidden="true">&rarr;</span></a></div>' +
         '<div class="hero-stack-cards">' + cardsHtml + '</div>';
       // The event banner, refreshed on its own.
       if (heroEventSection && !sameContentJS(heroEventSection.innerHTML, eventHtml)) {
@@ -3623,7 +3639,7 @@
           var points = seedProduct ? categoryTimelinePointsJS(seedProduct, categoryProducts) : [];
           if (points.length) {
             timelineSection.style.display = '';
-            timelineSection.innerHTML = '<h2>' + releaseHistoryHeadingJS(seedProduct.category) + '</h2>' + verticalTimelineHtmlJS(seedProduct, categoryProducts);
+            timelineSection.innerHTML = '<h2 class="tone-h">' + releaseHistoryHeadingJS(seedProduct.category) + '</h2>' + verticalTimelineHtmlJS(seedProduct, categoryProducts);
           } else {
             timelineSection.style.display = 'none';
             timelineSection.innerHTML = '';
@@ -4058,7 +4074,7 @@
         galleryPhotoPageEl.innerHTML =
           '<div class="gallery-photo-header">' +
             '<div class="page-header-row">' +
-              '<h1>' + escapeHtmlJS(displayName) + '</h1>' +
+              '<h1 class="tone-plain">' + escapeHtmlJS(displayName) + '</h1>' +
               '<a class="admin-edit-link" data-admin-href="/admin/?editPhoto=' + photo.id + '" data-admin-label="Edit" style="display:none;"></a>' +
             '</div>' +
             (photo.date_taken ? '<p class="gallery-photo-date">' + formatDateJS(photo.date_taken) + '</p>' : '') +
@@ -4145,7 +4161,7 @@
         var data = rows && rows[0];
         if (!data) return;
         var heading = aboutSection.querySelector('h1');
-        if (heading && data.heading) heading.textContent = data.heading;
+        if (heading && data.heading) heading.innerHTML = twoToneJS(escapeHtmlJS(data.heading));
         var bodyEl = aboutSection.querySelector('.about-body');
         if (bodyEl && data.body) {
           bodyEl.innerHTML = '';
