@@ -5787,3 +5787,8 @@ h2.tone-h { font-size: clamp(21px, 2.6vw, 28px); }
 .video-label--independent { background: var(--tile-fill); border-color: #e3a877; color: #7a2f14; }
 .video-label--independent .video-label-pill { background: var(--burnt); color: #fff; }
 .video-label--independent .video-label-pill::before { background: #fff; color: var(--burnt); }
+
+/* Overdue takes the same faded orange, a shade deeper than "getting on",
+   in place of pink: the tile on a product page and the badges in lists.
+   (Admin warnings keep --overdue-bg.) */
+.days-hero--overdue, .badge--overdue, .prow-status--overdue { background: var(--tile-chip); color: #501d0a; }
