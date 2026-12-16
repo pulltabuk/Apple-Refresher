@@ -2879,6 +2879,7 @@ function homePage({ heroItems, overdueItems, categoryLinks, totalCount, galleryP
   // The day's fact, picked by the build (FactsKit.pickDailyFact). app.js
   // re-renders it with the same FactsKit.dailyFactBoxHtml.
   const factSection = `<section class="homepage-section homepage-section--divided" id="fact-section" style="display:${dailyFact ? '' : 'none'};">
+  <h2 class="tone-h">${twoTone('Did you know?')}</h2>
   <div class="fact-box" id="fact-box">
     ${FactsKit.dailyFactBoxHtml(dailyFact, (html) => sanitizeRichText(html, siteUrl))}
   </div>

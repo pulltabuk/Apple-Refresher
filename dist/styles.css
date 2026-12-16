@@ -5732,12 +5732,12 @@ h2.tone-h { font-size: clamp(21px, 2.6vw, 28px); }
 .album-title, .card .card-name.album-title, .gallery-strip-caption.album-title { text-transform: uppercase; font-weight: 900; letter-spacing: -0.01em; color: var(--navy); }
 
 /* The live tracking bar as a shaded notice: a pale warm panel across the
-   page with a thin line, the words set left, and each figure in its own
+   page with a thin line, the words centred, and each figure in its own
    slightly darker chip. */
 .live-bar {
-  justify-content: flex-start; width: 100%; padding: 12px 18px; row-gap: 8px;
+  justify-content: center; width: 100%; padding: 12px 18px; row-gap: 8px;
   background: #fbf1e6; border: 1px solid #ecd4bb; border-radius: var(--card-radius);
-  font-size: 15px; text-align: left;
+  font-size: 15px; text-align: center;
 }
 .live-bar a { align-items: center; gap: 6px; color: #4d4338; }
 .live-bar a:hover { color: var(--navy); }
@@ -5746,9 +5746,19 @@ h2.tone-h { font-size: clamp(21px, 2.6vw, 28px); }
 .live-bar-name { font-weight: 700; color: var(--navy); }
 .live-bar a.live-bar-sep::after, .live-bar a.live-bar-latest::before { background: #dcbf9f; }
 /* The latest release always takes its own line under a thin rule. */
-.live-bar a.live-bar-latest { flex-basis: 100%; flex-wrap: wrap; justify-content: flex-start; white-space: normal; padding-top: 8px; border-top: 1px solid #ecd4bb; }
+.live-bar a.live-bar-latest { flex-basis: 100%; flex-wrap: wrap; justify-content: center; white-space: normal; padding-top: 8px; border-top: 1px solid #ecd4bb; }
 .live-bar a.live-bar-latest::before { display: none; }
 @media (max-width: 700px) {
   .live-bar { padding: 11px 14px; font-size: 14px; column-gap: 12px; }
   .live-bar strong { font-size: 14px; padding: 1px 7px; }
+}
+
+/* "Did you know?" is the section's heading above the tile now, in the
+   same two-tone capitals as the other headings, so the pill inside the
+   tile goes. On a phone the product's name sits beside the lightbulb. */
+#fact-section .fact-label { display: none; }
+#fact-section .fact-label + .fact-text { margin-top: 0; }
+@media (max-width: 700px) {
+  #fact-section .fact-subject { flex: 1 1 0; align-self: center; margin-top: 0; }
+  #fact-section .fact-text, #fact-section .fact-label + .fact-text { margin-top: 12px; }
 }
