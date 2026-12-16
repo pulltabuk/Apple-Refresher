@@ -5861,3 +5861,37 @@ h2.tone-h { font-size: clamp(21px, 2.6vw, 28px); }
   .product-top--video .days-hero--discontinued:not(.days-hero--end) .days-hero-soon { font-size: 44px; line-height: 1.05; }
   .product-top--video .days-hero--discontinued:not(.days-hero--end)::after { right: -120px; bottom: -150px; width: 380px; height: 380px; }
 }
+
+/* Tag pills (a product's family, an event's products) in burnt orange,
+   the header's colour, in place of dark plum. A pill that is a link shows
+   it under the mouse: it deepens, lifts a touch and gains a ring. A pill
+   that goes nowhere stays as it is. A photo's place (Cardiff, United
+   Kingdom) keeps the plum, so it still reads apart from what the photo
+   shows. Buttons keep --pill-bg. */
+:root { --tag-bg: linear-gradient(135deg, #b84e0b 0%, #8f3a0d 100%); --tag-bg-hover: linear-gradient(135deg, #7a2f14 0%, #5a2110 100%); }
+.pill:not(.pill--muted):not(.pill--count),
+.card .pill:not(.pill--muted):not(.pill--count),
+.card .gallery-card-footer .pill:not(.pill--muted):not(.pill--count),
+.card.card--event-archive .gallery-tags-row .pill:not(.pill--muted),
+.card.card--event-archive.card--tinted .gallery-tags-row .pill:not(.pill--muted),
+.pill:not(.pill--muted):not(.pill--count):hover,
+.card .pill:not(.pill--muted):not(.pill--count):hover,
+.card .gallery-card-footer .pill:not(.pill--muted):not(.pill--count):hover,
+.card.card--event-archive .gallery-tags-row .pill:not(.pill--muted):hover,
+.card.card--event-archive.card--tinted .gallery-tags-row .pill:not(.pill--muted):hover {
+  background: var(--tag-bg); border-color: transparent; color: #fff;
+}
+a.pill { transition: background 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease; }
+a.pill:not(.pill--muted):not(.pill--count):hover, a.pill:not(.pill--muted):not(.pill--count):focus-visible { transform: translateY(-1px); box-shadow: 0 0 0 2px #fff, 0 0 0 4px #a3420b; outline: none; }
+a.pill:not(.pill--muted):not(.pill--count):hover,
+.card a.pill:not(.pill--muted):not(.pill--count):hover,
+.card .gallery-card-footer a.pill:not(.pill--muted):not(.pill--count):hover,
+.card.card--event-archive .gallery-tags-row a.pill:not(.pill--muted):hover,
+.card.card--event-archive.card--tinted .gallery-tags-row a.pill:not(.pill--muted):hover {
+  background: var(--tag-bg-hover); border-color: transparent; color: #fff;
+}
+.pill.pill--location:not(.pill--muted):not(.pill--count),
+.card .gallery-card-footer .pill.pill--location:not(.pill--muted):not(.pill--count) { background: var(--pill-bg); }
+a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
+.card .gallery-card-footer a.pill.pill--location:not(.pill--muted):not(.pill--count):hover { background: var(--pill-bg-hover); box-shadow: 0 0 0 2px #fff, 0 0 0 4px #36243c; }
+@media (prefers-reduced-motion: reduce) { a.pill:hover { transform: none; } }
