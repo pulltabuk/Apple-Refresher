@@ -1508,11 +1508,19 @@
     });
   }
 
+  // "[words](https://address)" in written text becomes a real link.
+  // Must stay in step with mdLinks() in public/facts-kit.js.
+  function mdLinksJS(html) {
+    return String(html == null ? '' : html).replace(/\[([^\[\]<>]{1,200})\]\((https?:\/\/[^\s<>\"'()]+(?:\([^\s<>\"'()]*\)[^\s<>\"'()]*)*)\)/g, function (whole, words, url) {
+      return '<a href="' + url + '">' + words + '</a>';
+    });
+  }
+
   function sanitizeRichTextJS(html) {
     if (!html) return '';
     var allowed = { p: 1, b: 1, strong: 1, i: 1, em: 1, u: 1, br: 1, a: 1 };
     var siteHost = window.location.host;
-    var out = fixProductLinksJS(String(html), siteHost);
+    var out = fixProductLinksJS(mdLinksJS(html), siteHost);
     out = out.replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, '');
     out = out.replace(/<div([^>]*)>/gi, '<p>').replace(/<\/div>/gi, '</p>');
     out = out.replace(/<\/?([a-zA-Z][a-zA-Z0-9]*)\b([^>]*)>/g, function (match, tag, attrs) {

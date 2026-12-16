@@ -118,7 +118,7 @@ function sanitizeRichText(html, siteUrl) {
   const allowed = new Set(['p', 'b', 'strong', 'i', 'em', 'u', 'br', 'a']);
   let siteHost = '';
   try { siteHost = siteUrl ? new URL(siteUrl).host : ''; } catch (e) { siteHost = ''; }
-  let out = fixProductLinks(String(html), siteHost);
+  let out = fixProductLinks(FactsKit.mdLinks(html), siteHost);
   out = out.replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, '');
   out = out.replace(/<div([^>]*)>/gi, '<p>').replace(/<\/div>/gi, '</p>');
   out = out.replace(/<\/?([a-zA-Z][a-zA-Z0-9]*)\b([^>]*)>/g, (match, tag, attrs) => {
