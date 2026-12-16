@@ -5678,3 +5678,45 @@ h2.tone-h { font-size: clamp(21px, 2.6vw, 28px); }
 @media (max-width: 640px) {
   .page-eyebrow { font-size: 12px; letter-spacing: 0.08em; }
 }
+
+/* --- Flat cards --------------------------------------------------------
+   Cards and panels sit flat on the page: a thin line, gentler corners
+   and a plain fill, with no drop shadows, glows or gradients. Hover is
+   shown by a darker line. Rings drawn with a shadow (a chosen item, a
+   timeline dot, a row's coloured edge) and things that float above the
+   page (menus, the photo viewer) keep theirs. */
+:root { --card-line: #dcd8ce; --card-line-strong: #a9a294; --card-radius: 10px; }
+
+.card, .detail-card, .league-row, .crow, .site-stats, .fact-card, .about-stat, .gallery-strip-item,
+.browse-panel, .coming-tile, .countdown, .card-featured-count--upcoming { border-radius: var(--card-radius); }
+.coming-day, .search-hero, .hx-spot, #fact-section .fact-box { border-radius: 12px; }
+
+/* Home: the live bar, the three featured tiles and the day's fact. */
+.live-bar { border: 1px solid var(--card-line); border-radius: var(--card-radius); box-shadow: none; }
+.hx-featured .card--featured, .hx-featured .card--featured:hover { box-shadow: none; border-color: var(--card-line); border-radius: var(--card-radius); }
+.hx-featured .card--featured:hover { border-color: var(--card-line-strong); }
+.hx-featured .hero-stack-cards { padding-bottom: 0; }
+#fact-section .fact-box { background: #fdf4ec; box-shadow: none; }
+#fact-section .fact-box::before { box-shadow: none; border-radius: 12px; }
+.hx-spot-icon { box-shadow: none; }
+
+/* Panels on the other pages. */
+.browse-panel { box-shadow: none; }
+.search-hero { background: #fdf1e3; }
+.product-top--video .product-video { box-shadow: none; border: 1px solid var(--card-line); }
+.coming-day--next, .coming-tile:hover, .coming-empty-art, .products-coming-empty-art { box-shadow: none; }
+.coming-tile:hover { border-color: #9dbb80; }
+
+/* Apple Events and countdowns: the colour stays, the glow goes. */
+.event-hero, .event-hero:hover, .event-hero--live,
+.event-hero--tinted:not(.event-hero--live), .event-hero--tinted:not(.event-hero--live):hover,
+.countdown--event, .countdown.countdown--done, .countdown--event.countdown--done,
+.countdown.countdown--product.countdown--done { box-shadow: none; }
+.event-hero-kicker, .event-hero--tinted .event-hero-kicker:not(.event-hero-kicker--live),
+.countdown-done-badge, .countdown--event .countdown-done-badge, .countdown--product .countdown-done-badge,
+.coming-clock .countdown-done-badge { box-shadow: none; }
+.card--event-archive.card--tinted { box-shadow: 0 0 0 1px var(--tint); }
+.card--event-archive.card--tinted:hover { box-shadow: 0 0 0 2px var(--tint); }
+
+/* Buttons sit flat too. */
+.intro-cta, .intro-cta:hover, .jump-pill, .jump-pill:hover { box-shadow: none; }
