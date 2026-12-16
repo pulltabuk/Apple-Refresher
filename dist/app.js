@@ -276,6 +276,10 @@
     var take = words.length >= 4 || (words.length === 3 && shortLast) ? 2 : 1;
     return words.slice(0, -take).join(' ') + ' <span class="tone-2">' + words.slice(-take).join(' ') + stop + '</span>';
   }
+  // Keep in step with keepAppleNames() in src/templates.js.
+  function keepAppleNamesJS(escaped) {
+    return String(escaped || '').replace(/\b(?:i(?:Phone|Pad|Mac|Pod|Book|Cloud|Tunes|Sight|Life|Work|Message|Movie|OS|PadOS)|(?:mac|watch|tv|vision)OS|eMac|eMate)\b/g, function (m) { return '<span class="tone-name">' + m + '</span>'; });
+  }
   function toneNameJS(escapedName) {
     return '<span class="tone-2 tone-name">' + escapedName + '</span>';
   }
@@ -3905,7 +3909,7 @@
         : '<span class="pill">' + escapeHtmlJS(p.name) + '</span>';
     }).join('') + (remaining > 0 ? '<span class="pill pill--muted">+' + remaining + ' more</span>' : '');
     // Must match eventArchiveCardHtml() in src/templates.js.
-    var inner = '<div class="event-card-head"><p class="card-name event-card-title">' + escapeHtmlJS(event.heading) + '</p>' +
+    var inner = '<div class="event-card-head"><p class="card-name event-card-title">' + keepAppleNamesJS(escapeHtmlJS(event.heading)) + '</p>' +
       (dateText ? '<p class="card-meta event-card-date">' + escapeHtmlJS(dateText) + '</p>' : '') + '</div>' +
       '<div class="card-image">' + (event.image_url ? cdnImgHtmlJS(event.image_url, 800, ' alt="" loading="lazy"') : '') + '</div>';
     var searchText = [event.heading, dateText].concat(products.map(function (p) { return p.name; })).filter(Boolean).join(' ');
