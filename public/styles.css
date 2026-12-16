@@ -5715,3 +5715,14 @@ h2.tone-h { font-size: clamp(21px, 2.6vw, 28px); }
 
 /* Buttons sit flat too. */
 .intro-cta, .intro-cta:hover, .jump-pill, .jump-pill:hover { box-shadow: none; }
+
+/* Sub-headings in capitals too: an Apple Event's name, the months on the
+   Facts page, and the line saying how a list is sorted (set small and
+   spaced out, as the labels above page headings are). Apple's own
+   lower-case names keep their lettering wherever .tone-name wraps them. */
+.tone-name { text-transform: none; }
+.tone-caps { text-transform: uppercase; font-weight: 900; }
+.card--event-archive .event-card-title { text-transform: uppercase; font-weight: 900; letter-spacing: -0.02em; }
+.facts-year-title { font-weight: 900; letter-spacing: -0.02em; }
+.facts-month-title, .facts-list .facts-month-title { text-transform: uppercase; font-weight: 900; letter-spacing: -0.02em; color: var(--navy); }
+.sort-heading:not(.tone-h) { text-transform: uppercase; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; line-height: 1.5; }

@@ -821,6 +821,13 @@ function toneName(escapedName) {
   return `<span class="tone-2 tone-name">${escapedName}</span>`;
 }
 
+// Apple's own lower-case names (iPhone, macOS) inside text that is shown
+// in capitals: each is wrapped so it keeps its lettering. Keep in step
+// with keepAppleNamesJS() in public/app.js.
+function keepAppleNames(escaped) {
+  return String(escaped || '').replace(/\b(?:i(?:Phone|Pad|Mac|Pod|Book|Cloud|Tunes|Sight|Life|Work|Message|Movie|OS|PadOS)|(?:mac|watch|tv|vision)OS|eMac|eMate)\b/g, (m) => `<span class="tone-name">${m}</span>`);
+}
+
 // The small spaced-out label above a page's main heading.
 function pageEyebrow(text) {
   return `<p class="page-eyebrow">${escapeHtml(text)}</p>`;
@@ -2070,7 +2077,7 @@ function eventArchiveCardHtml(event, productsBySlug) {
   // The event's name, big and bold, with its date and time under it,
   // above the artwork. Must match eventArchiveCardHtmlJS() in app.js.
   const inner = `<div class="event-card-head">
-      <p class="card-name event-card-title">${escapeHtml(event.heading)}</p>
+      <p class="card-name event-card-title">${keepAppleNames(escapeHtml(event.heading))}</p>
       ${dateText ? `<p class="card-meta event-card-date">${escapeHtml(dateText)}</p>` : ''}
     </div>
     <div class="card-image">${event.image_url ? cdnImgHtml(event.image_url, 800, ' alt="" loading="lazy"') : ''}</div>`;
@@ -2150,7 +2157,7 @@ function eventDetailPage({ event, productsBySlug, siteUrl, supabaseUrl, supabase
   const body = `
 <article class="event-detail-page${tint ? '' : ' event-detail-page--orange'}"${tint ? ` style="${FactsKit.eventTintStyle(tint)}"` : ''}>
   <div class="page-header-row">
-    <h1 class="tone-plain">${escapeHtml(event.heading)}</h1>
+    <h1 class="tone-plain tone-caps">${keepAppleNames(escapeHtml(event.heading))}</h1>
     <a class="admin-edit-link" data-admin-href="/admin/" data-admin-label="Admin" style="display:none;"></a>
   </div>
   ${eventDatePillsHtml(event)}
