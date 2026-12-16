@@ -3294,7 +3294,19 @@
       const also = [];
       if (d >= 21 && d < 120) also.push('about ' + Math.round(d / 7) + ' weeks');
       if (d >= 45 && d < 700) also.push('about ' + Math.round(d / 30.44) + ' months');
-      if (d >= 330) { const y = Math.round(d / 36.525) / 10; also.push('about ' + (y === Math.round(y) ? String(Math.round(y)) : y.toFixed(1)) + (y === 1 ? ' year' : ' years')); }
+      // Years the way they are said, never "2.6 years": about 2 and a
+      // half years, nearly 3 years, just over 2 years.
+      if (d >= 330) {
+        const y = d / 365.25;
+        const whole = Math.floor(y);
+        const part = y - whole;
+        const yrs = (k) => k + (k === 1 ? ' year' : ' years');
+        if (part < 0.13) also.push('about ' + yrs(whole));
+        else if (part < 0.38) also.push('just over ' + yrs(whole));
+        else if (part < 0.63) also.push('about ' + whole + ' and a half years');
+        else if (part < 0.87) also.push('nearly ' + yrs(whole + 1));
+        else also.push('about ' + yrs(whole + 1));
+      }
       return n(d) + (d === 1 ? ' day' : ' days') + (also.length ? ' (' + also.join(', or ') + ')' : '');
     };
     const days = daysBetweenDates(last, now);
