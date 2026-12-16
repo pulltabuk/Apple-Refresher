@@ -3840,7 +3840,7 @@
     var count = images.length > 1 ? '<span class="gallery-strip-count">' + images.length + ' photos</span>' : '';
     return '<a class="gallery-strip-item" href="/gallery/' + galleryPhotoSlugJS(photo) + '/">' +
       '<span class="gallery-strip-media">' + media + count + '</span>' +
-      '<span class="gallery-strip-caption">' + escapeHtmlJS(displayName) + '</span>' +
+      '<span class="gallery-strip-caption album-title">' + keepAppleNamesJS(escapeHtmlJS(displayName)) + '</span>' +
       (tags ? '<span class="gallery-strip-pills">' + tags + '</span>' : '') + '</a>';
   }
 
@@ -3885,7 +3885,7 @@
     return '<article class="card" data-date="' + dateToTimestampJS(photo.date_taken) + '" data-created="' + dateToTimestampJS(photo.created_at) + '" data-search="' + escapeHtmlJS(searchText) + '">' +
       '<a class="card-link" href="/gallery/' + galleryPhotoSlugJS(photo) + '/">' +
         '<div class="card-image">' + media + '</div>' +
-        '<p class="card-name">' + escapeHtmlJS(displayName) + '</p>' +
+        '<p class="card-name album-title">' + keepAppleNamesJS(escapeHtmlJS(displayName)) + '</p>' +
         (photo.date_taken ? '<p class="card-meta">' + formatDateJS(photo.date_taken) + '</p>' : '') +
         (photo.story ? '<p class="card-story">' + escapeHtmlJS(storyPreviewJS(photo.story)) + '</p>' : '') +
       '</a>' +
@@ -4078,7 +4078,7 @@
         galleryPhotoPageEl.innerHTML =
           '<div class="gallery-photo-header">' +
             '<div class="page-header-row">' +
-              '<h1 class="tone-plain">' + escapeHtmlJS(displayName) + '</h1>' +
+              '<h1 class="tone-plain tone-caps">' + keepAppleNamesJS(escapeHtmlJS(displayName)) + '</h1>' +
               '<a class="admin-edit-link" data-admin-href="/admin/?editPhoto=' + photo.id + '" data-admin-label="Edit" style="display:none;"></a>' +
             '</div>' +
             (photo.date_taken ? '<p class="gallery-photo-date">' + formatDateJS(photo.date_taken) + '</p>' : '') +

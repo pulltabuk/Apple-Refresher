@@ -1664,7 +1664,7 @@ function galleryPhotoCardHtml(photo, index) {
         : images[0] ? photoImgHtml(images[0], ` alt="${escapeHtml(displayName)}"${tileLoading(i, true)}`) : ''}
       ${images.length > 1 ? `<span class="gallery-strip-count">${images.length} photos</span>` : ''}
     </div>
-    <p class="card-name">${escapeHtml(displayName)}</p>
+    <p class="card-name album-title">${keepAppleNames(escapeHtml(displayName))}</p>
     ${photo.date_taken ? `<p class="card-meta">${formatDate(photo.date_taken)}</p>` : ''}
     ${photo.story ? `<p class="card-story">${escapeHtml(storyPreview(photo.story))}</p>` : ''}
   </a>
@@ -1804,7 +1804,7 @@ function galleryPhotoPage({ photo, prevPhoto, nextPhoto, siteUrl, supabaseUrl, s
 <article class="gallery-photo-page">
   <div class="gallery-photo-header">
     <div class="page-header-row">
-      <h1 class="tone-plain">${escapeHtml(displayName)}</h1>
+      <h1 class="tone-plain tone-caps">${keepAppleNames(escapeHtml(displayName))}</h1>
       <a class="admin-edit-link" data-admin-href="/admin/?editPhoto=${photo.id}" data-admin-label="Edit" style="display:none;"></a>
     </div>
     ${photo.date_taken ? `<p class="gallery-photo-date">${formatDate(photo.date_taken)}</p>` : ''}
@@ -2025,7 +2025,7 @@ function galleryStripItemHtml(photo) {
   const count = images.length > 1 ? `<span class="gallery-strip-count">${images.length} photos</span>` : '';
   return `<a class="gallery-strip-item" href="/gallery/${galleryPhotoSlug(photo)}/">
     <span class="gallery-strip-media">${media}${count}</span>
-    <span class="gallery-strip-caption">${escapeHtml(displayName)}</span>
+    <span class="gallery-strip-caption album-title">${keepAppleNames(escapeHtml(displayName))}</span>
     ${tags ? `<span class="gallery-strip-pills">${tags}</span>` : ''}
   </a>`;
 }
