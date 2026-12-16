@@ -329,6 +329,15 @@ body {
 .up-rt-editor p { margin: 0 0 0.6em; }
 .up-rt-editor p:last-child { margin-bottom: 0; }
 .up-rt-editor a { color: var(--accent-dark); }
+/* The bar Link opens under the toolbar, to paste an address into. */
+.up-rt-linkbar { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; padding: 12px; border: 1px solid #ecd4bb; border-radius: 10px; background: #fbf1e6; }
+.up-rt-linkbar input { width: 100%; box-sizing: border-box; height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: #fff; color: var(--text); font: inherit; font-size: 16px; }
+.up-rt-linkbar input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+.up-rt-linkbar-buttons { display: flex; gap: 8px; }
+.up-rt-linkbar-buttons button { flex: 1; height: 44px; border-radius: 10px; border: 1px solid var(--border); background: #fff; color: var(--text); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.up-rt-linkbar-buttons .up-rt-linkbar-add { border-color: var(--accent); background: var(--accent); color: #fff; }
+.up-rt-linkbar-note { margin: 0; font-size: 14px; line-height: 1.4; color: var(--text-secondary); }
+.up-rt-linkbar-note--error { color: var(--error); font-weight: 600; }
 
 /* X posts: why sharing is off, with a quick fix */
 

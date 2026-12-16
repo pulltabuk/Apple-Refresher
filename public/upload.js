@@ -1842,6 +1842,113 @@
       sel.removeAllRanges();
       sel.addRange(range);
     };
+    // What was typed as a link's address, as a full web address:
+    // "https://" is added when it was left off, and "/products/…" becomes
+    // this site's own page. Empty when it isn't an address at all.
+    function linkAddress(raw) {
+      let url = String(raw || '').trim();
+      if (!url || /\s/.test(url)) return '';
+      if (url.charAt(0) === '/') url = window.location.origin + url;
+      else if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+      try {
+        const parsed = new URL(url);
+        return /^https?:$/.test(parsed.protocol) && parsed.hostname.indexOf('.') > 0 ? parsed.href : '';
+      } catch (err) { return ''; }
+    }
+    // Turns the highlighted words into a link (range is where the
+    // highlight was when Link was tapped); with nothing highlighted, the
+    // address itself goes in as the link's words. Words already inside a
+    // link have that link's address changed instead.
+    function insertLink(url, range) {
+      const sel = window.getSelection();
+      const linkAt = (node) => {
+        for (let n = node; n && n !== editor; n = n.parentNode) if (n.nodeType === 1 && n.tagName === 'A') return n;
+        return null;
+      };
+      const caretAfter = (a) => {
+        const after = document.createRange();
+        after.setStartAfter(a);
+        after.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(after);
+      };
+      if (range && !editor.contains(range.commonAncestorContainer)) range = null;
+      const existing = range ? linkAt(range.startContainer) || linkAt(range.endContainer) : null;
+      editor.focus();
+      if (existing) { existing.setAttribute('href', url); caretAfter(existing); return; }
+      if (range && !range.collapsed) {
+        // Put the highlight back (typing the address moved it), let the
+        // browser make the link, and build it by hand if that did nothing.
+        sel.removeAllRanges();
+        sel.addRange(range);
+        const before = editor.querySelectorAll('a[href]').length;
+        try { document.execCommand('createLink', false, url); } catch (err) { /* built by hand below */ }
+        if (editor.querySelectorAll('a[href]').length > before) return;
+        const made = document.createElement('a');
+        made.href = url;
+        made.appendChild(range.extractContents());
+        made.querySelectorAll('a').forEach((inner) => inner.replaceWith.apply(inner, Array.from(inner.childNodes)));
+        range.insertNode(made);
+        caretAfter(made);
+        return;
+      }
+      if (!range) {
+        range = document.createRange();
+        range.selectNodeContents(editor.lastElementChild && editor.lastElementChild.tagName === 'P' ? editor.lastElementChild : editor);
+        range.collapse(false);
+      }
+      const a = document.createElement('a');
+      a.href = url;
+      a.textContent = url;
+      range.insertNode(a);
+      a.after(document.createTextNode('\u00a0'));
+      caretAfter(a);
+    }
+    // Link opens a small bar under the toolbar to paste the address into.
+    // (It used to ask in the browser's own pop-up box, which can be
+    // switched off for a page and doesn't always appear in an app saved to
+    // the Home Screen, leaving the button doing nothing.)
+    function askForLink() {
+      const wasOpen = toolbar.nextElementSibling && toolbar.nextElementSibling.classList.contains('up-rt-linkbar') ? toolbar.nextElementSibling : null;
+      if (wasOpen) { wasOpen.remove(); return; }
+      const sel = window.getSelection();
+      const range = inEditor() ? sel.getRangeAt(0).cloneRange() : null;
+      const words = range && !range.collapsed ? range.toString().replace(/\s+/g, ' ').trim() : '';
+      const bar = document.createElement('div');
+      bar.className = 'up-rt-linkbar';
+      bar.innerHTML = '<input type="text" inputmode="url" placeholder="Paste the link address (https://…)" aria-label="Link address" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">' +
+        '<div class="up-rt-linkbar-buttons"><button type="button" class="up-rt-linkbar-add">Add link</button><button type="button" class="up-rt-linkbar-cancel">Cancel</button></div>' +
+        '<p class="up-rt-linkbar-note"></p>';
+      const input = bar.querySelector('input');
+      const note = bar.querySelector('.up-rt-linkbar-note');
+      note.textContent = words
+        ? 'Linking the words: \u201c' + (words.length > 60 ? words.slice(0, 58).trim() + '\u2026' : words) + '\u201d'
+        : 'No words are selected, so the address itself will be shown as the link. To link some words, select them first, then tap Link.';
+      const close = () => bar.remove();
+      const add = () => {
+        const url = linkAddress(input.value);
+        if (!url) {
+          note.textContent = 'That doesn\u2019t look like a web address. Paste the full address, starting https://';
+          note.classList.add('up-rt-linkbar-note--error');
+          input.focus();
+          return;
+        }
+        close();
+        insertLink(url, range);
+        evSummaryCount();
+        markButtons();
+        editor.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      bar.querySelector('.up-rt-linkbar-add').addEventListener('click', add);
+      bar.querySelector('.up-rt-linkbar-cancel').addEventListener('click', close);
+      input.addEventListener('keydown', (e) => {
+        // Enter (Done on a phone) adds the link rather than saving the event.
+        if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); add(); }
+        else if (e.key === 'Escape') { e.preventDefault(); close(); }
+      });
+      toolbar.insertAdjacentElement('afterend', bar);
+      input.focus();
+    }
     function markButtons() {
       toolbar.querySelectorAll('[data-cmd="bold"], [data-cmd="italic"], [data-cmd="underline"]').forEach((btn) => {
         let on = false;
@@ -1857,22 +1964,12 @@
           if (!editor.textContent.trim() || !window.confirm('Remove all formatting from the summary? The words stay.')) return;
           editor.innerHTML = window.FactsKit.summaryToEditorHtml(editor.innerText.replace(/\n{2,}/g, '\n'));
         } else {
+          // The link button opens its own small bar (askForLink below)
+          // and finishes there once an address has been given.
+          if (cmd === 'link') { askForLink(); return; }
           editor.focus();
           if (!inEditor()) placeCaretAtEnd();
-          if (cmd === 'link') {
-            const url = (window.prompt('Link address (starting https://)') || '').trim();
-            if (!url) return;
-            const sel = window.getSelection();
-            if (sel && !sel.isCollapsed) document.execCommand('createLink', false, url);
-            else {
-              const a = document.createElement('a');
-              a.href = url;
-              a.textContent = url;
-              document.execCommand('insertHTML', false, a.outerHTML + '&nbsp;');
-            }
-          } else {
-            document.execCommand(cmd);
-          }
+          document.execCommand(cmd);
         }
         evSummaryCount();
         markButtons();

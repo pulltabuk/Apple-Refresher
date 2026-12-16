@@ -4024,7 +4024,7 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
     </div>
   </div>
 
-  ${product.rumor_note ? `<div class="callout"><div class="callout-head"><p class="callout-label">Notes</p>${releaseHistorySection ? jumpPillHtml('#release-history') : ''}</div><div class="callout-body${notesLong ? ' callout-body--cols' : ''}">${sanitizeRichText(product.rumor_note, siteUrl)}</div></div>` : ''}
+  ${product.rumor_note ? `<div class="callout"><div class="callout-head"><h2 class="callout-label tone-h">${twoTone('Notes')}</h2>${releaseHistorySection ? jumpPillHtml('#release-history') : ''}</div><div class="callout-body${notesLong ? ' callout-body--cols' : ''}">${sanitizeRichText(product.rumor_note, siteUrl)}</div></div>` : ''}
 
   <div class="detail-cards">
     ${specs}
