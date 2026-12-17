@@ -5895,3 +5895,13 @@ a.pill:not(.pill--muted):not(.pill--count):hover,
 a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
 .card .gallery-card-footer a.pill.pill--location:not(.pill--muted):not(.pill--count):hover { background: var(--pill-bg-hover); box-shadow: 0 0 0 2px #fff, 0 0 0 4px #36243c; }
 @media (prefers-reduced-motion: reduce) { a.pill:hover { transform: none; } }
+
+/* Buttons ("Full gallery", "All iPad", "Search", "Send message") in the
+   same burnt orange as the pills and the header, deeper under the mouse.
+   The outlined kind keeps its white, with burnt orange words. Plum is
+   left for a photo's place pills only. */
+.intro-cta { background: var(--tag-bg); color: #fff; }
+.intro-cta:hover { background: var(--tag-bg-hover); color: #fff; }
+.intro-cta:focus-visible { outline: 2px solid #a3420b; outline-offset: 2px; }
+.intro-cta.intro-cta--ghost { background: #fff; color: #8f3a0d; border: 1px solid #e3b48e; }
+.intro-cta.intro-cta--ghost:hover { background: #fdf1e6; color: #7a2f14; border-color: #c98a55; }
