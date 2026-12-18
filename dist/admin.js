@@ -3086,6 +3086,10 @@
 
   let cachedCategoryIcons = {};
   let selectedFamily = null; // null = All, on the list view
+  // True while the product form holds an import whose family isn't on
+  // the site yet (set by importProduct, cleared when the form is opened
+  // afresh). The note at the top of step 1 follows it.
+  let importedNewFamily = false;
 
   function escapeAttr(str) {
     return String(str == null ? '' : str).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -3127,6 +3131,21 @@
     return allFamilyNames().find((n) => n.toLowerCase() === t.toLowerCase()) || t;
   }
 
+  // An import that brings a family the site doesn't have fills it in as a
+  // new family (the "+ New family" tile and its name box, which sit below
+  // every other tile and are easy to miss). This note, at the top of the
+  // step, says so. It follows the box: gone once the name is cleared or
+  // an existing family is picked instead, since no new family is then
+  // made. Nothing is created until Save product is pressed.
+  function paintFamilyImportNote() {
+    const el = document.getElementById('family-import-note');
+    if (!el) return;
+    const typed = document.getElementById('category').value.replace(/\s+/g, ' ').trim();
+    const isNew = importedNewFamily && !!typed && !allFamilyNames().some((n) => n.toLowerCase() === typed.toLowerCase());
+    el.hidden = !isNew;
+    el.textContent = isNew ? 'New family: ' + typed + '. It will be created when you press Save.' : '';
+  }
+
   // --- Step 1: family picker (tiles). #category stays the one source
   // of truth; tiles just set it, "+ New family" reveals it for typing.
 
@@ -3166,6 +3185,7 @@
     });
     picker.appendChild(newBtn);
     if (current && !isExisting) newWrap.style.display = '';
+    paintFamilyImportNote();
   }
 
   function onFamilyChanged() {
@@ -3180,6 +3200,7 @@
     updateProductOptionsByCategory();
     updateCategoryIconPreview();
     renderProductIconPreview();
+    paintFamilyImportNote();
   });
 
   // --- "Replaced by" / "Previous model" dropdowns: products in the same
@@ -6392,6 +6413,8 @@
   function hideImportNote() {
     importNoteEl.hidden = true;
     importNoteEl.innerHTML = '';
+    importedNewFamily = false;
+    paintFamilyImportNote();
   }
   const importEsc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // Admin tabs talk to each other here, so a product link opened in a
@@ -6632,6 +6655,8 @@
     fillProductForm(p);
     if (newFamily) {
       document.getElementById('new-family-wrap').style.display = '';
+      importedNewFamily = true;
+      paintFamilyImportNote();
       made.checks.push('“' + p.category + '” is a new family: it is created when you save. Check its spelling in step 1.');
     }
     document.getElementById('form-title').textContent = 'New product: ' + p.name;
