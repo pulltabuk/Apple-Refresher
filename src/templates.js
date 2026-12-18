@@ -4311,6 +4311,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
 
         <section class="admin-step" id="step-family">
           <h3 class="admin-step-title"><span class="admin-step-num">1</span> Family</h3>
+          <p id="family-import-note" class="admin-family-note" role="status" hidden></p>
           <div id="family-picker" class="family-picker" role="radiogroup" aria-label="Family"></div>
           <div id="new-family-wrap" class="admin-subfield" style="display:none;">
             <label>New family name<input type="text" id="category" placeholder="e.g. Vision Pro" autocomplete="off"></label>
