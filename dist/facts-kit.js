@@ -4161,6 +4161,104 @@
     if (price) facts.push({ value: 'From ' + price, label: 'at launch' });
     return { verdict, facts };
   }
+  // Lines Apple Sunset can offer for a slide, best first: each one true of
+  // the product today, short enough for the banner (110 characters), and
+  // only ever shown on the site once approved in admin. Built from the
+  // same figures as bannerFacts().
+  function bannerLines(product, products, nowMs) {
+    if (!product) return [];
+    const now = nowMs || Date.now();
+    const today = new Date(now).toISOString().slice(0, 10);
+    const DAY = 86400000;
+    const num = (n) => Number(n).toLocaleString('en-GB');
+    const dayWord = (n) => num(n) + (Number(n) === 1 ? ' day' : ' days');
+    const date = (iso) => {
+      const m = String(iso || '').match(/^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$/);
+      if (!m) return '';
+      return (m[3] ? Number(m[3]) + ' ' : '') + (m[2] ? MONTH_NAMES_LONG[Number(m[2]) - 1] + ' ' : '') + m[1];
+    };
+    const monthOf = (ms) => { const d = new Date(ms); return MONTH_NAMES_LONG[d.getUTCMonth()] + ' ' + d.getUTCFullYear(); };
+    const out = [];
+    const add = (t) => { if (t && t.length <= 110 && out.indexOf(t) === -1) out.push(t); };
+    const price = bannerPrice(product.price);
+    const all = (product.refresh_history || []).filter(Boolean).sort();
+    const own = all.filter((d) => d <= today);
+    const last = own[own.length - 1];
+    const bySlug = {};
+    (products || []).forEach((p) => { bySlug[p.slug] = p; });
+    if (product.discontinued) {
+      const end = product.discontinued_date;
+      if (end && own[0] && /^\d{4}-\d{2}-\d{2}$/.test(end) && /^\d{4}-\d{2}-\d{2}$/.test(own[0]) && end > own[0]) {
+        add('On sale for ' + dayWord(Math.round((new Date(end) - new Date(own[0])) / DAY)) + ', from ' + date(own[0]) + ' to ' + date(end) + '.');
+      }
+      if (end) add('Discontinued by Apple in ' + String(end).slice(0, 4) + ': a piece of Apple history.');
+      if (price && own[0]) add('Launched at ' + price + ' in ' + String(own[0]).slice(0, 4) + '.');
+      return out;
+    }
+    if (!last) {
+      if (all[0]) add('Coming ' + (/^\d{4}-\d{2}-\d{2}$/.test(all[0]) ? 'on ' : 'in ') + date(all[0]) + (price ? ', from ' + price : '') + '.');
+      return out;
+    }
+    const exact = /^\d{4}-\d{2}-\d{2}$/.test(last);
+    const days = Math.max(0, Math.floor((now - new Date(last).getTime()) / DAY));
+    const dates = new Set(own);
+    const seen = new Set();
+    let prev = product.previous_model;
+    while (prev && prev !== '__new__' && bySlug[prev] && !seen.has(prev)) {
+      seen.add(prev);
+      (bySlug[prev].refresh_history || []).forEach((d) => { if (d && d <= last) dates.add(d); });
+      prev = bySlug[prev].previous_model;
+    }
+    const line = Array.from(dates).sort();
+    const avg = line.length >= 2 ? Math.round((new Date(line[line.length - 1]) - new Date(line[0])) / (line.length - 1) / DAY) : 0;
+    // Apple's newest release of all, while it is still new.
+    let newest = true;
+    let sameDay = 0;
+    (products || []).forEach((p) => {
+      const theirs = (p.refresh_history || []).filter((d) => d && d <= today);
+      if (theirs.some((d) => d > last)) newest = false;
+      if (p.slug !== product.slug && theirs.indexOf(last) !== -1) sameDay += 1;
+    });
+    // Still sold, though the model that replaces it is already out: say
+    // so, and say nothing about a refresh being due.
+    const next = product.replaced_by && bySlug[product.replaced_by];
+    const superseded = !!next && (next.refresh_history || []).some((d) => d && d <= today);
+    if (superseded) {
+      add('Still on sale alongside the newer ' + next.name + '.');
+      if (exact) add('Released ' + date(last) + ', and still in Apple\u2019s line-up ' + dayWord(days) + ' on.');
+      if (price && exact) add('Launched ' + date(last) + ' from ' + price + '.');
+      return out;
+    }
+    if (newest && days <= 120) add((sameDay ? 'Among Apple\u2019s newest releases' : 'Apple\u2019s newest release') + ': out for just ' + dayWord(days) + '.');
+    if (avg > 0) {
+      const ratio = days / avg;
+      const pct = Math.max(1, Math.round(ratio * 100));
+      const due = monthOf(new Date(last).getTime() + avg * DAY);
+      if (ratio < 0.5) {
+        add('Only ' + dayWord(days) + ' old. Apple usually waits about ' + num(avg) + ' days before updating it.');
+        add('Just ' + pct + '% through its usual refresh cycle, so a new one isn\u2019t due for a while.');
+        add('Going by its usual cycle, the next update isn\u2019t expected until around ' + due + '.');
+      } else if (ratio < 1) {
+        add(pct + '% through its usual ' + num(avg) + '-day cycle: still a sound time to buy.');
+        add('Going by its usual cycle, the next update is expected around ' + due + '.');
+        if (exact) add('Released ' + date(last) + '. Apple usually updates it about every ' + num(avg) + ' days.');
+      } else {
+        add(ratio < 1.15
+          ? dayWord(days) + ' since its last update: right at the end of its usual cycle. A refresh could be close.'
+          : dayWord(days) + ' since its last update, ' + ratio.toFixed(1) + '\u00d7 its usual wait. A refresh could be close.');
+        add(dayWord(days - avg) + ' past its usual update cycle: worth knowing before you buy.');
+        add('Apple usually updates it about every ' + num(avg) + ' days. It has now been ' + num(days) + '.');
+      }
+    } else if (days < 183) {
+      if (exact) add('Brand new from Apple: released ' + date(last) + ', ' + dayWord(days) + ' ago.');
+      add('The first of its kind from Apple, and only ' + dayWord(days) + ' old.');
+    } else {
+      add('On sale since ' + date(last) + ', with no replacement announced.');
+      add('The first of its kind: ' + dayWord(days) + ' on sale and counting.');
+    }
+    if (price && exact) add('Launched ' + date(last) + ' from ' + price + '.');
+    return out;
+  }
   // Each saved slide, ready to draw.
   function bannerViews(banner, products, nowMs, siteHost) {
     const bySlug = {};
@@ -4217,6 +4315,7 @@
     buyVerdict,
     bannerSlides,
     bannerFacts,
+    bannerLines,
     bannerViews,
     bannerHtml,
     factsDiaryMonths,

@@ -5846,8 +5846,6 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
 @media (min-width: 961px) {
   .hx-featured .hero-stack-cards:has(> .live-tile) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
   .hx-featured .hero-stack-cards:has(> .live-tile) .card--featured { padding: 18px 16px 16px; }
-  .hx-featured .hero-stack-cards:has(> .live-tile) .card-featured-role { font-size: 12px; letter-spacing: 0.07em; }
-  .hx-featured .hero-stack-cards:has(> .live-tile) .card--featured .card-name { font-size: 17.5px; }
 }
 @media (min-width: 701px) and (max-width: 960px) {
   .hx-featured .hero-stack-cards:has(> .live-tile) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
@@ -6104,3 +6102,56 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
   .answer-box { font-size: 15.5px; padding: 11px 12px; }
   .product-h1-sub { font-size: 14px; }
 }
+
+/* Featured tiles in two inks: near-black for the words, burnt orange for
+   the figure, and everything bigger so the tile is filled (the icon sits
+   above the name, the figure on a line of its own). The strip along the
+   top and the dot keep each tile's status colour. */
+.hx-featured .card--featured .card-featured-role { color: var(--text); }
+.hx-featured .card--featured .card-name { color: var(--text); }
+.hx-featured .card--featured .card-featured-count:not(.card-featured-count--upcoming) .card-featured-count-number { color: var(--accent); }
+.hx-featured .card--featured .card-featured-count:not(.card-featured-count--upcoming) .card-featured-count-suffix { color: var(--text); font-weight: 600; }
+.hx-featured .card--featured .card-featured-cycle-note { color: var(--text); }
+.hx-featured .card--featured .card-featured-cycle-bar span { background: linear-gradient(90deg, #e07a1c 0%, var(--accent) 100%); }
+@media (min-width: 701px) {
+  .hx-featured .hero-stack-cards .card--featured .card-link { gap: 12px; }
+  .hx-featured .hero-stack-cards .card--featured .card-featured-role { font-size: 13px; letter-spacing: 0.08em; }
+  .hx-featured .hero-stack-cards .card--featured .card-name-row { flex-direction: column; align-items: flex-start; gap: 10px; margin-top: 6px; }
+  .hx-featured .hero-stack-cards .card--featured .card-name-row :is(svg, img) { width: 46px; height: 46px; }
+  .hx-featured .hero-stack-cards .card--featured .card-name { font-size: 25px; font-weight: 800; line-height: 1.12; letter-spacing: -0.02em; text-wrap: balance; }
+  .hx-featured .hero-stack-cards .card--featured .card-featured-count:not(.card-featured-count--upcoming) { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 4px; padding-top: 10px; }
+  .hx-featured .hero-stack-cards .card--featured .card-featured-count-number { font-size: 68px; font-weight: 800; line-height: 0.9; letter-spacing: -0.045em; }
+  .hx-featured .hero-stack-cards .card--featured .card-featured-count-number--words { font-size: 38px; line-height: 1; letter-spacing: -0.03em; }
+  .hx-featured .hero-stack-cards .card--featured .card-featured-count:not(.card-featured-count--upcoming) .card-featured-count-suffix { font-size: 16.5px; line-height: 1.3; }
+  .hx-featured .hero-stack-cards .card--featured .card-featured-cycle { gap: 8px; }
+  .hx-featured .hero-stack-cards .card--featured .card-featured-cycle-bar { height: 8px; }
+  .hx-featured .hero-stack-cards .card--featured .card-featured-cycle-note { font-size: 14.5px; line-height: 1.4; }
+  .hx-featured .hero-stack-cards .card--featured .card-featured-gone + .card-featured-count { margin-top: -4px; }
+}
+/* Four tiles across on a smaller screen: a little less of everything. */
+@media (min-width: 961px) and (max-width: 1120px) {
+  .hx-featured .hero-stack-cards .card--featured .card-featured-role { font-size: 12px; letter-spacing: 0.06em; }
+  .hx-featured .hero-stack-cards .card--featured .card-name { font-size: 22px; }
+  .hx-featured .hero-stack-cards .card--featured .card-featured-count-number { font-size: 60px; }
+  .hx-featured .hero-stack-cards .card--featured .card-featured-count:not(.card-featured-count--upcoming) .card-featured-count-suffix { font-size: 15.5px; }
+  .hx-featured .hero-stack-cards .card--featured .card-featured-cycle-note { font-size: 13.5px; }
+  .hx-featured .hero-stack-cards .card--featured .card-featured-gone { font-size: 12px; padding-left: 8px; padding-right: 10px; gap: 5px; }
+}
+
+/* Banner admin: the line Apple Sunset suggests for a slide, to approve,
+   swap for another, or turn down. Turned down, it folds to one link. */
+.banner-suggest { display: flex; flex-direction: column; gap: 8px; margin: -4px 0 4px; padding: 12px 14px; border: 1px solid var(--tile-line); border-left: 4px solid var(--accent); border-radius: var(--card-radius); background: var(--tile-fill); }
+.banner-suggest[hidden] { display: none; }
+.banner-suggest p { margin: 0; }
+.banner-suggest-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.banner-suggest-label { font-size: 11.5px; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; color: var(--accent-dark); }
+.banner-suggest-count { font-size: 12px; font-weight: 600; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.banner-suggest-text { font-size: 15.5px; font-weight: 600; line-height: 1.4; color: var(--text); }
+.banner-suggest-text::before { content: "\201C"; }
+.banner-suggest-text::after { content: "\201D"; }
+.banner-suggest-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.banner-suggest-back { display: none; appearance: none; padding: 0; border: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 700; color: var(--accent-dark); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.banner-suggest.is-off { padding: 0; border: 0; background: none; }
+.banner-suggest.is-off > :not(.banner-suggest-actions), .banner-suggest.is-off .admin-btn { display: none; }
+.banner-suggest.is-off .banner-suggest-back { display: inline; }
+#banner-status a { color: var(--accent-dark); font-weight: 700; }

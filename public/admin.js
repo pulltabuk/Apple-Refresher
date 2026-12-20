@@ -8962,6 +8962,11 @@
   const blankBannerSlide = () => ({ url: '', title: '', image: '', slug: '', line: '', cta: '', ad: false });
   let bannerSlides = [];
   let bannerLoaded = false;
+  // The line suggested for each slide: which of the product's lines is
+  // on offer (at), and whether it has been turned down (off). Never
+  // saved: a line reaches the site only once it is in the slide's own
+  // line field.
+  let bannerSuggest = [];
   const bannerSlotsEl = document.getElementById('banner-slots');
   const bannerStatusEl = document.getElementById('banner-status');
   const bannerAttr = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -9054,6 +9059,35 @@
     const link = box.querySelector('a');
     if (link) link.addEventListener('click', (e) => e.preventDefault());
   }
+  // The suggested line under a slide's own line: written by Apple Sunset
+  // from the matched product's figures (FactsKit.bannerLines), and only
+  // used when approved. Nothing to offer, or the line already in use:
+  // the box stays away.
+  function bannerLineOptions(i) {
+    const s = bannerSlides[i];
+    const product = s && s.slug ? cachedProducts.find((p) => p.slug === s.slug) : null;
+    return product && window.FactsKit && window.FactsKit.bannerLines ? window.FactsKit.bannerLines(product, cachedProducts, Date.now()) : [];
+  }
+  function paintBannerSuggest(i) {
+    const box = bannerSlotsEl.querySelector('[data-slot="' + i + '"] [data-suggest]');
+    if (!box) return;
+    const s = bannerSlides[i];
+    const state = bannerSuggest[i] || (bannerSuggest[i] = { at: 0, off: false, slug: '' });
+    if (state.slug !== (s.slug || '')) { state.slug = s.slug || ''; state.at = 0; state.off = false; }
+    const lines = bannerLineOptions(i);
+    const current = String(s.line || '').trim();
+    if (!lines.length) { box.hidden = true; return; }
+    if (state.at >= lines.length) state.at = 0;
+    // Don't offer the line that is already there.
+    if (lines[state.at] === current && lines.length > 1) state.at = (state.at + 1) % lines.length;
+    const line = lines[state.at];
+    box.hidden = line === current;
+    box.classList.toggle('is-off', state.off);
+    box.querySelector('[data-suggest-text]').textContent = line;
+    box.querySelector('[data-act="use-line"]').textContent = current ? 'Use this instead' : 'Use this line';
+    box.querySelector('[data-act="next-line"]').hidden = lines.length < 2;
+    box.querySelector('[data-suggest-count]').textContent = lines.length > 1 ? (state.at + 1) + ' of ' + lines.length : '';
+  }
   function bannerNote(i, text, bad) {
     const note = bannerSlotsEl.querySelector('[data-slot="' + i + '"] [data-note]');
     if (!note) return;
@@ -9070,6 +9104,7 @@
       else el.value = s[key] || '';
     });
     paintBannerPreview(i);
+    paintBannerSuggest(i);
   }
   function renderBannerSlots() {
     bannerSlotsEl.innerHTML = bannerSlides.map((s, i) =>
@@ -9081,7 +9116,17 @@
         '<label>Title<input type="text" data-f="title" maxlength="90" autocomplete="off"></label>' +
         '<label>Apple Sunset product<select data-f="slug"></select></label>' +
         '<p class="admin-hint">Its tracking facts go on the slide: buy or wait, days since release, how far through its usual cycle, and its launch price.</p>' +
-        '<label>Your own line (optional)<input type="text" data-f="line" maxlength="110" placeholder="A few words under the title" autocomplete="off"></label>' +
+        '<label>Extra line under the title (optional)<input type="text" data-f="line" maxlength="110" placeholder="A few words under the title" autocomplete="off"></label>' +
+        '<div class="banner-suggest" data-suggest hidden>' +
+          '<p class="banner-suggest-head"><span class="banner-suggest-label">Suggested line</span><span class="banner-suggest-count" data-suggest-count></span></p>' +
+          '<p class="banner-suggest-text" data-suggest-text></p>' +
+          '<p class="banner-suggest-actions">' +
+            '<button type="button" class="admin-btn admin-btn--small admin-btn--primary" data-act="use-line">Use this line</button>' +
+            '<button type="button" class="admin-btn admin-btn--small" data-act="next-line">Show another</button>' +
+            '<button type="button" class="admin-btn admin-btn--small" data-act="no-line">No thanks</button>' +
+            '<button type="button" class="banner-suggest-back" data-act="show-line">Suggest a line for this slide</button>' +
+          '</p>' +
+        '</div>' +
         '<div class="banner-slot-row">' +
           '<label>Button text<input type="text" data-f="cta" maxlength="24" placeholder="Shop now" autocomplete="off"></label>' +
           '<label class="banner-check"><input type="checkbox" data-f="ad"> Paid or affiliate link (shows a small \u201cAd\u201d tag)</label>' +
@@ -9154,6 +9199,47 @@
       bannerNote(i, said + 'The picture could not be fetched (' + (err.message || err) + '): choose one below.', true);
     }
   }
+  // After a save the site rebuilds, which takes a minute or two. The
+  // home page is read until it shows what was saved, so the status line
+  // can say the banner is live rather than leave it to guesswork.
+  let bannerLiveWatch = 0;
+  async function bannerIsLive(slides) {
+    const res = await fetch('/?banner-check=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) return false;
+    const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+    const text = (el) => (el ? el.textContent.trim() : '');
+    const live = Array.from(doc.querySelectorAll('[data-promo] [data-promo-slide]')).map((a) => {
+      const img = a.querySelector('.promo-art img');
+      return [a.getAttribute('href'), text(a.querySelector('.promo-title')), text(a.querySelector('.promo-line')), img ? img.getAttribute('src') : ''].join('\n');
+    });
+    const want = slides.map((s) => [s.url, s.title.slice(0, 90), s.line.slice(0, 110).trim(), /^https:\/\//i.test(s.image) ? s.image : ''].join('\n'));
+    return live.length === want.length && live.every((v, i) => v === want[i]);
+  }
+  async function watchBannerLive(slides, setStatus, every) {
+    const mine = ++bannerLiveWatch;
+    const started = Date.now();
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    while (Date.now() - started < 6 * 60 * 1000) {
+      await wait(every || 8000);
+      if (mine !== bannerLiveWatch) return;
+      let live = false;
+      try { live = await bannerIsLive(slides); } catch (err) { /* try again */ }
+      if (mine !== bannerLiveWatch) return;
+      if (live) {
+        setStatus(slides.length ? 'Live: the banner is on the home page now. ' : 'Live: the banner is off the home page now. ');
+        const link = document.createElement('a');
+        link.href = '/';
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.textContent = 'View the home page';
+        bannerStatusEl.appendChild(link);
+        return;
+      }
+      const secs = Math.round((Date.now() - started) / 1000);
+      setStatus('Saved. The site is rebuilding (' + secs + ' seconds so far): this line will say when the banner is live.');
+    }
+    if (mine === bannerLiveWatch) setStatus('Saved, but the home page hasn\u2019t changed after six minutes. Press Publish changes, then check the home page.', true);
+  }
   if (bannerSlotsEl) {
     bannerSlotsEl.addEventListener('input', (e) => {
       const slot = e.target.closest('[data-slot]');
@@ -9162,6 +9248,8 @@
       const i = Number(slot.getAttribute('data-slot'));
       bannerSlides[i][key] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
       paintBannerPreview(i);
+      paintBannerSuggest(i);
+      bannerLiveWatch += 1;
       bannerStatusEl.textContent = '';
     });
     bannerSlotsEl.addEventListener('change', async (e) => {
@@ -9192,6 +9280,18 @@
       if (act === 'read') readBannerLink(i);
       if (act === 'nopic') { bannerSlides[i].image = ''; paintBannerPreview(i); bannerNote(i, 'Picture removed.'); }
       if (act === 'clear') { bannerSlides[i] = blankBannerSlide(); fillBannerSlot(i); bannerNote(i, 'Slide cleared. Press Save banner to take it off the site.'); }
+      // The suggested line: approve it, see another, or turn it down.
+      const offer = bannerSuggest[i];
+      if (act === 'use-line' && offer) {
+        bannerSlides[i].line = slot.querySelector('[data-suggest-text]').textContent;
+        fillBannerSlot(i);
+        bannerLiveWatch += 1;
+        bannerStatusEl.textContent = '';
+        bannerNote(i, 'Line added. Press Save banner to put it on the site.');
+      }
+      if (act === 'next-line' && offer) { offer.at += 1; paintBannerSuggest(i); }
+      if (act === 'no-line' && offer) { offer.off = true; paintBannerSuggest(i); }
+      if (act === 'show-line' && offer) { offer.off = false; paintBannerSuggest(i); }
     });
     // Pasting a link reads it straight away.
     bannerSlotsEl.addEventListener('paste', (e) => {
@@ -9217,8 +9317,9 @@
       if (result.error) { setStatus('The banner could not be saved: ' + result.error.message, true); return; }
       const published = await rebuildSite();
       setStatus(published.ok
-        ? (slides.length ? 'Saved. The site is rebuilding: the banner shows on the home page in a minute or two.' : 'Saved with no slides. The site is rebuilding: the banner comes off the home page in a minute or two.')
+        ? (slides.length ? 'Saved. The site is rebuilding: the banner shows on the home page in a minute or two. This line will say when it is live.' : 'Saved with no slides. The site is rebuilding: the banner comes off the home page in a minute or two.')
         : 'Saved, but the rebuild didn\u2019t start (' + published.error + '). Press Publish changes.', !published.ok);
+      if (published.ok) watchBannerLive(slides, setStatus, window.__bannerLiveEvery);
     });
   }
 
