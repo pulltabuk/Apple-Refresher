@@ -6409,7 +6409,7 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
 /* --- Homepage: the fact of the day --- */
 #fact-section .fact-box {
   position: relative; isolation: isolate; overflow: hidden; box-sizing: border-box;
-  display: grid; grid-template-columns: auto auto minmax(0, 1fr); grid-template-areas: "icon kicker subject" "icon text text" "icon actions actions"; column-gap: 0; row-gap: 0; align-items: center;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "icon kicker" "icon subject" "icon text" "icon actions"; column-gap: 0; row-gap: 0; align-items: center;
   width: auto; margin: 0; padding: 38px 44px 38px 38px; border: 0; border-radius: 26px;
   background: var(--dusk-fill); color: #fff;
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 28px 54px -28px rgba(20, 33, 61, 0.85);
@@ -6426,10 +6426,13 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
 #fact-section .fact-box > * { max-width: none; margin-left: 0; margin-right: 0; }
 #fact-section .fact-kicker { grid-area: kicker; display: inline-flex; align-items: center; gap: 10px; margin: 0; font-size: 12.5px; font-weight: 800; line-height: 1.2; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dusk-amber); }
 #fact-section .fact-kicker::before { content: ""; width: 22px; height: 2px; border-radius: 2px; background: currentColor; }
-#fact-section .fact-subject { grid-area: subject; justify-self: start; flex: none; margin: 0 0 0 14px; font-size: 13.5px; font-weight: 800; line-height: 1.2; }
-#fact-section .fact-subject a { display: inline-block; padding: 5px 13px; border: 1px solid rgba(255, 255, 255, 0.26); border-radius: 999px; background: rgba(255, 255, 255, 0.1); color: #fff; text-decoration: none; transition: background 0.15s ease, border-color 0.15s ease; }
-#fact-section .fact-subject a:hover { background: rgba(255, 255, 255, 0.2); border-color: rgba(255, 255, 255, 0.5); text-decoration: none; }
-#fact-section .fact-text, #fact-section .fact-label + .fact-text { grid-area: text; flex: none; margin: 16px 0 0; font-size: 23px; font-weight: 650; line-height: 1.42; letter-spacing: -0.012em; color: #fff; text-wrap: pretty; }
+/* The product the fact is about, as its headline: the name large in the
+   sunset's amber, "About the" small before it. */
+#fact-section .fact-subject { grid-area: subject; justify-self: start; flex: none; margin: 14px 0 0; font-size: 34px; font-weight: 900; line-height: 1.08; letter-spacing: -0.03em; color: var(--dusk-amber); text-wrap: balance; }
+#fact-section .fact-subject-about { margin-right: 2px; font-size: 0.5em; font-weight: 700; letter-spacing: 0; color: rgba(255, 255, 255, 0.74); }
+#fact-section .fact-subject a { color: inherit; text-decoration: none; }
+#fact-section .fact-subject a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+#fact-section .fact-text, #fact-section .fact-label + .fact-text { grid-area: text; flex: none; margin: 14px 0 0; font-size: 23px; font-weight: 650; line-height: 1.42; letter-spacing: -0.012em; color: #fff; text-wrap: pretty; }
 #fact-section .fact-box .fact-text a { color: var(--dusk-amber); text-decoration: underline; text-underline-offset: 3px; }
 #fact-section .fact-actions { grid-area: actions; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 24px 0 0; }
 
@@ -6449,13 +6452,13 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
 #fact-section .fact-actions .fact-tweet-btn:hover { background: rgba(255, 255, 255, 0.12); }
 
 @media (max-width: 700px) {
-  #fact-section .fact-box { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "icon kicker" "icon subject" "text text" "actions actions"; gap: 0; padding: 24px 20px 26px; border-radius: 22px; }
-  #fact-section .fact-box::before { grid-row: 1 / 3; align-self: center; width: 52px; height: 52px; margin: 0 14px 0 0; border-radius: 16px; background-size: 28px, auto; }
+  #fact-section .fact-box { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "icon kicker" "subject subject" "text text" "actions actions"; gap: 0; padding: 24px 20px 26px; border-radius: 22px; }
+  #fact-section .fact-box::before { align-self: center; width: 52px; height: 52px; margin: 0 14px 0 0; border-radius: 16px; background-size: 28px, auto; }
   #fact-section .fact-box::after { right: -30px; bottom: -96px; width: 170px; height: 170px; opacity: 0.8; }
-  #fact-section .fact-kicker { align-self: end; }
-  #fact-section .fact-subject { flex: none; align-self: start; margin: 8px 0 0; }
-  #fact-section .fact-kicker:last-of-type, #fact-section .fact-kicker:has(+ .fact-text) { grid-row: 1 / 3; align-self: center; }
+  #fact-section .fact-kicker { align-self: center; }
+  #fact-section .fact-subject { flex: none; margin: 18px 0 0; font-size: 27px; }
   #fact-section .fact-text, #fact-section .fact-label + .fact-text { margin-top: 18px; font-size: 19px; line-height: 1.45; }
+  #fact-section .fact-subject + .fact-text { margin-top: 10px; }
   #fact-section .fact-actions { margin-top: 20px; }
   .fact-actions .fact-more-link, #fact-section .fact-actions .fact-more-link { padding: 9px 15px; font-size: 14px; }
 }
@@ -6493,45 +6496,82 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
   .product-info .did-you-know::after { content: none; }
 }
 
-/* --- The Facts page: light cards, and today's in the dusk card --- */
-.facts-list .facts-grid { gap: 16px; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); align-items: start; }
+/* --- The Facts page: today's fact in the dusk card; the earlier ones in
+   its soft daytime counterpart (cream, a pale sun in the corner). Every
+   card is headed by its lightbulb and what it is about, the product's
+   name large, so a fact that says only "this computer" is never a
+   puzzle. Two across, so a long fact has room, and every tile the same
+   size: rows share one height (tall enough for the longest fact), a
+   short fact is set larger and a long one smaller, and the fact sits in
+   the middle of the room it has. --- */
+.facts-list .facts-grid { gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; align-items: stretch; }
+/* Today's, across the top, is as tall as it needs and no taller */
+.facts-list .facts-grid:has(> .fact-card--today) { grid-template-rows: auto; }
+.facts-list .fact-card:not(.fact-card--today) { min-height: 372px; }
 .facts-list .fact-card {
-  position: relative; display: flex; flex-direction: column; box-sizing: border-box; padding: 22px 22px 18px; border: 1px solid var(--card-line); border-radius: 18px;
-  background: #fff; box-shadow: 0 1px 2px rgba(20, 33, 61, 0.04); transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; box-sizing: border-box; padding: 22px 24px 18px; border: 1px solid #f0dcc8; border-radius: 18px;
+  background: linear-gradient(160deg, #fffdfa 0%, #fdf1e5 100%); box-shadow: 0 1px 2px rgba(20, 33, 61, 0.04); transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 .facts-list .fact-card::before {
-  content: ""; flex: none; width: 40px; height: 40px; margin: 0 0 14px; border-radius: 13px;
-  background: var(--bulb-icon) center / 22px no-repeat, var(--bulb-fill); box-shadow: 0 8px 16px -8px rgba(222, 79, 58, 0.6);
+  content: ""; position: absolute; left: 24px; top: 22px; width: 42px; height: 42px; border-radius: 13px;
+  background: var(--bulb-icon) center / 23px no-repeat, var(--bulb-fill); box-shadow: 0 8px 16px -8px rgba(222, 79, 58, 0.6);
 }
 .facts-list .fact-card--statistic::before { background: var(--chart-icon) center / 21px no-repeat, linear-gradient(135deg, #3a4f8f 0%, #14213d 100%); box-shadow: 0 8px 16px -8px rgba(20, 33, 61, 0.6); }
+.facts-list .fact-card::after {
+  content: ""; position: absolute; z-index: -1; right: 22px; bottom: -66px; width: 116px; height: 116px; border-radius: 50%; pointer-events: none;
+  background: var(--sun-fill); -webkit-mask: var(--sun-bands); mask: var(--sun-bands); opacity: 0.15; transition: opacity 0.18s ease;
+}
 .facts-list .fact-card:hover { transform: translateY(-3px); border-color: #e8b48c; box-shadow: 0 18px 30px -20px rgba(194, 84, 12, 0.55); }
-.facts-list .fact-card .fact-card-subject { margin: 0 0 6px; font-size: 12.5px; font-weight: 800; line-height: 1.3; letter-spacing: 0.1em; text-transform: uppercase; }
-.facts-list .fact-card .fact-card-subject a { color: var(--burnt); }
-.facts-list .fact-card .fact-text { max-width: none; margin: 0; font-size: 17px; font-weight: 600; line-height: 1.48; color: var(--text); text-wrap: pretty; }
-.facts-list .fact-card .fact-date { margin: auto 0 0; padding-top: 16px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; color: var(--text-secondary); }
-.facts-list .fact-card .fact-more-link { display: inline-flex; align-self: flex-start; max-width: none; margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid var(--border); width: 100%; font-size: 14px; font-weight: 800; color: var(--accent); }
+.facts-list .fact-card:hover::after { opacity: 0.3; }
+.facts-list .fact-card .fact-card-subject, .facts-list .fact-card .fact-card-kind { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 42px; margin: 0 0 14px; padding-left: 56px; }
+.facts-list .fact-card .fact-card-about, .facts-list .fact-card .fact-card-kind { font-size: 11.5px; font-weight: 800; line-height: 1.3; letter-spacing: 0.14em; text-transform: uppercase; color: var(--burnt); }
+.facts-list .fact-card .fact-card-subject { font-size: 21px; font-weight: 900; line-height: 1.12; letter-spacing: -0.025em; text-transform: none; }
+.facts-list .fact-card .fact-card-subject a { color: var(--navy); text-decoration: none; text-wrap: balance; }
+.facts-list .fact-card .fact-card-subject a:hover { color: var(--burnt); text-decoration: none; }
+.facts-list .fact-card .fact-text { max-width: none; margin: auto 0; padding: 2px 0 16px; font-size: 18px; font-weight: 500; line-height: 1.5; color: #2b2723; text-wrap: pretty; }
+.facts-list .fact-card--short .fact-text { font-size: 22px; font-weight: 600; line-height: 1.38; letter-spacing: -0.012em; }
+.facts-list .fact-card--long .fact-text { font-size: 16px; line-height: 1.55; }
+/* The foot: the day on the left, the link on the right */
+.facts-list .fact-card .fact-card-foot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; margin: 0; padding-top: 13px; border-top: 1px solid rgba(194, 84, 12, 0.16); }
+.facts-list .fact-card .fact-date { margin: 0; padding: 0; font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; color: var(--text-secondary); }
+.facts-list .fact-card .fact-more-link { display: inline-flex; width: auto; max-width: none; margin: 0; padding: 0; border: 0; font-size: 14px; font-weight: 800; color: var(--accent); }
 .facts-list .fact-card .fact-more-link:hover { color: var(--accent-dark); }
-.facts-list .fact-card .fact-today { position: absolute; top: 22px; right: 22px; margin: 0; padding: 6px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.3); font-size: 11px; font-weight: 800; letter-spacing: 0.1em; color: #fff; }
+.facts-list .fact-card .fact-today { position: absolute; top: 26px; right: 26px; margin: 0; padding: 6px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.3); font-size: 11px; font-weight: 800; letter-spacing: 0.1em; color: #fff; }
+/* Today's: the dusk card, across the full width */
 .facts-list .fact-card--today {
-  grid-column: 1 / -1; isolation: isolate; overflow: hidden; padding: 28px 30px 26px; border: 0; border-radius: 22px;
+  grid-column: 1 / -1; padding: 28px 30px 26px; border: 0; border-radius: 22px;
   background: var(--dusk-fill); box-shadow: 0 24px 46px -26px rgba(20, 33, 61, 0.85);
 }
 .facts-list .fact-card--today:hover { transform: none; box-shadow: 0 24px 46px -26px rgba(20, 33, 61, 0.85); }
-.facts-list .fact-card--today::before { width: 56px; height: 56px; margin-bottom: 18px; border-radius: 18px; background: var(--bulb-icon) center / 30px no-repeat, var(--bulb-fill); box-shadow: 0 10px 24px -8px rgba(238, 129, 48, 0.7); }
-.facts-list .fact-card--today::after {
-  content: ""; position: absolute; z-index: -1; right: 44px; bottom: -100px; width: 190px; height: 190px; border-radius: 50%; pointer-events: none;
-  background: var(--sun-fill); -webkit-mask: var(--sun-bands); mask: var(--sun-bands); opacity: 0.9;
-}
-.facts-list .fact-card--today .fact-card-subject a { color: var(--dusk-amber); }
-.facts-list .fact-card--today .fact-text { max-width: 44em; font-size: 21px; font-weight: 650; line-height: 1.42; letter-spacing: -0.01em; color: #fff; }
+.facts-list .fact-card--today::before { left: 30px; top: 28px; width: 58px; height: 58px; border-radius: 18px; background: var(--bulb-icon) center / 31px no-repeat, var(--bulb-fill); box-shadow: 0 10px 24px -8px rgba(238, 129, 48, 0.7); }
+.facts-list .fact-card--today::after, .facts-list .fact-card--today:hover::after { right: 44px; bottom: -100px; width: 190px; height: 190px; opacity: 0.9; }
+.facts-list .fact-card--today .fact-card-subject, .facts-list .fact-card--today .fact-card-kind { min-height: 58px; margin-bottom: 18px; padding: 0 230px 0 78px; }
+.facts-list .fact-card--today .fact-card-about, .facts-list .fact-card--today .fact-card-kind { color: rgba(255, 255, 255, 0.74); }
+.facts-list .fact-card--today .fact-card-subject { font-size: 30px; }
+.facts-list .fact-card--today .fact-card-subject a, .facts-list .fact-card--today .fact-card-subject a:hover { color: var(--dusk-amber); }
+.facts-list .fact-card--today .fact-text { max-width: 44em; margin: 0; padding: 0 0 18px; font-size: 21px; font-weight: 650; line-height: 1.42; letter-spacing: -0.01em; color: #fff; }
+.facts-list .fact-card--today .fact-card-foot { justify-content: flex-start; align-items: center; gap: 12px 18px; padding-top: 0; border-top: 0; }
 .facts-list .fact-card--today .fact-date { color: rgba(255, 255, 255, 0.66); }
-.facts-list .fact-card--today .fact-more-link { width: auto; margin-top: 14px; padding: 9px 16px; border: 1.5px solid rgba(255, 255, 255, 0.4); border-radius: 999px; color: #fff; }
+.facts-list .fact-card--today .fact-more-link { padding: 9px 16px; border: 1.5px solid rgba(255, 255, 255, 0.4); border-radius: 999px; color: #fff; }
 .facts-list .fact-card--today .fact-more-link:hover { border-color: #fff; background: rgba(255, 255, 255, 0.12); color: #fff; }
+@media (max-width: 760px) {
+  .facts-list .facts-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .facts-list .fact-card:not(.fact-card--today) { min-height: 0; }
+}
 @media (max-width: 560px) {
-  .facts-list .fact-card--today { padding: 22px 20px; border-radius: 20px; }
+  .facts-list .fact-card { padding: 20px 20px 16px; }
+  .facts-list .fact-card::before { left: 20px; top: 20px; }
+  /* Today's: its tag on a line of its own, above the lightbulb and name */
+  .facts-list .fact-card--today { padding: 20px 20px 22px; border-radius: 20px; }
+  .facts-list .fact-card .fact-today { position: static; align-self: flex-start; margin: 0 0 14px; }
+  .facts-list .fact-card--today::before { left: 20px; top: 61px; width: 48px; height: 48px; border-radius: 15px; background-size: 26px, auto; }
+  .facts-list .fact-card--today .fact-card-subject, .facts-list .fact-card--today .fact-card-kind { min-height: 48px; margin-bottom: 16px; padding: 0 0 0 62px; }
+  .facts-list .fact-card--today .fact-card-subject { font-size: 24px; }
   .facts-list .fact-card--today .fact-text { font-size: 18.5px; }
-  .facts-list .fact-card--today::after { right: -26px; bottom: -84px; width: 150px; height: 150px; opacity: 0.75; }
-  .facts-list .fact-card .fact-today { top: 20px; right: 18px; }
+  .facts-list .fact-card:not(.fact-card--today) .fact-text { font-size: 17px; }
+  .facts-list .fact-card--short:not(.fact-card--today) .fact-text { font-size: 20px; }
+  .facts-list .fact-card--long:not(.fact-card--today) .fact-text { font-size: 16px; }
+  .facts-list .fact-card--today::after, .facts-list .fact-card--today:hover::after { right: -26px; bottom: -84px; width: 150px; height: 150px; opacity: 0.75; }
 }
 
 /* --- A fact's own page --- */
@@ -6560,31 +6600,4 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
 @media (prefers-reduced-motion: reduce) {
   .facts-list .fact-card:hover { transform: none; }
   .fact-actions .fact-more-link:hover span { transform: none; }
-}
-
-/* "Show another fact": the third button, in the sunset's amber, with a
-   shuffle mark. The new fact rises into place and the lightbulb flashes. */
-.fact-actions .fact-next-btn {
-  appearance: none; flex: none; display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 10px 18px; border: 1.5px solid rgba(255, 190, 110, 0.6); border-radius: 999px; cursor: pointer;
-  background: rgba(20, 28, 58, 0.45); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
-  font: inherit; font-size: 14.5px; font-weight: 800; line-height: 1.2; color: var(--dusk-amber); transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-}
-.fact-actions .fact-next-btn svg { flex: none; transition: transform 0.25s ease; }
-.fact-actions .fact-next-btn:hover { border-color: var(--dusk-amber); background: rgba(255, 190, 110, 0.16); color: #fff; }
-.fact-actions .fact-next-btn:hover svg { transform: rotate(-12deg) scale(1.1); }
-.fact-actions .fact-next-btn:focus-visible { outline: 2px solid var(--dusk-amber); outline-offset: 3px; }
-.fact-actions .fact-next-btn[aria-busy="true"] { opacity: 0.6; cursor: progress; }
-@media (max-width: 700px) {
-  .fact-actions .fact-next-btn { padding: 9px 15px; font-size: 14px; }
-}
-@keyframes fact-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-@keyframes bulb-flash {
-  0% { transform: scale(1); filter: brightness(1); }
-  35% { transform: scale(1.12) rotate(-6deg); filter: brightness(1.35); }
-  100% { transform: scale(1); filter: brightness(1); }
-}
-@media (prefers-reduced-motion: no-preference) {
-  #fact-section .fact-box--fresh > .fact-kicker, #fact-section .fact-box--fresh > .fact-subject { animation: fact-in 0.3s ease both; }
-  #fact-section .fact-box--fresh > .fact-text { animation: fact-in 0.42s ease 0.05s both; }
-  #fact-section .fact-box--fresh::before { animation: bulb-flash 0.55s ease, bulb-glow 3.6s ease-in-out 0.55s infinite; }
 }
