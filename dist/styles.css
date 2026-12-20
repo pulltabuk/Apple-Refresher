@@ -6214,3 +6214,175 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
 /* Phones: the two buttons share the bottom row with the dots, so the
    arrows go (a swipe or a dot turns the slides). */
 @media (max-width: 700px) { .promo-arrow { display: none; } }
+
+/* ---------- Product page top: one panel instead of a stack of boxes ----------
+   The verdict, the day count and the answer share one tinted panel
+   (.verdict, built by SeoKit.verdictPanel()), and the key facts are one
+   divided strip joined to its foot, so the top of the page reads as a
+   single card. The answer and the count keep their own markup: both
+   step aside (display: contents) and the panel lays their parts out. */
+
+/* The product's name is the headline: big and heavy, the year beside it
+   smaller. */
+.product-header .product-h1 { gap: 7px; }
+.product-header .product-h1 .product-h1-name { font-size: clamp(32px, 5.4vw, 52px); font-weight: 900; line-height: 1.02; letter-spacing: -0.035em; }
+.product-header .product-h1 .product-h1-tail { font-size: 0.5em; font-weight: 800; letter-spacing: -0.015em; }
+.product-h1-nb { white-space: nowrap; }
+.product-header .product-h1 .product-h1-lead { font-size: 13px; letter-spacing: 0.12em; }
+.product-header .product-h1 .product-h1-sub { font-size: 16px; }
+.product-header .product-title-row { gap: 16px; }
+@media (min-width: 701px) {
+  .product-header .product-title-icon { width: 68px; height: 68px; }
+  .product-header .product-title-icon .placeholder-icon { width: 56px; height: 56px; }
+}
+
+.product-top .product-facts { margin: 20px 0 1.75rem; }
+.product-top .product-facts .verdict {
+  --v-ink: #412402; --v-tag: var(--burnt); --v-line: var(--tile-line);
+  --v-bg: linear-gradient(165deg, #fdeee0 0%, #fbe2cd 50%, #f8d2b1 100%);
+  --v-bar: linear-gradient(90deg, #f5b942, #e8752c);
+  position: relative; isolation: isolate; overflow: hidden; box-sizing: border-box;
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "tag" "count" "soon" "text" "bar" "note" "clock" "end"; align-content: center;
+  margin: 0; padding: 20px; border: 1px solid var(--v-line); border-radius: 18px; background: var(--v-bg); color: var(--v-ink);
+}
+.product-top .product-facts .verdict--fresh, .product-top .product-facts .verdict--soon {
+  --v-ink: #173404; --v-tag: #3a7a1c; --v-line: #c5ddb0;
+  --v-bg: linear-gradient(165deg, #f3f9ea 0%, #eaf3de 50%, #d6e9c1 100%);
+  --v-bar: linear-gradient(90deg, #8fd65d, #3fa52a);
+}
+.product-top .product-facts .verdict--aging { --v-tag: #a85d06; }
+.product-top .product-facts .verdict--overdue {
+  --v-ink: #501d0a; --v-tag: #a8261f; --v-line: #e3a877;
+  --v-bg: linear-gradient(165deg, #fbdcc0 0%, #f6cfab 50%, #f1b888 100%);
+}
+.product-top .product-facts .verdict--superseded {
+  --v-ink: var(--navy); --v-tag: var(--navy); --v-line: #c2cde2;
+  --v-bg: linear-gradient(165deg, #f2f5fb 0%, #e5eaf5 50%, #d3dcee 100%);
+  --v-bar: linear-gradient(90deg, #8aa0d0, #2b4380);
+}
+.product-top .product-facts .verdict--gone {
+  --v-ink: #33302b; --v-tag: #6b6459; --v-line: #cdcac2;
+  --v-bg: linear-gradient(165deg, #f4f3ef 0%, #e9e8e3 50%, #d9d6ce 100%);
+}
+/* Soft rings in the corner, as the day count has always had */
+.product-top .product-facts .verdict::after {
+  content: ""; position: absolute; z-index: -1; right: -110px; top: -130px; width: 340px; height: 340px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.62) 0 30%, rgba(255, 255, 255, 0.38) 30% 48%, rgba(255, 255, 255, 0.22) 48% 66%, rgba(255, 255, 255, 0.11) 66% 84%, transparent 84%);
+}
+.product-top .product-facts .verdict .answer-box,
+.product-top .product-facts .verdict .days-hero:not(.days-hero--end) { display: contents; }
+.product-top .product-facts .verdict .days-hero::after { content: none; }
+/* Said by the tag and the answer already */
+.product-top .product-facts .verdict .days-hero-status,
+.product-top .product-facts .verdict .days-hero-label,
+.product-top .product-facts .verdict .days-hero-caption--none { display: none; }
+
+.product-top .product-facts .verdict .answer-verdict {
+  grid-area: tag; justify-self: start; align-self: start; display: inline-flex; align-items: center; gap: 8px; margin: 0 0 14px; padding: 6px 14px 6px 11px;
+  border-radius: 999px; background: var(--v-tag); font-size: 12.5px; font-weight: 800; line-height: 1.25; letter-spacing: 0.09em; text-transform: uppercase; color: #fff;
+}
+.product-top .product-facts .verdict .answer-verdict::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, 0.9); }
+.product-top .product-facts .verdict .answer-text { grid-area: text; flex: none; min-width: 0; max-width: 70ch; font-size: 16px; font-weight: 500; line-height: 1.5; color: var(--v-ink); }
+.product-top .product-facts .verdict .days-hero-count { grid-area: count; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 12px; }
+.product-top .product-facts .verdict .days-hero-number { display: inline-block; font-size: 60px; font-weight: 900; line-height: 0.92; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; color: var(--v-ink); }
+.product-top .product-facts .verdict .days-hero-unit { font-size: 12.5px; font-weight: 800; line-height: 1.3; letter-spacing: 0.1em; text-transform: uppercase; color: var(--v-ink); }
+.product-top .product-facts .verdict .days-hero-track { grid-area: bar; flex: none; height: 10px; margin: 18px 0 0; border-radius: 999px; background: rgba(255, 255, 255, 0.78); }
+.product-top .product-facts .verdict .days-hero-track:not(.is-over) .days-hero-fill { opacity: 1; background: var(--v-bar); }
+.product-top .product-facts .verdict .days-hero-caption { grid-area: note; flex: none; margin: 14px 0 0; font-size: 13.5px; font-weight: 600; line-height: 1.45; opacity: 0.88; color: var(--v-ink); }
+.product-top .product-facts .verdict .days-hero-track + .days-hero-caption { margin-top: 8px; }
+
+/* Coming soon: the date as the headline, the countdown along the foot */
+.product-top .product-facts .verdict .days-hero-soon { grid-area: soon; margin: 0 0 8px; font-size: 30px; font-weight: 900; line-height: 1.1; letter-spacing: -0.03em; color: var(--v-ink); }
+.product-top .product-facts .verdict .days-hero-clock { grid-area: clock; margin: 16px 0 0; }
+
+/* The last of its line: the answer, then the sunset band edge to edge
+   (the half that repeated the dates is dropped, the answer has them). */
+.product-top .product-facts .verdict .days-hero--end { grid-area: end; display: flex; margin: 18px -20px -20px; padding: 0; border: 0; border-radius: 0; background: none; }
+.product-top .product-facts .verdict .days-hero--end .days-hero-main { display: none; }
+.product-top .product-facts .verdict .days-hero--end .end-line-half { flex: 1 1 100%; padding: 18px 20px; }
+
+/* Room to spread: the count stands to the left, the verdict and the
+   answer beside it, the bar and its note across the foot. */
+@media (min-width: 700px) {
+  .product-top--no-media .product-facts .verdict { padding: 26px 30px; }
+  .product-top--no-media .product-facts .verdict--count { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "count tag" "count text" "bar bar" "note note"; column-gap: 30px; }
+  .product-top--no-media .product-facts .verdict--count .days-hero-count { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; justify-content: center; gap: 8px; margin: 0; padding: 2px 30px 2px 0; border-right: 1px solid color-mix(in srgb, var(--v-ink) 16%, transparent); }
+  .product-top--no-media .product-facts .verdict--count .days-hero-number { font-size: 84px; }
+  .product-top--no-media .product-facts .verdict--count .answer-verdict { align-self: end; margin-bottom: 10px; }
+  .product-top--no-media .product-facts .verdict--count .answer-text { align-self: start; font-size: 17px; }
+  .product-top--no-media .product-facts .verdict--count .days-hero-track { margin-top: 22px; }
+  .product-top--no-media .product-facts .verdict--words { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "tag text"; column-gap: 18px; align-items: center; }
+  .product-top--no-media .product-facts .verdict--words .answer-verdict { margin: 0; align-self: center; }
+  .product-top--no-media .product-facts .verdict--words .answer-text { font-size: 17px; }
+  .product-top--no-media .product-facts .verdict--end .answer-text { font-size: 17px; }
+  .product-top--no-media .product-facts .verdict .days-hero--end { margin: 22px -30px -26px; }
+  .product-top--no-media .product-facts .verdict .days-hero--end .end-line-half { padding: 20px 30px; }
+  .product-top--no-media .product-facts .verdict--soon { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "tag clock" "soon clock" "text clock"; column-gap: 30px; align-items: center; }
+  .product-top--no-media .product-facts .verdict--soon .days-hero-clock { margin: 0; align-self: center; }
+  .product-top--no-media .product-facts .verdict--soon .days-hero-soon { font-size: 36px; }
+}
+
+/* Beside a video the panel is the tall column next to it (the facts
+   strip runs under both); on phones it follows the video. */
+.product-top--video .product-facts .verdict { grid-column: 1 / -1; order: -1; margin: 12px 0 0; }
+@media (min-width: 761px) {
+  .product-top--video .product-facts .verdict { grid-column: 2; margin: 0; padding: 26px; }
+  .product-top--video .product-facts .verdict .days-hero-number { font-size: 76px; }
+  .product-top--video .product-facts .verdict .days-hero-count { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 8px; margin-bottom: 16px; }
+  .product-top--video .product-facts .verdict .days-hero--end { margin: 18px -26px -26px; }
+}
+@media (max-width: 760px) {
+  .product-top--video .product-facts .verdict--soon { order: -2; margin: 0 0 14px; }
+}
+
+/* The key facts: one strip of cells divided by hairlines, not a row of
+   separate tiles. Cells share each row evenly, and a short last row
+   stretches to fill it. */
+.product-top .product-facts .key-facts-row {
+  --per-row: 4;
+  display: flex; flex-wrap: wrap; gap: 1px; margin: 12px 0 0; padding: 0; overflow: hidden;
+  border: 1px solid var(--card-line); border-radius: 18px; background: var(--card-line);
+}
+.product-top .product-facts .key-facts-row[data-facts="0"] { display: none; }
+.product-top .product-facts .key-facts-row[data-facts="1"] { --per-row: 1; }
+.product-top .product-facts .key-facts-row[data-facts="2"] { --per-row: 2; }
+.product-top .product-facts .key-facts-row[data-facts="3"],
+.product-top .product-facts .key-facts-row[data-facts="5"],
+.product-top .product-facts .key-facts-row[data-facts="6"] { --per-row: 3; }
+.product-top .product-facts .key-facts-row .key-fact {
+  flex: 1 1 calc(100% / var(--per-row) - 1px); min-width: 0; box-sizing: border-box; padding: 16px 18px;
+  border: 0; border-radius: 0; background: #fff; box-shadow: none; transform: none;
+}
+.product-top .product-facts .key-facts-row .key-fact.key-fact--end { background: #1d1b19; }
+.product-top .product-facts .key-facts-row .key-fact-icon { width: 38px; height: 38px; border-radius: 11px; }
+.product-top .product-facts .key-facts-row .key-fact-value { margin-top: 4px; font-size: 17px; line-height: 1.25; }
+@media (min-width: 900px) {
+  .product-top--no-media .product-facts .key-facts-row[data-facts="5"] { --per-row: 5; }
+}
+@media (max-width: 700px) {
+  .product-top .product-facts .key-facts-row[data-facts] { --per-row: 2; }
+  .product-top .product-facts .key-facts-row[data-facts="1"] { --per-row: 1; }
+  .product-top .product-facts .key-facts-row .key-fact { padding: 14px; }
+  .product-top .product-facts .key-facts-row .key-fact-icon { width: 34px; height: 34px; border-radius: 10px; }
+  .product-top .product-facts .key-facts-row .key-fact-value { font-size: 16px; }
+}
+/* No video: the strip is the foot of the panel's own card */
+.product-top--no-media .product-facts .verdict { border-radius: 18px 18px 0 0; }
+.product-top--no-media .product-facts .verdict + .key-facts-row { margin-top: 0; border-top: 0; border-radius: 0 0 18px 18px; }
+.product-top--no-media .product-facts .verdict:has(+ .key-facts-row[data-facts="0"]),
+.product-top--no-media .product-facts .verdict:last-child { border-radius: 18px; }
+.product-top--no-media .product-facts { border-radius: 18px; box-shadow: 0 10px 30px rgba(20, 33, 61, 0.07); }
+
+/* Did you know?: a quiet aside with a rule down its side, not another
+   filled box. */
+.product-info .did-you-know { margin: 1.5rem 0 0.5rem; padding: 2px 0 2px 18px; border-left: 3px solid var(--accent); border-radius: 0; background: none; }
+
+@media (max-width: 480px) {
+  .product-top .product-facts .verdict { padding: 18px; border-radius: 16px; }
+  .product-top .product-facts .verdict .days-hero-number { font-size: 56px; }
+  .product-top .product-facts .verdict .days-hero--end { margin: 16px -18px -18px; }
+  .product-top .product-facts .verdict .days-hero--end .end-line-half { padding: 16px 18px; }
+  .product-top--no-media .product-facts .verdict { border-radius: 16px 16px 0 0; }
+  .product-top--no-media .product-facts .verdict + .key-facts-row { border-radius: 0 0 16px 16px; }
+  .product-top--no-media .product-facts { border-radius: 16px; }
+}

@@ -3883,13 +3883,15 @@ function heroStatHtml(product, statusInfo, cycleDays, endOfLine, allProducts) {
     const text = info.days < 365
       ? `Released ${when || 'recently'}. This is the only release recorded here, so there is nothing yet to measure a refresh cycle against.`
       : `${when ? `Released ${when}, and no` : 'No'} update has been recorded since, so there is nothing yet to measure a refresh cycle against.`;
-    bar = `<span class="days-hero-caption">${text}</span>`;
+    // The answer beside it already says so: kept for readers of the
+    // page's text, not shown (see .days-hero-caption--none).
+    bar = `<span class="days-hero-caption days-hero-caption--none">${text}</span>`;
   }
   // One release has never been refreshed: its days count from release.
   const suffix = info.suffix === 'since refresh' && (product.line_history || product.refresh_history || []).length <= 1 ? 'since release' : info.suffix;
   // Its status in words leads the tile (the same words as the lists).
   const statusLabel = ROW_STATUS_LABELS[statusInfo.status];
-  return `<p class="days-hero days-hero--${statusInfo.status}">${statusLabel ? `<span class="days-hero-status">${statusLabel}</span>` : ''}<span class="days-hero-number">${info.days}</span> <span class="days-hero-unit">${info.days === 1 ? 'day' : 'days'} ${suffix}</span>${bar}</p>`;
+  return `<p class="days-hero days-hero--${statusInfo.status}">${statusLabel ? `<span class="days-hero-status">${statusLabel}</span>` : ''}<span class="days-hero-count"><span class="days-hero-number">${info.days}</span> <span class="days-hero-unit">${info.days === 1 ? 'day' : 'days'} ${suffix}</span></span>${bar}</p>`;
 }
 
 // A Wikipedia link is named after the article it opens: Wikipedia often
@@ -4104,9 +4106,7 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
           <button type="button" class="admin-edit-link tweet-btn" data-slug="${product.slug}" style="display:none;" data-admin-label="Draft a post for X"></button>
         </div>
       </div>
-      ${seo.answerHtml}
-
-      <div class="product-facts">${heroStatHtml(product, status, cycle, isEndOfLine(product, allProducts), allProducts)}
+      <div class="product-facts">${SeoKit.verdictPanel(seo.answerHtml, heroStatHtml(product, status, cycle, isEndOfLine(product, allProducts), allProducts))}
         <div class="key-facts-row" data-facts="${(keyFacts.match(/key-fact-label/g) || []).length}">${keyFacts}</div>
       </div>
 

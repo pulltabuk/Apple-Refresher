@@ -151,7 +151,8 @@
     return 'Should You Buy ' + n + ' in ' + c.year + '? (Release Date & Refresh Cycle)';
   }
   function productH1Html(c) {
-    const n = esc(c.product.name);
+    // A hyphenated word ("13-inch") stays on one line at headline size.
+    const n = esc(c.product.name).replace(/[^\s()]+-[^\s(),]+/g, '<span class="product-h1-nb">$&</span>');
     const kind = kindOf(c);
     if (kind === 'upcoming') {
       return '<h1 class="tone-plain product-h1"><span class="product-h1-name">' + n + '<span class="product-h1-colon">:</span></span> <span class="product-h1-sub">Release Date &amp; Countdown</span></h1>';
@@ -194,10 +195,29 @@
           : pct === null ? ' With one release so far, it has no refresh cycle of its own yet.' : '');
     }
     if (!text) return { verdict: null, text: '', html: '' };
-    const html = '<p class="answer-box' + (verdict ? ' answer-box--' + verdict.kind : kind === 'discontinued' ? ' answer-box--gone' : '') + '">' +
-      (verdict ? '<strong class="answer-verdict">' + esc(verdict.label) + '</strong> ' : '') +
+    // The tag leading the answer: the verdict, or simply where the
+    // product stands (the plain text keeps to the verdict alone).
+    const tone = verdict ? verdict.kind : kind === 'discontinued' ? 'gone' : kind === 'upcoming' ? 'soon' : '';
+    const tag = verdict ? verdict.label : kind === 'discontinued' ? 'Discontinued' : kind === 'upcoming' ? 'Coming soon' : '';
+    const html = '<p class="answer-box' + (tone ? ' answer-box--' + tone : '') + '">' +
+      (tag ? '<strong class="answer-verdict">' + esc(tag) + '</strong> ' : '') +
       '<span class="answer-text">' + esc(text) + '</span></p>';
     return { verdict, text: (verdict ? verdict.label + '. ' : '') + text, html };
+  }
+
+  // The one panel at the top of a product page: the answer and the day
+  // count (or countdown, or the end of the line) together, in the colour
+  // of the verdict. Its shape follows what the count is: 'count' a
+  // number of days, 'soon' a countdown, 'end' the last of a line, 'words'
+  // the answer alone. Used by the build and by the redraw in app.js.
+  function verdictPanel(answerHtml, heroHtml) {
+    const a = answerHtml || '';
+    const h = heroHtml || '';
+    if (!a && !h) return '';
+    const found = (/answer-box--([a-z]+)/.exec(a) || /days-hero--([a-z]+)/.exec(h) || [])[1] || 'plain';
+    const tone = found === 'upcoming' ? 'soon' : found === 'discontinued' ? 'gone' : found;
+    const shape = /days-hero--end/.test(h) ? 'end' : /days-hero--upcoming/.test(h) ? 'soon' : /days-hero-number/.test(h) ? 'count' : 'words';
+    return '<div class="verdict verdict--' + tone + ' verdict--' + shape + '">' + a + h + '</div>';
   }
 
   // --- Question headings and their answers ------------------------------
@@ -404,7 +424,7 @@
     };
   }
 
-  const SeoKit = { product, category, qaHtml, dateText, onDate, priceText, spanText };
+  const SeoKit = { product, category, qaHtml, verdictPanel, dateText, onDate, priceText, spanText };
   if (typeof module !== 'undefined' && module.exports) module.exports = SeoKit;
   if (typeof window !== 'undefined') window.SeoKit = SeoKit;
 })();
