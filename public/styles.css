@@ -6603,3 +6603,18 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
   .facts-list .fact-card:hover { transform: none; }
   .fact-actions .fact-more-link:hover span { transform: none; }
 }
+
+/* Featured tiles side by side: the big numbers sit on one line across
+   the row. A discontinued product's caption is two lines ("days on
+   sale" over its dates), so when one is showing, the other tiles keep
+   room for two lines as well. */
+@media (min-width: 701px) {
+  .hx-featured .card-featured-count-comma { display: none; }
+  .hx-featured .card-featured-count-dates { display: block; }
+  .hx-featured .hero-stack-cards:has(> .card--featured:not([hidden]) .card-featured-count--discontinued) .card--featured .card-featured-count:not(.card-featured-count--upcoming) .card-featured-count-suffix { min-height: 2.6em; }
+}
+/* Four across on a smaller screen: a time in words ("1 year, 7 months")
+   stays small enough to fit its tile. */
+@media (min-width: 961px) and (max-width: 1120px) {
+  .hx-featured .hero-stack-cards .card--featured .card-featured-count-number--words { font-size: 34px; }
+}
