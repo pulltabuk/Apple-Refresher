@@ -4311,8 +4311,8 @@
   }
   // opts.label names the banner for screen readers; opts.page marks the
   // slimmer one a product page carries (see productPromoHtml in
-  // src/templates.js). A slide is a box with one or two links in it: the
-  // main button, whose link covers the whole slide, and "More info".
+  // src/templates.js). A slide is a box with one or two links in it, the
+  // "Shop now" button and "More info": only those are clickable.
   function bannerHtml(views, opts) {
     const o = opts || {};
     const list = (views || []).slice(0, BANNER_MAX);
