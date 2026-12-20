@@ -5959,7 +5959,6 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
 .promo-slide:focus-visible { outline: 2px solid #ffb469; outline-offset: -4px; border-radius: var(--card-radius); }
 .promo-art { flex: none; display: block; width: 148px; aspect-ratio: 16 / 10; border-radius: 8px; overflow: hidden; background: #fff; box-shadow: 0 10px 22px -10px rgba(0, 0, 0, 0.7); transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1); }
 .promo-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.promo-slide:hover .promo-art { transform: scale(1.04) rotate(-1deg); }
 /* No picture: the logo's striped sun on a dusk plate. */
 .promo-art--blank { position: relative; background: linear-gradient(160deg, #3b2350 0%, #1d1730 100%); }
 .promo-art--blank::before {
@@ -5984,8 +5983,8 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
 .promo-fact b { font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; }
 .promo-cta { align-self: center; margin-bottom: 14px; padding: 10px 18px; border-radius: 999px; background: var(--tag-bg); font-size: 14.5px; font-weight: 800; line-height: 1.2; white-space: nowrap; color: #fff; box-shadow: 0 8px 18px -8px rgba(184, 78, 11, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.22); transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease; }
 .promo-cta span { display: inline-block; transition: transform 0.15s ease; }
-.promo-slide:hover .promo-cta { background: linear-gradient(135deg, #d4600f 0%, #a3420b 100%); transform: translateY(-1px); box-shadow: 0 12px 22px -8px rgba(184, 78, 11, 1), inset 0 1px 0 rgba(255, 255, 255, 0.28); }
-.promo-slide:hover .promo-cta span { transform: translateX(3px); }
+.promo-cta:hover { background: linear-gradient(135deg, #d4600f 0%, #a3420b 100%); transform: translateY(-1px); box-shadow: 0 12px 22px -8px rgba(184, 78, 11, 1), inset 0 1px 0 rgba(255, 255, 255, 0.28); }
+.promo-cta:hover span { transform: translateX(3px); }
 /* A single slide has no dots under its button. */
 .promo[data-count="1"] .promo-cta { margin-bottom: 0; }
 .promo-nav { position: absolute; right: 18px; bottom: 9px; display: flex; align-items: center; gap: 5px; }
@@ -6009,7 +6008,7 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
   .promo-slide { transform: none; transition: opacity 0.2s ease, visibility 0s linear 0.2s; }
   .promo-slide.is-out { transform: none; }
   .promo-art, .promo-cta, .promo-cta span { transition: none; }
-  .promo-slide:hover .promo-art, .promo-slide:hover .promo-cta, .promo-slide:hover .promo-cta span { transform: none; }
+  .promo-cta:hover, .promo-cta:hover span { transform: none; }
 }
 @media (max-width: 860px) {
   .promo-slide { gap: 6px 16px; padding: 12px 16px 12px 12px; }
@@ -6030,7 +6029,6 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
   .promo-fact:nth-child(n+3) { display: inline-block; }
   .promo-cta { grid-area: cta; justify-self: start; margin-bottom: 0; }
   .promo-nav { right: 12px; bottom: 16px; }
-  .promo-slide:hover .promo-art { transform: none; }
 }
 
 /* Admin, Banner tab: a slide's real preview, then its fields. */
@@ -6156,16 +6154,12 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
 .banner-suggest.is-off .banner-suggest-back { display: inline; }
 #banner-status a { color: var(--accent-dark); font-weight: 700; }
 
-/* The banner's two buttons. "Shop now" is the slide's main link and
-   covers the whole slide (its ::after), so a click anywhere goes to the
-   shop; "More info", to the product's Apple Sunset page, sits above it.
-   The button itself must stay unmoved on hover: a transform would shrink
-   the area its ::after covers to the button alone. */
+/* The banner's two buttons: "Shop now" to the shop and "More info" to
+   the product's Apple Sunset page. Only the buttons are links; the rest
+   of the slide is not clickable. */
 .promo-actions { display: flex; align-items: center; gap: 10px; }
 .promo[data-count]:not([data-count="1"]) .promo-actions { margin-bottom: 14px; }
-.promo .promo-cta { align-self: auto; margin-bottom: 0; color: #fff; text-decoration: none; transition: box-shadow 0.15s ease, background 0.15s ease; }
-.promo .promo-cta::after { content: ""; position: absolute; inset: 0; }
-.promo .promo-slide:hover .promo-cta { transform: none; }
+.promo .promo-cta { align-self: auto; margin-bottom: 0; color: #fff; text-decoration: none; }
 .promo .promo-cta:focus-visible { outline: 2px solid #ffb469; outline-offset: 3px; }
 .promo-more { position: relative; z-index: 1; padding: 9px 16px; border: 1.5px solid rgba(255, 255, 255, 0.42); border-radius: 999px; font-size: 14.5px; font-weight: 700; line-height: 1.2; white-space: nowrap; color: #fff; text-decoration: none; transition: background 0.15s ease, border-color 0.15s ease; }
 .promo-more:hover, .promo-more:focus-visible { background: rgba(255, 255, 255, 0.16); border-color: #fff; color: #fff; }
