@@ -70,12 +70,21 @@
   // A description of 145 to 160 characters where the facts allow: the
   // fullest wording that fits, then short true additions if it runs short.
   function describe(options, extras) {
-    let out = fit(options, 160);
-    if (out.length > 160) out = out.slice(0, 157).replace(/\s+\S*$/, '') + '\u2026';
-    (extras || []).forEach((extra) => {
-      if (extra && out.length < 145 && (out + ' ' + extra).length <= 160) out += ' ' + extra;
-    });
-    return out;
+    const adds = (extras || []).filter(Boolean);
+    // Every way of adding the short extras, fewest first.
+    const tails = [''];
+    adds.forEach((a) => tails.push(' ' + a));
+    for (let i = 0; i < adds.length; i++) for (let j = i + 1; j < adds.length; j++) tails.push(' ' + adds[i] + ' ' + adds[j]);
+    let best = '';
+    for (let o = 0; o < options.length; o++) {
+      for (let t = 0; t < tails.length; t++) {
+        const out = options[o] + tails[t];
+        if (out.length >= 145 && out.length <= 160) return out;
+        if (out.length <= 160 && out.length > best.length) best = out;
+      }
+    }
+    if (best) return best;
+    return options[options.length - 1].slice(0, 157).replace(/\s+\S*$/, '') + '\u2026';
   }
 
   // --- Buy or wait -----------------------------------------------------
@@ -120,6 +129,7 @@
         n + years + ': Release Date & History',
         n + years + ': History',
         n + years,
+        n,
       ], 60);
     }
     return fit([
@@ -164,7 +174,8 @@
       const from = c.launch;
       const to = p.discontinued_date;
       const exact = precision(from) === 'day' && precision(to) === 'day';
-      const span = from && to ? (exact ? days(Math.round((asTime(to) - asTime(from)) / DAY)) + ' on sale' : spanText(from, to) + ' on sale') : '';
+      const length = from && to ? (exact ? days(Math.round((asTime(to) - asTime(from)) / DAY)) : spanText(from, to)) : '';
+      const span = length ? length + ' on sale' : '';
       text = 'The ' + n +
         (from ? ' launched ' + onDate(from) : '') +
         (from ? ' and was discontinued' : ' was discontinued') +
@@ -314,9 +325,11 @@
       const lead = 'The ' + n + (from ? ' launched ' + onDate(from) + ' and' : '') + ' was discontinued' + (to ? ' ' + onDate(to) : '') + (span ? ' after ' + span : '') + '.';
       return describe([
         lead + ' Explore full history, dates, and successor info.',
+        lead + ' Explore the full history, key dates, and successor info.',
+        lead + ' Explore its full release history, key dates, and successor info.',
         lead + ' Full history and successor info.',
         lead,
-      ], [price ? 'Launch price: from ' + price + '.' : '', 'On Apple Sunset.']);
+      ], [price ? 'Launch price: from ' + price + '.' : '', 'On Apple Sunset.', 'Updated daily.']);
     }
     if (kind === 'upcoming') {
       return describe([
@@ -324,22 +337,27 @@
         'The ' + n + ' is due ' + onDate(c.comingOn) + '. See the countdown and release history.',
       ], ['Updated daily.']);
     }
-    if (!c.status) return describe([n + ' on Apple Sunset: release dates, refresh cycle and full history.'], []);
+    if (!c.status) return describe([n + ' on Apple Sunset: release dates, refresh cycle and full history.'], ['Updated daily.']);
     const pct = cyclePercent(c);
     const since = days(c.status.daysSince) + ' since release' + (pct !== null ? ' (' + num(pct) + '% of usual cycle)' : '');
     return describe([
       'Is the ' + n + ' worth buying? It has been ' + since + '. View full release history and next update forecast.',
+      'Is the ' + n + ' worth buying? It has been ' + since + '. View its full release history and next update forecast.',
       'Is the ' + n + ' worth buying? ' + since.replace(/^./, (ch) => ch.toUpperCase()) + '. Release history and next update forecast.',
       'Is the ' + n + ' worth buying? ' + since.replace(/^./, (ch) => ch.toUpperCase()) + '.',
-    ], [price ? 'Launch price from ' + price + '.' : '', 'Updated daily.']);
+    ], [price ? 'Launch price from ' + price + '.' : '', 'Updated daily.', 'On Apple Sunset.']);
   }
 
   // Everything a product page says to a search engine, in one call.
-  function product(c) {
+  function product(given) {
+    let c = given;
+    const end = c.product && c.product.discontinued ? c.product.discontinued_date : '';
+    if (c.launch && end && asTime(c.launch) > asTime(end)) c = Object.assign({}, c, { launch: '' });
     const answer = productAnswer(c);
     const qa = productQa(c);
     return {
       kind: kindOf(c),
+      launch: c.launch || '',
       title: productTitle(c),
       h1Text: productH1Text(c),
       h1Html: productH1Html(c),
@@ -364,8 +382,9 @@
         h1Html: '<h1 class="tone-plain product-h1"><span class="product-h1-name">' + esc(n) + ' Release History<span class="product-h1-colon">:</span></span> <span class="product-h1-sub">Every Model, Release Date &amp; Discontinued Date</span></h1>',
         description: describe([
           'Every ' + n + ' model Apple made: release dates, launch prices, how long each was on sale and when it was discontinued, in one timeline.',
+          'Every ' + n + ' model Apple made: release dates, launch prices, how long each was on sale and when each was discontinued, in one timeline.',
           'Every ' + n + ' model: release dates, launch prices and discontinued dates.',
-        ], ['On Apple Sunset.']),
+        ], ['On Apple Sunset.', 'Updated daily.']),
       };
     }
     return {
@@ -379,8 +398,9 @@
       h1Html: '<h1 class="tone-plain product-h1"><span class="product-h1-name">' + esc(n) + ' Release History<span class="product-h1-colon">:</span></span> <span class="product-h1-sub">What to Buy or Wait For in ' + esc(c.year) + '</span></h1>',
       description: describe([
         n + ' release history and next update forecast: days since each model was released, its usual refresh cycle, and whether to buy now or wait.',
+        n + ' release history and next update forecast: the days since each model was released, its usual refresh cycle, and whether to buy now or wait.',
         n + ' release history: days since each release, refresh cycles, and whether to buy or wait.',
-      ], ['Updated daily.']),
+      ], ['Updated daily.', 'On Apple Sunset.']),
     };
   }
 
