@@ -1706,6 +1706,42 @@
       escapeHtmlJS(product.category || 'products') + ' &rarr;</a></p></section>';
   }
 
+  // The facts SeoKit.product() words a product page from. Keep in step
+  // with productSeoFacts() in src/templates.js.
+  function productSeoFactsJS(product, status, productsBySlug, known) {
+    var today = new Date().toISOString().slice(0, 10);
+    var linked = function (slug) { return (slug && slug !== '__new__' && productsBySlug && productsBySlug[slug]) || null; };
+    var successor = linked(product.replaced_by);
+    var predecessor = linked(product.previous_model);
+    var successorDates = successor ? (successor.refresh_history || []).slice().sort() : [];
+    var successorFirst = successorDates.length === 1 ? successorDates[0] : null;
+    var successorOut = successorDates.some(function (d) { return d <= today; });
+    var link = function (url, gone) { return !gone && /^https?:\/\//.test(String(url || '')) ? String(url) : ''; };
+    var sorted = (product.refresh_history || []).slice().sort();
+    return {
+      product: product,
+      year: String(new Date().getFullYear()),
+      today: today,
+      status: product.discontinued ? null : status,
+      launch: known.launch,
+      latest: known.latest,
+      comingOn: !product.discontinued && status && status.daysSince < 0 ? sorted[sorted.length - 1] || null : null,
+      announced: known.announced || null,
+      successor: successor ? { name: successor.name, slug: successor.slug, out: successorOut, released: successorFirst && successorFirst <= today ? successorFirst : null, due: !successorOut && successorFirst && successorFirst > today ? successorFirst : null } : null,
+      predecessor: predecessor ? { name: predecessor.name, slug: predecessor.slug } : null,
+      endOfLine: !!known.endOfLine,
+      categoryHref: product.category ? '/categories/' + slugifyJS(product.category) + '/' : '',
+      lineCount: (product.line_history || sorted).length,
+      hasTimeline: !!known.hasTimeline,
+      specsUrl: link(product.specs_url, product.specs_url_unavailable),
+      appleUrl: link(product.apple_url, product.apple_url_unavailable),
+      pressUrl: link(product.press_release_url)
+    };
+  }
+  // What the page says to a search engine (seo-kit.js, loaded before
+  // this file on product pages): null on a page cached from before it.
+  var lastProductSeoJS = null;
+
   function productBodyHtmlJS(product, status, productsBySlug, galleryPhotos) {
     if (productsBySlug) linkProductsJS = Object.keys(productsBySlug).map(function (k) { return productsBySlug[k]; });
     var sortedDates = sortedHistoryJS(product);
@@ -1808,6 +1844,11 @@
     var allProducts = productsBySlug ? Object.keys(productsBySlug).map(function (k) { return productsBySlug[k]; }) : [product];
     var timelinePoints = categoryTimelinePointsJS(product, allProducts);
     var releaseHistorySection = timelinePoints.length ? '<h2 class="tone-h">' + releaseHistoryHeadingJS(product.timeline_name || product.category) + '</h2>' + verticalTimelineHtmlJS(product, allProducts) : '';
+    // Must match productPage() in src/templates.js.
+    var seo = window.SeoKit ? window.SeoKit.product(productSeoFactsJS(product, status, productsBySlug, {
+      launch: launch, latest: latest, endOfLine: endOfLine, announced: newestInfo.announced, hasTimeline: timelinePoints.length > 0
+    })) : null;
+    lastProductSeoJS = seo;
 
     return (
       '<nav class="breadcrumbs" aria-label="Breadcrumb"><ol>' +
@@ -1822,7 +1863,7 @@
             '<div>' +
               '<div class="product-title-row" data-category="' + escapeHtmlJS(product.category || '') + '">' +
                 '<span class="product-title-icon">' + productIconJS(product, 40) + '</span>' +
-                '<h1 class="tone-plain">' + escapeHtmlJS(product.name) + '</h1>' +
+                (seo ? seo.h1Html : '<h1 class="tone-plain">' + escapeHtmlJS(product.name) + '</h1>') +
               '</div>' +
             '</div>' +
             '<div class="admin-tools">' +
@@ -1830,6 +1871,7 @@
               '<button type="button" class="admin-edit-link tweet-btn" data-slug="' + product.slug + '" style="display:none;" data-admin-label="Draft a post for X"></button>' +
             '</div>' +
           '</div>' +
+          (seo ? seo.answerHtml : '') +
           '<div class="product-facts">' + heroStatHtmlJS(product, status, cycle, endOfLine, familyAll) +
             '<div class="key-facts-row" data-facts="' + (keyFacts.match(/key-fact-label/g) || []).length + '">' + keyFacts + '</div>' +
           '</div>' +
@@ -1839,6 +1881,7 @@
       // Under the top block, at the page's full width (as productPage() in
       // src/templates.js).
       (product.rumor_note ? '<div class="callout"><div class="callout-head"><h2 class="callout-label tone-h">' + twoToneJS('Notes') + '</h2>' + (releaseHistorySection ? '<a class="jump-pill" href="#release-history">Release history <span aria-hidden="true">&darr;</span></a>' : '') + '</div><div class="callout-body' + (String(product.rumor_note || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().length > 700 ? ' callout-body--cols' : '') + '">' + sanitizeRichTextJS(product.rumor_note) + '</div></div>' : '') +
+      (seo ? seo.qaHtml : '') +
       '<div class="detail-cards">' + specs + '</div>' +
       (product.discontinued ? '' : '<button class="wait-btn wait-btn--large" data-product-id="' + product.id + '" data-slug="' + product.slug + '" data-count="' + (product.waiting_count || 0) + '">Are you looking forward to a new ' + escapeHtmlJS(product.category) + '?</button>') +
       // Must stay in step with productPage() in src/templates.js: more in
@@ -4286,7 +4329,8 @@
         // Must match the title productPage() builds: search engines run
         // this script too, so a different title here would replace it.
         var titleDays = status ? badgeDaysInfoJS(product, status) : null;
-        document.title = product.discontinued
+        if (lastProductSeoJS) document.title = lastProductSeoJS.title;
+        else document.title = product.discontinued
           ? 'Apple Sunset: ' + product.name + ' \u2013 discontinued' + (product.discontinued_date ? ' ' + formatDateJS(product.discontinued_date) : '')
           : status && status.daysSince < 0
           ? 'Apple Sunset: ' + product.name + ' \u2013 coming ' + formatDateJS((product.refresh_history || []).slice().sort().pop())

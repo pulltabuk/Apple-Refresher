@@ -9,6 +9,9 @@ let CUSTOM_CATEGORY_ICONS = {};
 // after a change.
 const assetHashes = {};
 const FactsKit = require('../public/facts-kit.js');
+// The search-facing words of product and family pages (titles, main
+// headings, answers), shared with the browser's redraw in app.js.
+const SeoKit = require('../public/seo-kit.js');
 
 function assetUrl(file) {
   if (!assetHashes[file]) {
@@ -3554,13 +3557,18 @@ function categoryPage({ category, items, pageContent, siteUrl, supabaseUrl, supa
   // come first and the sentence follows the intro, as before.
   const endBanner = familyEndBannerHtml(category, items);
   const statsSentence = !pageContent || pageContent.show_stats !== false ? categoryStatsSentence(category, items) : '';
+  // Title, main heading and description (SeoKit): a buy-or-wait page for
+  // a family with something on sale, a history page for one that ended.
+  // A heading typed in admin's Page text still wins.
+  const seo = SeoKit.category({ category, year: String(new Date().getFullYear()), currentCount });
+  const pageUrl = `${siteUrl}/categories/${slug}/`;
   const body = `
 ${breadcrumbsHtml([
   { label: 'Home', href: '/' },
   { label: 'Categories', href: '/categories/' },
   { label: category },
 ])}
-<div class="category-page-heading" data-category="${escapeHtml(category)}">${categoryIcon(category, 36)}<h1 class="tone-plain">${pageHeading(pageContent, category)}</h1></div>
+<div class="category-page-heading" data-category="${escapeHtml(category)}">${categoryIcon(category, 36)}${pageContent && pageContent.heading && pageContent.heading.trim() ? `<h1 class="tone-plain">${pageHeading(pageContent, category)}</h1>` : seo.h1Html}</div>
 ${endBanner}
 ${endBanner ? statsSentence : ''}
 ${pageStandardLine(pageContent, countPills)}
@@ -3588,13 +3596,44 @@ ${leagueTableHtml(items, category)}
 </div>
 ${pageIntroHtml(pageContent, siteUrl, 'footer')}`;
   return shell({
-    title: `Apple Sunset: ${category} Release History & Update Tracker`,
-    description: `How long since each ${category} product was last updated, with release dates, typical refresh cycles and every discontinued model.`,
+    title: seo.title,
+    description: seo.description,
     siteUrl,
     path: `/categories/${slug}/`,
     bodyHtml: body,
     supabaseUrl,
     supabaseAnonKey,
+    extraJsonLd: {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'CollectionPage',
+          '@id': `${pageUrl}#webpage`,
+          name: seo.h1Text,
+          url: pageUrl,
+          description: seo.description,
+          about: { '@type': 'Thing', name: `Apple ${category}` },
+          breadcrumb: { '@id': `${pageUrl}#breadcrumb` },
+          mainEntity: { '@id': `${pageUrl}#list` },
+        },
+        {
+          '@type': 'ItemList',
+          '@id': `${pageUrl}#list`,
+          name: `${category} models`,
+          numberOfItems: items.length,
+          itemListElement: items.map((i, n) => ({ '@type': 'ListItem', position: n + 1, name: i.product.name, url: `${siteUrl}/products/${i.product.slug}/` })),
+        },
+        {
+          '@type': 'BreadcrumbList',
+          '@id': `${pageUrl}#breadcrumb`,
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: `${siteUrl}/` },
+            { '@type': 'ListItem', position: 2, name: 'Categories', item: `${siteUrl}/categories/` },
+            { '@type': 'ListItem', position: 3, name: category, item: pageUrl },
+          ],
+        },
+      ],
+    },
   });
 }
 
@@ -4011,6 +4050,12 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
   // on a wide screen, so the lines stay a comfortable length to read.
   // Must match public/app.js.
   const notesLong = String(product.rumor_note || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().length > 700;
+  // What the page says to a search engine: title, main heading, the
+  // answer under it and the question headings (SeoKit, shared with
+  // productBodyHtmlJS() in public/app.js, which must pass the same facts).
+  const seo = SeoKit.product(productSeoFacts(product, status, productsBySlug, {
+    launch, latest, endOfLine, announced: newestInfo.announced, hasTimeline: timelinePoints.length > 0,
+  }));
   const body = `
 <article class="product-page">
   ${breadcrumbsHtml([
@@ -4027,7 +4072,7 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
         <div>
           <div class="product-title-row" data-category="${escapeHtml(product.category || '')}">
             <span class="product-title-icon">${productIcon(product, 40)}</span>
-            <h1 class="tone-plain">${escapeHtml(product.name)}</h1>
+            ${seo.h1Html}
           </div>
         </div>
         <div class="admin-tools">
@@ -4035,6 +4080,7 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
           <button type="button" class="admin-edit-link tweet-btn" data-slug="${product.slug}" style="display:none;" data-admin-label="Draft a post for X"></button>
         </div>
       </div>
+      ${seo.answerHtml}
 
       <div class="product-facts">${heroStatHtml(product, status, cycle, isEndOfLine(product, allProducts), allProducts)}
         <div class="key-facts-row" data-facts="${(keyFacts.match(/key-fact-label/g) || []).length}">${keyFacts}</div>
@@ -4047,6 +4093,8 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
   </div>
 
   ${product.rumor_note ? `<div class="callout"><div class="callout-head"><h2 class="callout-label tone-h">${twoTone('Notes')}</h2>${releaseHistorySection ? jumpPillHtml('#release-history') : ''}</div><div class="callout-body${notesLong ? ' callout-body--cols' : ''}">${sanitizeRichText(product.rumor_note, siteUrl)}</div></div>` : ''}
+
+  ${seo.qaHtml}
 
   <div class="detail-cards">
     ${specs}
@@ -4071,54 +4119,113 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
   <p class="report-line"><a class="report-link" href="/contact/?topic=Correction&amp;page=${encodeURIComponent(product.name)}&amp;url=${encodeURIComponent(`/products/${product.slug}/`)}">Something not right on this page? Tell us</a></p>
 </article>`;
 
-  const comingOn = status && status.daysSince < 0 ? (product.refresh_history || []).slice().sort().pop() : null;
-  const description = product.discontinued
-    ? `${product.name} was discontinued${product.discontinued_date ? ` ${onDate(product.discontinued_date)}` : ''}${launch ? `, after launching ${onDate(launch)}` : ''}.${successor ? ` It was replaced by the ${successor.name}.` : ''}`
-    : comingOn
-    ? `${product.name} is coming ${formatDate(comingOn)}. See every generation and the full release history.`
-    : status
-    ? `${product.name} was last refreshed ${plural(status.daysSince, 'day', 'days')} ago. See every generation and the full release history.`
-    : `${product.name} on Apple Sunset.`;
+  const pageUrl = `${siteUrl}/products/${product.slug}/`;
+  const faq = seo.qa.filter((item) => item.question);
+  const isoDate = (d) => (/^\d{4}(-\d{2}){0,2}$/.test(String(d || '')) ? String(d) : undefined);
+  const facts = [
+    ['Status', product.discontinued ? 'Discontinued' : seo.kind === 'upcoming' ? 'Announced' : 'On sale'],
+    ['Discontinued', product.discontinued && product.discontinued_date ? SeoKit.dateText(product.discontinued_date) : ''],
+    ['First released', launch && launch !== latest ? SeoKit.dateText(launch) : ''],
+    ['Launch price', SeoKit.priceText(product.price) ? `from ${SeoKit.priceText(product.price)}` : ''],
+    ['Buy or wait', seo.verdict ? seo.verdict.label : ''],
+  ].filter((f) => f[1]);
 
   return shell({
-    title: product.discontinued
-      ? `Apple Sunset: ${product.name} – discontinued${product.discontinued_date ? ' ' + formatDate(product.discontinued_date) : ''}`
-      : comingOn
-      ? `Apple Sunset: ${product.name} – coming ${formatDate(comingOn)}`
-      : status
-      ? `Apple Sunset: ${product.name} – ${plural(daysInfo ? daysInfo.days : status.daysSince, 'day', 'days')} since the last update`
-      : `Apple Sunset: ${product.name}`,
-    description,
+    title: seo.title,
+    description: seo.description,
     ogImage,
     siteUrl,
     path: `/products/${product.slug}/`,
     bodyHtml: body,
     supabaseUrl,
     supabaseAnonKey,
+    // seo-kit.js before app.js: the browser's redraw uses it too.
+    scripts: [`<script src="${assetUrl('seo-kit.js')}" defer></script>`].concat(DEFAULT_SCRIPTS),
     extraJsonLd: {
       '@context': 'https://schema.org',
       '@graph': [
-        // A WebPage about the product, not a Product item: Google treats
-        // Product as something for sale and flags it in Search Console
-        // without a price offer or reviews, which a tracker doesn't have.
         {
           '@type': 'WebPage',
-          name: `${product.name} release history`,
-          url: `${siteUrl}/products/${product.slug}/`,
-          about: { '@type': 'Thing', name: product.name, description: `${product.name} by Apple, ${product.category} line` },
+          '@id': `${pageUrl}#webpage`,
+          name: seo.h1Text,
+          url: pageUrl,
+          description: seo.description,
+          mainEntity: { '@id': `${pageUrl}#product` },
+          breadcrumb: { '@id': `${pageUrl}#breadcrumb` },
           dateModified: [product.discontinued && product.discontinued_date, ...(product.refresh_history || [])].filter((d) => d && d <= new Date().toISOString().slice(0, 10)).sort().pop() || undefined,
         },
+        // The product itself. No "offers": Apple Sunset tracks products
+        // and does not sell them, and a launch price is not today's
+        // price. (Without offers or reviews Google shows no product rich
+        // result, and Search Console says so; the facts are still read.)
+        {
+          '@type': 'Product',
+          '@id': `${pageUrl}#product`,
+          name: product.name,
+          model: product.name,
+          category: product.category || undefined,
+          brand: { '@type': 'Brand', name: 'Apple' },
+          manufacturer: { '@type': 'Organization', name: 'Apple', url: 'https://www.apple.com/' },
+          releaseDate: isoDate(product.discontinued ? launch : latest || launch),
+          description: seo.answerText || seo.description,
+          url: pageUrl,
+          image: ogImage || `${siteUrl}/logo.png`,
+          sameAs: product.apple_url && !product.apple_url_unavailable && /^https:\/\//.test(product.apple_url) ? product.apple_url : undefined,
+          additionalProperty: facts.map((f) => ({ '@type': 'PropertyValue', name: f[0], value: f[1] })),
+        },
+        ...(faq.length ? [{
+          '@type': 'FAQPage',
+          '@id': `${pageUrl}#faq`,
+          mainEntity: faq.map((item) => ({ '@type': 'Question', name: item.q, acceptedAnswer: { '@type': 'Answer', text: item.text } })),
+        }] : []),
         {
           '@type': 'BreadcrumbList',
+          '@id': `${pageUrl}#breadcrumb`,
           itemListElement: [
-            { '@type': 'ListItem', position: 1, name: 'All products', item: `${siteUrl}/products/` },
-            { '@type': 'ListItem', position: 2, name: product.category, item: `${siteUrl}/categories/${slugify(product.category)}/` },
-            { '@type': 'ListItem', position: 3, name: product.name, item: `${siteUrl}/products/${product.slug}/` },
+            { '@type': 'ListItem', position: 1, name: 'Home', item: `${siteUrl}/` },
+            { '@type': 'ListItem', position: 2, name: product.category || 'Products', item: `${siteUrl}/categories/${slugify(product.category || 'other')}/` },
+            { '@type': 'ListItem', position: 3, name: product.name, item: pageUrl },
           ],
         },
       ],
     },
   });
+}
+
+// The facts SeoKit.product() words a product page from. Keep in step
+// with productSeoFactsJS() in public/app.js: the two must hand SeoKit
+// the same facts, or the built page and the redrawn one would differ.
+function productSeoFacts(product, status, productsBySlug, known) {
+  const today = new Date().toISOString().slice(0, 10);
+  const linked = (slug) => (slug && slug !== '__new__' && productsBySlug && productsBySlug[slug]) || null;
+  const successor = linked(product.replaced_by);
+  const predecessor = linked(product.previous_model);
+  // A successor's own release date is only stated when its record holds
+  // a single release: with several, the first belongs to an older model.
+  const successorDates = successor ? (successor.refresh_history || []).slice().sort() : [];
+  const successorFirst = successorDates.length === 1 ? successorDates[0] : null;
+  const successorOut = successorDates.some((d) => d <= today);
+  const link = (url, gone) => (!gone && /^https?:\/\//.test(String(url || '')) ? String(url) : '');
+  const sorted = (product.refresh_history || []).slice().sort();
+  return {
+    product,
+    year: String(new Date().getFullYear()),
+    today,
+    status: product.discontinued ? null : status,
+    launch: known.launch,
+    latest: known.latest,
+    comingOn: !product.discontinued && status && status.daysSince < 0 ? sorted[sorted.length - 1] || null : null,
+    announced: known.announced || null,
+    successor: successor ? { name: successor.name, slug: successor.slug, out: successorOut, released: successorFirst && successorFirst <= today ? successorFirst : null, due: !successorOut && successorFirst && successorFirst > today ? successorFirst : null } : null,
+    predecessor: predecessor ? { name: predecessor.name, slug: predecessor.slug } : null,
+    endOfLine: !!known.endOfLine,
+    categoryHref: product.category ? `/categories/${slugify(product.category)}/` : '',
+    lineCount: (product.line_history || sorted).length,
+    hasTimeline: !!known.hasTimeline,
+    specsUrl: link(product.specs_url, product.specs_url_unavailable),
+    appleUrl: link(product.apple_url, product.apple_url_unavailable),
+    pressUrl: link(product.press_release_url),
+  };
 }
 
 // The About page's own numbers, worked out at each build (the site
