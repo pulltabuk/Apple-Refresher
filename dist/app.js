@@ -1615,7 +1615,9 @@
 
   function heroStatHtmlJS(product, statusInfo, cycleDays, endOfLine, allProducts) {
     if (product.discontinued) {
-      // Must match heroStatHtml() in src/templates.js.
+      // Must match heroStatHtml() in src/templates.js: only the last of
+      // a line gets a bar.
+      if (!endOfLine) return '';
       var end = product.discontinued_date || null;
       var releases = (product.refresh_history || []).filter(function (d) { return !end || d <= periodEndJS(end); }).sort();
       var first = releases[0] || null;
@@ -1856,6 +1858,10 @@
         '<li><a href="/categories/' + slugifyJS(product.category || 'other') + '/">' + escapeHtmlJS(product.category || 'Products') + '</a></li>' +
         '<li class="crumb-sep" aria-hidden="true">&rsaquo;</li><li aria-current="page">' + escapeHtmlJS(product.name) + '</li>' +
       '</ol></nav>' +
+      // The box for this product's advertising banner (productPromoHtml()
+      // in src/templates.js), above the heading: empty here, and filled
+      // again after the redraw with what the built page carried.
+      '<div class="product-promo" data-product-promo></div>' +
       '<div class="product-top' + (videoBlock ? ' product-top--video' : ' product-top--no-media') + '">' +
         (videoBlock ? '<div class="product-media">' + videoBlock + videoLabel + '</div>' : '') +
         '<div class="product-info">' +
@@ -1878,10 +1884,6 @@
           (product.did_you_know ? '<aside class="did-you-know"><p class="did-you-know-label">Did you know?</p><div class="did-you-know-text">' + sanitizeRichTextJS(product.did_you_know) + '</div>' + (product.did_you_know_date ? '<p class="did-you-know-date">As of ' + formatDateJS(String(product.did_you_know_date).slice(0, 7)) + '</p>' : '') + '</aside>' : '') +
         '</div>' +
       '</div>' +
-      // The box for this product's advertising banner (productPromoHtml()
-      // in src/templates.js): empty here, and filled again after the
-      // redraw with what the built page carried.
-      '<div class="product-promo" data-product-promo></div>' +
       // Under the top block, at the page's full width (as productPage() in
       // src/templates.js).
       (product.rumor_note ? '<div class="callout"><div class="callout-head"><h2 class="callout-label tone-h">' + twoToneJS('Notes') + '</h2>' + (releaseHistorySection ? '<a class="jump-pill" href="#release-history">Release history <span aria-hidden="true">&darr;</span></a>' : '') + '</div><div class="callout-body' + (String(product.rumor_note || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().length > 700 ? ' callout-body--cols' : '') + '">' + sanitizeRichTextJS(product.rumor_note) + '</div></div>' : '') +
@@ -4328,7 +4330,9 @@
         var builtPromo = productPageEl.querySelector('[data-product-promo]');
         productPageEl.innerHTML = productBodyHtmlJS(product, status, bySlug, galleryPhotos);
         var promoBox = productPageEl.querySelector('[data-product-promo]');
-        if (builtPromo && promoBox) promoBox.parentNode.replaceChild(builtPromo, promoBox);
+        // Kept only while the product is on sale: one discontinued since
+        // the page was built loses its banner here, ahead of the rebuild.
+        if (builtPromo && promoBox && !product.discontinued) promoBox.parentNode.replaceChild(builtPromo, promoBox);
         wireWaitButtons(productPageEl.querySelectorAll('.wait-btn'));
         alignKeyFacts();
         revealAdminEditLinks(productPageEl.querySelectorAll('.admin-edit-link'));

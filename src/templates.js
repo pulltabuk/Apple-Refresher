@@ -3805,9 +3805,13 @@ function endOfLineHalfHtml(product, allProducts) {
 }
 
 function heroStatHtml(product, statusInfo, cycleDays, endOfLine, allProducts) {
-  // Discontinued: a tile like the others (never a stretched pill): the
-  // date, and how long it was on sale. Keep in step with heroStatHtmlJS().
+  // Discontinued: the answer under the heading and the tiles below
+  // already give the date and the time on sale, so there is no bar
+  // repeating them. The last of a line still gets its split bar, with
+  // the sunset half saying the line ended. Keep in step with
+  // heroStatHtmlJS().
   if (product.discontinued) {
+    if (!endOfLine) return '';
     const end = product.discontinued_date || null;
     const releases = (product.refresh_history || []).filter((d) => !end || d <= periodEnd(end)).sort();
     const first = releases[0] || null;
@@ -3909,13 +3913,16 @@ function externalLinkLabel(product) {
 // the product's own page: where to buy it. Only a slide that goes to a
 // shop counts (one that links back to this page would be a loop). The
 // figures stay off it, being on the page already, and so does "More
-// info". It sits in a box of its own, [data-product-promo], which the
-// browser's redraw of the page keeps (see productBodyHtmlJS in app.js).
+// info". Never on a discontinued product's page: a slide follows the
+// model on sale (FactsKit.bannerProduct), so it shows on that one's page.
+// It sits above the heading in a box of its own, [data-product-promo],
+// which the browser's redraw of the page keeps (see productBodyHtmlJS in
+// app.js).
 function productPromoHtml(product, banner, productsBySlug, siteUrl) {
   let siteHost = '';
   try { siteHost = new URL(siteUrl).hostname; } catch (e) { /* no site address */ }
   const views = FactsKit.bannerViews(banner, Object.values(productsBySlug || {}), Date.now(), siteHost)
-    .filter((v) => v.slug === product.slug && !v.own)
+    .filter((v) => v.slug === product.slug && !v.own && !product.discontinued)
     .slice(0, 1)
     .map((v) => Object.assign({}, v, { more: '', facts: [] }));
   return `<div class="product-promo" data-product-promo>${FactsKit.bannerHtml(views, { page: true, label: 'Where to buy the ' + product.name })}</div>`;
@@ -4079,6 +4086,7 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
     { label: product.category || 'Products', href: `/categories/${slugify(product.category || 'other')}/` },
     { label: product.name },
   ])}
+  ${productPromoHtml(product, banner, productsBySlug, siteUrl)}
   <div class="product-top${videoBlock ? ' product-top--video' : ' product-top--no-media'}">
     ${videoBlock ? `<div class="product-media">
       ${videoBlock}${videoLabel}
@@ -4107,8 +4115,6 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
 
     </div>
   </div>
-
-  ${productPromoHtml(product, banner, productsBySlug, siteUrl)}
 
   ${product.rumor_note ? `<div class="callout"><div class="callout-head"><h2 class="callout-label tone-h">${twoTone('Notes')}</h2>${releaseHistorySection ? jumpPillHtml('#release-history') : ''}</div><div class="callout-body${notesLong ? ' callout-body--cols' : ''}">${sanitizeRichText(product.rumor_note, siteUrl)}</div></div>` : ''}
 

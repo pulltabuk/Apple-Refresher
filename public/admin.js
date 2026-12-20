@@ -8988,7 +8988,10 @@
   function matchBannerProduct(title, url) {
     const norm = (s) => ' ' + String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
     const bare = (u) => String(u || '').toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, '').replace(/\/+$/, '');
-    const byPage = cachedProducts.find((p) => p.apple_url && bare(p.apple_url) === bare(url));
+    // Two generations often share one Apple page: the one on sale wins,
+    // and a discontinued one stands for the model that replaced it.
+    const onPage = cachedProducts.filter((p) => p.apple_url && bare(p.apple_url) === bare(url));
+    const byPage = onPage.find((p) => !p.discontinued) || bannerOnSale(onPage[0]);
     if (byPage) return byPage;
     const hay = norm(title);
     let best = null;
@@ -8999,7 +9002,31 @@
       const score = (p.discontinued ? 0 : 1000) + base.length;
       if (!best || score > best.score || (score === best.score && latest > best.latest)) best = { p, score, latest };
     });
-    return best ? best.p : null;
+    return best ? bannerOnSale(best.p) : null;
+  }
+  // The model on sale now for a product: itself, or what replaced it.
+  function bannerOnSale(product) {
+    if (!product) return null;
+    const bySlug = {};
+    cachedProducts.forEach((p) => { bySlug[p.slug] = p; });
+    return window.FactsKit && window.FactsKit.bannerProduct ? window.FactsKit.bannerProduct(product.slug, bySlug) : (product.discontinued ? null : product);
+  }
+  // The check on a slide's product: a slide matched to a model that is
+  // no longer on sale moves to the one that replaced it (or to none),
+  // and loses a line that was written about the old model. Returns what
+  // to tell the person, or nothing when the slide was fine.
+  function checkBannerSlide(s) {
+    const saved = s.slug ? cachedProducts.find((p) => p.slug === s.slug) : null;
+    if (!saved || !saved.discontinued) return '';
+    const now = bannerOnSale(saved);
+    const bySlug = {};
+    cachedProducts.forEach((p) => { bySlug[p.slug] = p; });
+    const kept = window.FactsKit.bannerLineFor(s, now, bySlug, cachedProducts, Date.now());
+    const dropped = String(s.line || '').trim() && !kept;
+    s.slug = now ? now.slug : '';
+    if (dropped) s.line = '';
+    return saved.name + ' is no longer on sale, so this slide ' + (now ? 'now follows ' + now.name + ', the model that replaced it' : 'no longer follows a product (nothing on sale replaced it)') +
+      (dropped ? ', and the line written about ' + saved.name + ' has been taken off' : '') + '. Press Save banner to keep the change.';
   }
   async function bannerLinkInfo(body) {
     const { data } = await client.auth.getSession();
@@ -9046,9 +9073,9 @@
   function bannerProductOptions(selected) {
     const sorted = cachedProducts.slice().sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
     const opt = (p) => '<option value="' + bannerAttr(p.slug) + '"' + (p.slug === selected ? ' selected' : '') + '>' + bannerAttr(p.name) + '</option>';
+    // Only what is on sale: the banner advertises things to buy now.
     return '<option value="">None: no tracking facts</option>' +
-      '<optgroup label="On sale now">' + sorted.filter((p) => !p.discontinued).map(opt).join('') + '</optgroup>' +
-      '<optgroup label="Discontinued">' + sorted.filter((p) => p.discontinued).map(opt).join('') + '</optgroup>';
+      '<optgroup label="On sale now">' + sorted.filter((p) => !p.discontinued).map(opt).join('') + '</optgroup>';
   }
   function paintBannerPreview(i) {
     const box = bannerSlotsEl.querySelector('[data-slot="' + i + '"] [data-preview]');
@@ -9114,7 +9141,7 @@
         '<p class="admin-hint banner-slot-note" data-note role="status"></p>' +
         '<label>Title<input type="text" data-f="title" maxlength="90" autocomplete="off"></label>' +
         '<label>Apple Sunset product<select data-f="slug"></select></label>' +
-        '<p class="admin-hint">Its tracking facts go on the slide: buy or wait, days since release, how far through its usual cycle, and its launch price. The slide also gets a \u201cMore info\u201d button to its Apple Sunset page, and that page shows the slide with its shop button.</p>' +
+        '<p class="admin-hint">Only products on sale now are listed. Its tracking facts go on the slide: buy or wait, days since release, how far through its usual cycle, and its launch price. The slide also gets a \u201cMore info\u201d button to its Apple Sunset page, and that page shows the slide with its shop button.</p>' +
         '<label>Extra line under the title (optional)<input type="text" data-f="line" maxlength="110" placeholder="A few words under the title" autocomplete="off"></label>' +
         '<div class="banner-suggest" data-suggest hidden>' +
           '<p class="banner-suggest-head"><span class="banner-suggest-label">Suggested line</span><span class="banner-suggest-count" data-suggest-count></span></p>' +
@@ -9149,7 +9176,9 @@
     } catch (err) { /* nothing saved yet */ }
     bannerSlides = [];
     for (let i = 0; i < BANNER_SLOTS; i++) bannerSlides.push(Object.assign(blankBannerSlide(), saved[i] && typeof saved[i] === 'object' ? saved[i] : {}));
+    const checks = bannerSlides.map((s) => checkBannerSlide(s));
     renderBannerSlots();
+    checks.forEach((said, i) => { if (said) bannerNote(i, said, true); });
   }
   async function readBannerLink(i) {
     const s = bannerSlides[i];
@@ -9162,8 +9191,9 @@
       const own = m ? cachedProducts.find((p) => p.slug === decodeURIComponent(m[1])) : null;
       if (own) {
         s.title = own.name;
-        s.slug = own.slug;
+        s.slug = own.discontinued ? '' : own.slug;
         fillBannerSlot(i);
+        if (own.discontinued) { bannerNote(i, own.name + ' is discontinued, so the slide carries no tracking facts. The banner is for products on sale now.', true); return; }
         bannerNote(i, 'Matched to ' + own.name + '. Apple Sunset pages have no product photo, so choose a picture or leave the sun emblem.');
       } else {
         bannerNote(i, 'That Apple Sunset page isn\u2019t a product page. Type a title and it will still work as a link.', true);
