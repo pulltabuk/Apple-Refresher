@@ -2842,10 +2842,13 @@ function siteStatsHtml(s) {
 
 function homePage({ heroItems, overdueItems, categoryLinks, totalCount, galleryPicks, productsBySlug, activeEvent, dailyFact, pageContent, countdown, earningsNext, stats, banner, products, siteUrl, supabaseUrl, supabaseAnonKey }) {
   // The advertising banner (admin's Banner tab), just above the featured
-  // products: nothing at all until a slide is set.
+  // products: nothing at all until a banner is set.
   let siteHost = '';
   try { siteHost = new URL(siteUrl).hostname; } catch (e) { /* no site address */ }
-  const bannerHtml = FactsKit.bannerHtml(FactsKit.bannerViews(banner, products || Object.values(productsBySlug || {}), Date.now(), siteHost));
+  // More than three banners: three show (the pinned ones, then others at
+  // random), and the browser picks a fresh three on each visit.
+  const bannerViews = FactsKit.bannerViews(banner, products || Object.values(productsBySlug || {}), Date.now(), siteHost);
+  const bannerHtml = FactsKit.bannerHtml(FactsKit.bannerPick(bannerViews, Math.random), { pool: bannerViews });
   // The hero, "Up next" (see heroLaunchSpotHtml above): the spotlight is
   // the Apple Event when there is one (#hero-event, redrawn live by
   // app.js), else the next launch, else the next earnings; everything
@@ -5194,8 +5197,10 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
 
   <div id="tab-banner" class="admin-tab-panel" style="display:none;">
     <div class="admin-form banner-admin">
-      <p class="admin-hint banner-admin-intro">The advertising banner on the home page, just above Featured products. Up to three slides take turns. Paste a link (Apple&rsquo;s page for a product, a shop, or one of your own product pages) and its title and picture are pulled in; the Apple Sunset product it matches adds the tracking facts. Each slide below looks exactly as it will on the site. Nothing changes on the site until you press Save banner.</p>
+      <p class="admin-hint banner-admin-intro">A banner for each product you want to advertise: as many as you like. The home page shows three at a time, just above Featured products, picked afresh on each visit (pin one and it is always among them). Each product&rsquo;s own page shows its banner. Paste a link (Apple&rsquo;s page for a product, or a shop) and its title and picture are pulled in; the Apple Sunset product it matches adds the tracking facts. Each banner below looks exactly as it will on the site. Nothing changes on the site until you press Save banner.</p>
+      <div id="banner-cover" class="banner-cover"></div>
       <div id="banner-slots" class="banner-slots"></div>
+      <p class="banner-add-row"><button type="button" id="banner-add" class="admin-btn">+ Add a banner</button></p>
       <div class="admin-save-bar">
         <button type="button" id="banner-save" class="admin-btn admin-btn--primary">Save banner</button>
         <span id="banner-status" class="admin-hint" role="status"></span>

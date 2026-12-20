@@ -8951,22 +8951,33 @@
   }
 
   // --- Banner tab: the home page's advertising banner ---
-  // Up to three slides, kept in the site_content row 'banner' as
-  // { slides: [{ url, title, image, slug, line, cta, ad }] } and drawn by
-  // FactsKit.bannerHtml (the same markup the site uses, so each slide's
-  // preview here is the real thing). A slide's title and picture are
+  // A banner for each product, as many as wanted, kept in the
+  // site_content row 'banner' as { slides: [{ url, title, image, slug,
+  // line, cta, ad, pin }] } and drawn by FactsKit.bannerHtml (the same
+  // markup the site uses, so each preview here is the real thing). The
+  // home page shows three at a time: the pinned ones, then others
+  // picked afresh on each visit. A product's own page shows its banner.
+  // A banner's title and picture are
   // pulled from its link (through the article-info function, as the X
   // tab's article cards are); its facts come from the Apple Sunset
   // product it is matched to. Nothing changes on the site until Save.
-  const BANNER_SLOTS = 3;
-  const blankBannerSlide = () => ({ url: '', title: '', image: '', slug: '', line: '', cta: '', ad: false });
+  const BANNER_SHOWN = 3;
+  const BANNER_LIMIT = 80;
+  const blankBannerSlide = () => ({ url: '', title: '', image: '', slug: '', line: '', cta: '', ad: false, pin: false });
+  // Kept by the banner itself, so adding or removing one above it loses
+  // nothing: which are open, what each one's note says, and which were
+  // started for a named product (its link doesn't change the product).
+  const bannerOpen = new WeakSet();
+  const bannerNotes = new WeakMap();
+  const bannerFor = new WeakSet();
   let bannerSlides = [];
   let bannerLoaded = false;
   // The line suggested for each slide: which of the product's lines is
   // on offer (at), and whether it has been turned down (off). Never
   // saved: a line reaches the site only once it is in the slide's own
   // line field.
-  let bannerSuggest = [];
+  const bannerSuggest = new WeakMap();
+  const bannerCoverEl = document.getElementById('banner-cover');
   const bannerSlotsEl = document.getElementById('banner-slots');
   const bannerStatusEl = document.getElementById('banner-status');
   const bannerAttr = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -9025,7 +9036,7 @@
     const dropped = String(s.line || '').trim() && !kept;
     s.slug = now ? now.slug : '';
     if (dropped) s.line = '';
-    return saved.name + ' is no longer on sale, so this slide ' + (now ? 'now follows ' + now.name + ', the model that replaced it' : 'no longer follows a product (nothing on sale replaced it)') +
+    return saved.name + ' is no longer on sale, so this banner ' + (now ? 'now follows ' + now.name + ', the model that replaced it' : 'no longer follows a product (nothing on sale replaced it)') +
       (dropped ? ', and the line written about ' + saved.name + ' has been taken off' : '') + '. Press Save banner to keep the change.';
   }
   async function bannerLinkInfo(body) {
@@ -9098,7 +9109,8 @@
     const box = bannerSlotsEl.querySelector('[data-slot="' + i + '"] [data-suggest]');
     if (!box) return;
     const s = bannerSlides[i];
-    const state = bannerSuggest[i] || (bannerSuggest[i] = { at: 0, off: false, slug: '' });
+    if (!bannerSuggest.has(s)) bannerSuggest.set(s, { at: 0, off: false, slug: '' });
+    const state = bannerSuggest.get(s);
     if (state.slug !== (s.slug || '')) { state.slug = s.slug || ''; state.at = 0; state.off = false; }
     const lines = bannerLineOptions(i);
     const current = String(s.line || '').trim();
@@ -9115,6 +9127,7 @@
     box.querySelector('[data-suggest-count]').textContent = lines.length > 1 ? (state.at + 1) + ' of ' + lines.length : '';
   }
   function bannerNote(i, text, bad) {
+    if (bannerSlides[i]) bannerNotes.set(bannerSlides[i], { text: text || '', bad: !!bad });
     const note = bannerSlotsEl.querySelector('[data-slot="' + i + '"] [data-note]');
     if (!note) return;
     note.textContent = text || '';
@@ -9131,17 +9144,60 @@
     });
     paintBannerPreview(i);
     paintBannerSuggest(i);
+    paintBannerHead(i);
+    paintBannerCover();
+  }
+  // A banner with nothing in it yet.
+  const bannerIsBlank = (s) => !String(s.url || '').trim() && !String(s.title || '').trim();
+  // The line a closed banner shows: its picture, title, product, and
+  // whether it is pinned.
+  function paintBannerHead(i) {
+    const slot = bannerSlotsEl.querySelector('[data-slot="' + i + '"]');
+    const s = bannerSlides[i];
+    if (!slot || !s) return;
+    const product = s.slug ? cachedProducts.find((p) => p.slug === s.slug) : null;
+    const thumb = slot.querySelector('[data-thumb]');
+    thumb.innerHTML = /^https:\/\//i.test(String(s.image || '')) ? '<img src="' + bannerAttr(s.image) + '" alt="">' : '';
+    slot.querySelector('[data-name]').textContent = String(s.title || '').trim() || (product ? 'New banner for ' + product.name : 'New banner');
+    slot.querySelector('[data-sub]').textContent = bannerIsBlank(s) ? 'Nothing in it yet' : product ? product.name : 'No Apple Sunset product';
+    slot.querySelector('[data-pinned]').hidden = !s.pin;
+  }
+  // The count at the top, and the products on sale still without a
+  // banner: a button each, which starts a banner for that product.
+  function paintBannerCover() {
+    if (!bannerCoverEl) return;
+    const filled = bannerSlides.filter((s) => !bannerIsBlank(s));
+    const onSale = cachedProducts.filter((p) => !p.discontinued).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
+    const has = {};
+    bannerSlides.forEach((s) => { if (s.slug) has[s.slug] = true; });
+    const missing = onSale.filter((p) => !has[p.slug]);
+    const pinned = filled.filter((s) => s.pin).length;
+    const n = filled.length;
+    bannerCoverEl.innerHTML =
+      '<p class="banner-cover-count"><strong>' + n + '</strong> ' + (n === 1 ? 'banner' : 'banners') +
+        '<span class="banner-cover-sep">\u00b7</span><strong>' + (onSale.length - missing.length) + '</strong> of ' + onSale.length + ' products on sale have one' +
+        (pinned ? '<span class="banner-cover-sep">\u00b7</span><strong>' + pinned + '</strong> pinned' : '') + '</p>' +
+      '<p class="admin-hint banner-cover-how">' + (n > BANNER_SHOWN
+        ? 'The home page shows ' + BANNER_SHOWN + ' of these at a time, picked afresh on each visit' + (pinned ? '; the pinned ' + (pinned === 1 ? 'one is' : 'ones are') + ' always among them.' : '.')
+        : 'With ' + BANNER_SHOWN + ' or fewer, the home page shows them all. Add more and it picks ' + BANNER_SHOWN + ' afresh on each visit.') + '</p>' +
+      (missing.length
+        ? '<details class="banner-cover-missing" open><summary>Still without a banner (' + missing.length + ')</summary><p class="banner-cover-chips">' +
+          missing.map((p) => '<button type="button" class="banner-cover-chip" data-add-for="' + bannerAttr(p.slug) + '">+ ' + bannerAttr(p.name) + '</button>').join('') + '</p></details>'
+        : (onSale.length ? '<p class="banner-cover-done">Every product on sale has a banner.</p>' : ''));
   }
   function renderBannerSlots() {
     bannerSlotsEl.innerHTML = bannerSlides.map((s, i) =>
-      '<section class="admin-step banner-slot" data-slot="' + i + '">' +
-        '<h3 class="admin-step-title"><span class="admin-step-num">' + (i + 1) + '</span> Slide ' + (i + 1) + '</h3>' +
+      '<details class="admin-step banner-slot" data-slot="' + i + '"' + (bannerOpen.has(s) ? ' open' : '') + '>' +
+        '<summary class="banner-slot-head"><span class="admin-step-num">' + (i + 1) + '</span><span class="banner-slot-thumb" data-thumb></span>' +
+          '<span class="banner-slot-name"><strong data-name></strong><span data-sub></span></span>' +
+          '<span class="banner-slot-pinned" data-pinned hidden>Pinned</span><span class="banner-slot-toggle" aria-hidden="true"></span></summary>' +
+        '<div class="banner-slot-body">' +
         '<div class="banner-slot-preview" data-preview></div>' +
         '<label>Link<span class="banner-link-row"><input type="url" data-f="url" placeholder="https://www.apple.com/shop/buy-ipad/ipad-air" autocomplete="off"><button type="button" class="admin-btn admin-btn--primary" data-act="read">Read link</button></span></label>' +
         '<p class="admin-hint banner-slot-note" data-note role="status"></p>' +
         '<label>Title<input type="text" data-f="title" maxlength="90" autocomplete="off"></label>' +
         '<label>Apple Sunset product<select data-f="slug"></select></label>' +
-        '<p class="admin-hint">Only products on sale now are listed. Its tracking facts go on the slide: buy or wait, days since release, how far through its usual cycle, and its launch price. The slide also gets a \u201cMore info\u201d button to its Apple Sunset page, and that page shows the slide with its shop button.</p>' +
+        '<p class="admin-hint">Only products on sale now are listed. Its tracking facts go on the banner: buy or wait, days since release and its launch price. The banner also gets a \u201cMore info\u201d button to its Apple Sunset page, and that page shows the banner with its shop button.</p>' +
         '<label>Extra line under the title (optional)<input type="text" data-f="line" maxlength="110" placeholder="A few words under the title" autocomplete="off"></label>' +
         '<div class="banner-suggest" data-suggest hidden>' +
           '<p class="banner-suggest-head"><span class="banner-suggest-label">Suggested line</span><span class="banner-suggest-count" data-suggest-count></span></p>' +
@@ -9150,20 +9206,46 @@
             '<button type="button" class="admin-btn admin-btn--small admin-btn--primary" data-act="use-line">Use this line</button>' +
             '<button type="button" class="admin-btn admin-btn--small" data-act="next-line">Show another</button>' +
             '<button type="button" class="admin-btn admin-btn--small" data-act="no-line">No thanks</button>' +
-            '<button type="button" class="banner-suggest-back" data-act="show-line">Suggest a line for this slide</button>' +
+            '<button type="button" class="banner-suggest-back" data-act="show-line">Suggest a line for this banner</button>' +
           '</p>' +
         '</div>' +
         '<div class="banner-slot-row">' +
           '<label>Button text<input type="text" data-f="cta" maxlength="24" placeholder="Shop now" autocomplete="off"></label>' +
           '<label class="banner-check"><input type="checkbox" data-f="ad"> Paid or affiliate link (shows a small \u201cAd\u201d tag)</label>' +
         '</div>' +
+        '<label class="banner-check banner-check--pin"><input type="checkbox" data-f="pin"> Pin to the home page: always one of the three showing</label>' +
         '<div class="banner-slot-actions">' +
           '<label class="admin-btn admin-btn--small">Choose a picture<input type="file" accept="image/*" data-act="upload" class="admin-file-input"></label>' +
           '<button type="button" class="admin-btn admin-btn--small" data-act="nopic">Remove picture</button>' +
-          '<button type="button" class="admin-btn admin-btn--small banner-slot-clear" data-act="clear">Clear slide</button>' +
+          '<button type="button" class="admin-btn admin-btn--small banner-slot-clear" data-act="remove">Remove banner</button>' +
         '</div>' +
-      '</section>').join('');
-    bannerSlides.forEach((s, i) => fillBannerSlot(i));
+        '</div>' +
+      '</details>').join('');
+    bannerSlides.forEach((s, i) => {
+      fillBannerSlot(i);
+      const said = bannerNotes.get(s);
+      if (said && said.text) bannerNote(i, said.text, said.bad);
+    });
+    paintBannerCover();
+  }
+  // A new banner at the end of the list, open and ready for its link.
+  // slug: started from "Still without a banner", so it is for that product.
+  function addBanner(slug) {
+    if (bannerSlides.length >= BANNER_LIMIT) { bannerStatusEl.textContent = 'That is the most banners there can be (' + BANNER_LIMIT + ').'; return; }
+    const s = Object.assign(blankBannerSlide(), { slug: slug || '' });
+    const product = slug ? cachedProducts.find((p) => p.slug === slug) : null;
+    if (product) bannerFor.add(s);
+    bannerOpen.add(s);
+    bannerSlides.push(s);
+    renderBannerSlots();
+    const i = bannerSlides.length - 1;
+    if (product) bannerNote(i, 'For ' + product.name + '. Paste the link to where it is sold and press Read link.');
+    const slot = bannerSlotsEl.querySelector('[data-slot="' + i + '"]');
+    if (slot) {
+      if (slot.scrollIntoView) slot.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      const link = slot.querySelector('[data-f="url"]');
+      if (link) link.focus({ preventScroll: true });
+    }
   }
   async function loadBannerAdmin() {
     if (bannerLoaded || !bannerSlotsEl) return;
@@ -9174,11 +9256,16 @@
       const banner = JSON.parse((data && data.body) || 'null');
       if (banner && Array.isArray(banner.slides)) saved = banner.slides;
     } catch (err) { /* nothing saved yet */ }
-    bannerSlides = [];
-    for (let i = 0; i < BANNER_SLOTS; i++) bannerSlides.push(Object.assign(blankBannerSlide(), saved[i] && typeof saved[i] === 'object' ? saved[i] : {}));
+    bannerSlides = saved.filter((s) => s && typeof s === 'object').slice(0, BANNER_LIMIT).map((s) => Object.assign(blankBannerSlide(), s));
+    if (!bannerSlides.length) bannerSlides.push(blankBannerSlide());
     const checks = bannerSlides.map((s) => checkBannerSlide(s));
+    // A few banners are all open, as they always were; a long list
+    // opens only the ones that need a look.
+    bannerSlides.forEach((s, i) => {
+      if (bannerSlides.length <= BANNER_SHOWN || bannerIsBlank(s) || checks[i]) bannerOpen.add(s);
+      if (checks[i]) bannerNotes.set(s, { text: checks[i], bad: true });
+    });
     renderBannerSlots();
-    checks.forEach((said, i) => { if (said) bannerNote(i, said, true); });
   }
   async function readBannerLink(i) {
     const s = bannerSlides[i];
@@ -9193,7 +9280,7 @@
         s.title = own.name;
         s.slug = own.discontinued ? '' : own.slug;
         fillBannerSlot(i);
-        if (own.discontinued) { bannerNote(i, own.name + ' is discontinued, so the slide carries no tracking facts. The banner is for products on sale now.', true); return; }
+        if (own.discontinued) { bannerNote(i, own.name + ' is discontinued, so the banner carries no tracking facts. The banner is for products on sale now.', true); return; }
         bannerNote(i, 'Matched to ' + own.name + '. Apple Sunset pages have no product photo, so choose a picture or leave the sun emblem.');
       } else {
         bannerNote(i, 'That Apple Sunset page isn\u2019t a product page. Type a title and it will still work as a link.', true);
@@ -9205,15 +9292,17 @@
     try {
       info = await bannerLinkInfo({ url: url.toString() });
     } catch (err) {
-      bannerNote(i, 'The link could not be read (' + err.message + '). Type the title and choose a picture yourself: the slide works the same.', true);
+      bannerNote(i, 'The link could not be read (' + err.message + '). Type the title and choose a picture yourself: the banner works the same.', true);
       return;
     }
     if (bannerSlides[i] !== s) return;
     s.title = cleanBannerTitle(info.title) || s.title;
     const match = matchBannerProduct(info.title, url.toString());
-    if (match) s.slug = match.slug;
+    // Started for a named product: the link doesn't change which one.
+    const chosen = bannerFor.has(s) && s.slug ? cachedProducts.find((p) => p.slug === s.slug) : null;
+    if (match && !chosen) s.slug = match.slug;
     fillBannerSlot(i);
-    const said = (s.title ? 'Title pulled in. ' : 'The page gave no title: type one. ') + (match ? 'Matched to ' + match.name + ' (change it below if that is wrong). ' : 'No Apple Sunset product matched: pick one below. ');
+    const said = (s.title ? 'Title pulled in. ' : 'The page gave no title: type one. ') + (chosen ? 'Kept as the banner for ' + chosen.name + '. ' : match ? 'Matched to ' + match.name + ' (change it below if that is wrong). ' : 'No Apple Sunset product matched: pick one below. ');
     if (!info.image) { bannerNote(i, said + 'The page offers no picture: choose one below.'); return; }
     bannerNote(i, said + 'Fetching the picture\u2026');
     try {
@@ -9223,6 +9312,7 @@
       if (bannerSlides[i] !== s) return;
       s.image = stored;
       paintBannerPreview(i);
+      paintBannerHead(i);
       bannerNote(i, said + 'Picture pulled in.');
     } catch (err) {
       bannerNote(i, said + 'The picture could not be fetched (' + (err.message || err) + '): choose one below.', true);
@@ -9237,12 +9327,18 @@
     if (!res.ok) return false;
     const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
     const text = (el) => (el ? el.textContent.trim() : '');
-    const live = Array.from(doc.querySelectorAll('[data-promo] [data-promo-slide]')).map((a) => {
+    // More than three: every banner rides in the home page's <template>
+    // (in the order saved), and three of them show. Three or fewer:
+    // they are all showing, pinned ones first.
+    const pool = doc.querySelector('[data-promo] template[data-promo-pool]');
+    const drawn = pool && pool.content ? pool.content.querySelectorAll('[data-promo-slide]') : doc.querySelectorAll('[data-promo] [data-promo-slide]');
+    const order = pool ? slides : slides.filter((x) => x.pin).concat(slides.filter((x) => !x.pin));
+    const live = Array.from(drawn).map((a) => {
       const img = a.querySelector('.promo-art img');
       const link = a.querySelector('[data-promo-link]') || a;
       return [link.getAttribute('href'), text(a.querySelector('.promo-title')), text(a.querySelector('.promo-line')), img ? img.getAttribute('src') : ''].join('\n');
     });
-    const want = slides.map((s) => [s.url, s.title.slice(0, 90), s.line.slice(0, 110).trim(), /^https:\/\//i.test(s.image) ? s.image : ''].join('\n'));
+    const want = order.map((s) => [s.url, s.title.slice(0, 90), s.line.slice(0, 110).trim(), /^https:\/\//i.test(s.image) ? s.image : ''].join('\n'));
     return live.length === want.length && live.every((v, i) => v === want[i]);
   }
   async function watchBannerLive(slides, setStatus, every) {
@@ -9256,7 +9352,7 @@
       try { live = await bannerIsLive(slides); } catch (err) { /* try again */ }
       if (mine !== bannerLiveWatch) return;
       if (live) {
-        setStatus(slides.length ? 'Live: the banner is on the home page now. ' : 'Live: the banner is off the home page now. ');
+        setStatus(slides.length ? (slides.length > BANNER_SHOWN ? 'Live: all ' + slides.length + ' banners are on the site now, ' + BANNER_SHOWN + ' at a time on the home page. ' : 'Live: the banner is on the home page now. ') : 'Live: the banner is off the home page now. ');
         const link = document.createElement('a');
         link.href = '/';
         link.target = '_blank';
@@ -9277,8 +9373,12 @@
       if (!slot || !key) return;
       const i = Number(slot.getAttribute('data-slot'));
       bannerSlides[i][key] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+      // The product chosen by hand is the one to keep.
+      if (key === 'slug') bannerFor.delete(bannerSlides[i]);
       paintBannerPreview(i);
       paintBannerSuggest(i);
+      paintBannerHead(i);
+      paintBannerCover();
       bannerLiveWatch += 1;
       bannerStatusEl.textContent = '';
     });
@@ -9296,6 +9396,7 @@
         if (bannerSlides[i] !== s) return;
         s.image = stored;
         paintBannerPreview(i);
+        paintBannerHead(i);
         bannerNote(i, 'Picture added.');
       } catch (err) {
         bannerNote(i, 'The picture could not be uploaded: ' + (err.message || err), true);
@@ -9308,10 +9409,18 @@
       const i = Number(slot.getAttribute('data-slot'));
       const act = btn.getAttribute('data-act');
       if (act === 'read') readBannerLink(i);
-      if (act === 'nopic') { bannerSlides[i].image = ''; paintBannerPreview(i); bannerNote(i, 'Picture removed.'); }
-      if (act === 'clear') { bannerSlides[i] = blankBannerSlide(); fillBannerSlot(i); bannerNote(i, 'Slide cleared. Press Save banner to take it off the site.'); }
+      if (act === 'nopic') { bannerSlides[i].image = ''; paintBannerPreview(i); paintBannerHead(i); bannerNote(i, 'Picture removed.'); }
+      if (act === 'remove') {
+        const gone = bannerSlides.splice(i, 1)[0];
+        if (!bannerSlides.length) { const blank = blankBannerSlide(); bannerOpen.add(blank); bannerSlides.push(blank); }
+        renderBannerSlots();
+        bannerLiveWatch += 1;
+        bannerStatusEl.classList.remove('form-error');
+        bannerStatusEl.textContent = bannerIsBlank(gone) ? '' : 'Banner removed. Press Save banner to take it off the site.';
+        return;
+      }
       // The suggested line: approve it, see another, or turn it down.
-      const offer = bannerSuggest[i];
+      const offer = bannerSuggest.get(bannerSlides[i]);
       if (act === 'use-line' && offer) {
         bannerSlides[i].line = slot.querySelector('[data-suggest-text]').textContent;
         fillBannerSlot(i);
@@ -9322,6 +9431,20 @@
       if (act === 'next-line' && offer) { offer.at += 1; paintBannerSuggest(i); }
       if (act === 'no-line' && offer) { offer.off = true; paintBannerSuggest(i); }
       if (act === 'show-line' && offer) { offer.off = false; paintBannerSuggest(i); }
+    });
+    // Open or closed is remembered, so adding a banner leaves the rest as they were.
+    bannerSlotsEl.addEventListener('toggle', (e) => {
+      const slot = e.target.closest && e.target.closest('[data-slot]');
+      if (!slot || e.target !== slot) return;
+      const s = bannerSlides[Number(slot.getAttribute('data-slot'))];
+      if (!s) return;
+      if (slot.open) bannerOpen.add(s); else bannerOpen.delete(s);
+    }, true);
+    const bannerAddBtn = document.getElementById('banner-add');
+    if (bannerAddBtn) bannerAddBtn.addEventListener('click', () => addBanner(''));
+    if (bannerCoverEl) bannerCoverEl.addEventListener('click', (e) => {
+      const chip = e.target.closest('[data-add-for]');
+      if (chip) addBanner(chip.getAttribute('data-add-for'));
     });
     // Pasting a link reads it straight away.
     bannerSlotsEl.addEventListener('paste', (e) => {
@@ -9338,16 +9461,18 @@
         const url = String(s.url || '').trim();
         const title = String(s.title || '').replace(/\s+/g, ' ').trim();
         if (!url && !title) continue;
-        if (!/^https:\/\/\S+$/i.test(url)) { setStatus('Slide ' + (i + 1) + ' needs a link starting https://', true); return; }
-        if (!title) { setStatus('Slide ' + (i + 1) + ' needs a title.', true); return; }
-        slides.push({ url, title, image: s.image || '', slug: s.slug || '', line: String(s.line || '').trim(), cta: String(s.cta || '').trim(), ad: !!s.ad });
+        const openIt = () => { bannerOpen.add(s); const slot = bannerSlotsEl.querySelector('[data-slot="' + i + '"]'); if (slot) { slot.open = true; if (slot.scrollIntoView) slot.scrollIntoView({ block: 'center' }); } };
+        if (!/^https:\/\/\S+$/i.test(url)) { openIt(); setStatus('Banner ' + (i + 1) + ' needs a link starting https://', true); return; }
+        if (!title) { openIt(); setStatus('Banner ' + (i + 1) + ' needs a title.', true); return; }
+        slides.push({ url, title, image: s.image || '', slug: s.slug || '', line: String(s.line || '').trim(), cta: String(s.cta || '').trim(), ad: !!s.ad, pin: !!s.pin });
       }
+      if (slides.filter((x) => x.pin).length > BANNER_SHOWN) { setStatus('Only ' + BANNER_SHOWN + ' banners can be pinned, as the home page shows ' + BANNER_SHOWN + ' at a time. Unpin one and save again.', true); return; }
       setStatus('Saving\u2026');
       const result = await client.from('site_content').upsert({ id: 'banner', body: JSON.stringify({ slides }) });
       if (result.error) { setStatus('The banner could not be saved: ' + result.error.message, true); return; }
       const published = await rebuildSite();
       setStatus(published.ok
-        ? (slides.length ? 'Saved. The site is rebuilding: the banner shows on the home page in a minute or two. This line will say when it is live.' : 'Saved with no slides. The site is rebuilding: the banner comes off the home page in a minute or two.')
+        ? (slides.length ? 'Saved. The site is rebuilding: the banner shows on the home page in a minute or two. This line will say when it is live.' : 'Saved with no banners. The site is rebuilding: the banner comes off the home page in a minute or two.')
         : 'Saved, but the rebuild didn\u2019t start (' + published.error + '). Press Publish changes.', !published.ok);
       if (published.ok) watchBannerLive(slides, setStatus, window.__bannerLiveEvery);
     });

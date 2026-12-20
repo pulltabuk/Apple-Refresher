@@ -4114,17 +4114,46 @@
   function buyVerdict(status) { return BUY_VERDICTS[status] || null; }
 
   // --- The homepage's advertising banner --------------------------------
-  // Up to three slides, set in the admin's Banner tab and kept in the
-  // site_content row 'banner': { slides: [{ url, title, image, slug,
-  // line, cta, ad }] }. A slide's title and picture come from the link
-  // dropped into admin; its facts come from the Apple Sunset product it
-  // is matched to (slug). The same markup is drawn by the build
-  // (homePage in src/templates.js) and by admin's preview.
+  // A banner for each product, set in the admin's Banner tab and kept in
+  // the site_content row 'banner': { slides: [{ url, title, image, slug,
+  // line, cta, ad, pin }] }. A banner's title and picture come from the
+  // link dropped into admin; its facts come from the Apple Sunset product
+  // it is matched to (slug). The home page shows three at a time
+  // (bannerPick): the pinned ones, then others picked afresh on each
+  // visit. A product's own page shows its banner. The same markup is
+  // drawn by the build (homePage in src/templates.js) and admin's preview.
   const BANNER_MAX = 3;
+  const BANNER_LIMIT = 80;
   function bannerSlides(banner) {
     const list = banner && Array.isArray(banner.slides) ? banner.slides : [];
-    return list.filter((s) => s && typeof s === 'object' && /^https:\/\//i.test(String(s.url || '')) && String(s.title || '').trim()).slice(0, BANNER_MAX);
+    return list.filter((s) => s && typeof s === 'object' && /^https:\/\//i.test(String(s.url || '')) && String(s.title || '').trim()).slice(0, BANNER_LIMIT);
   }
+  // The three for the home page: pinned banners first (three at most, in
+  // their saved order), then the others, shuffled when rand is given
+  // (Math.random). Keep in step with BANNER_PICK_SCRIPT below.
+  function bannerPick(views, rand) {
+    const list = (views || []).slice();
+    const pinned = list.filter((v) => v.pin).slice(0, BANNER_MAX);
+    const rest = list.filter((v) => pinned.indexOf(v) === -1);
+    if (rand) {
+      for (let i = rest.length - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        const t = rest[i]; rest[i] = rest[j]; rest[j] = t;
+      }
+    }
+    return pinned.concat(rest).slice(0, BANNER_MAX);
+  }
+  // Runs straight after a banner that has more than three to choose
+  // from (bannerHtml's opts.pool), before anything is painted: picks
+  // three from the <template> of every banner and puts them in the
+  // track, so each visit shows a different three. With scripts off the
+  // three the build picked stay.
+  const BANNER_PICK_SCRIPT = '<script>(function(){try{var b=document.currentScript.previousElementSibling,t=b.querySelector("template[data-promo-pool]");if(!t||!t.content)return;' +
+    'var a=[].slice.call(t.content.querySelectorAll("[data-promo-slide]")),p=a.filter(function(s){return s.hasAttribute("data-promo-pin")}).slice(0,' + BANNER_MAX + '),r=a.filter(function(s){return p.indexOf(s)<0});' +
+    'for(var i=r.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),x=r[i];r[i]=r[j];r[j]=x}' +
+    'var k=p.concat(r).slice(0,' + BANNER_MAX + '),tr=b.querySelector(".promo-track"),d=b.querySelectorAll("[data-promo-go]");if(k.length<' + BANNER_MAX + ')return;tr.textContent="";' +
+    'k.forEach(function(s,n){if(!n){s.classList.add("is-active");var m=s.querySelector("img");if(m)m.removeAttribute("loading")}tr.appendChild(s);var h=s.querySelector(".promo-title");if(d[n]&&h)d[n].setAttribute("aria-label",(n+1)+" of "+k.length+": "+h.textContent)})' +
+    '}catch(e){}})();</script>';
   function bannerPrice(price) {
     const t = String(price || '').trim();
     if (!t || /^n\/?a$/i.test(t)) return '';
@@ -4315,6 +4344,7 @@
         more: !own && product ? '/products/' + product.slug + '/' : '',
         slug: product ? product.slug : '',
         ad: !!s.ad,
+        pin: !!s.pin,
         verdict: info.verdict,
         facts: info.facts,
       };
@@ -4324,16 +4354,19 @@
   // slimmer one a product page carries (see productPromoHtml in
   // src/templates.js). A slide is a box with one or two links in it, the
   // "Shop now" button and "More info": only those are clickable.
+  // opts.pool: every banner there is, when the three given were picked
+  // from more (the home page). They ride along in a <template>, and
+  // BANNER_PICK_SCRIPT picks a fresh three from it on each visit.
   function bannerHtml(views, opts) {
     const o = opts || {};
     const list = (views || []).slice(0, BANNER_MAX);
     if (!list.length) return '';
-    const slides = list.map((v, i) => {
+    const slideHtml = (v, i) => {
       const facts = (v.facts || []).map((f) => '<span class="promo-fact"><b>' + escapeHtml(f.value) + '</b> ' + escapeHtml(f.label) + '</span>').join('');
       const eyebrow = (v.verdict ? '<span class="promo-verdict promo-verdict--' + v.verdict.kind + '">' + escapeHtml(v.verdict.label) + '</span>' : '<span class="promo-verdict">On sale now</span>') +
         (v.ad ? '<span class="promo-ad" title="Paid or affiliate link">Ad</span>' : '') +
         (v.host ? '<span class="promo-host">' + escapeHtml(v.host) + '</span>' : '');
-      return '<div class="promo-slide' + (i === 0 ? ' is-active' : '') + '" data-promo-slide>' +
+      return '<div class="promo-slide' + (i === 0 ? ' is-active' : '') + '" data-promo-slide' + (v.pin ? ' data-promo-pin' : '') + '>' +
         '<span class="promo-art' + (v.image ? '' : ' promo-art--blank') + '">' + (v.image ? '<img src="' + escapeHtml(v.image) + '" alt="' + escapeHtml(v.title) + '" width="160" height="100"' + (i === 0 ? '' : ' loading="lazy"') + ' decoding="async">' : '') + '</span>' +
         '<span class="promo-body"><span class="promo-eyebrow">' + eyebrow + '</span>' +
         '<strong class="promo-title">' + escapeHtml(v.title) + '</strong>' +
@@ -4345,7 +4378,9 @@
         (v.own ? '' : ' target="_blank" rel="' + (v.ad ? 'sponsored ' : '') + 'noopener"') + '>' + escapeHtml(v.cta) + ' <span aria-hidden="true">\u2192</span></a>' +
         '</span>' +
         '</div>';
-    }).join('');
+    };
+    const slides = list.map(slideHtml).join('');
+    const pool = Array.isArray(o.pool) && o.pool.length > list.length ? o.pool : null;
     const nav = list.length > 1
       ? '<div class="promo-nav" data-promo-nav>' +
         '<button type="button" class="promo-arrow" data-promo-step="-1" aria-label="Previous"><span aria-hidden="true">\u2039</span></button>' +
@@ -4353,7 +4388,8 @@
         '<button type="button" class="promo-arrow" data-promo-step="1" aria-label="Next"><span aria-hidden="true">\u203a</span></button>' +
         '</div>'
       : '';
-    return '<section class="promo' + (o.page ? ' promo--page' : '') + '" data-promo data-count="' + list.length + '"' + (list.length > 1 ? ' aria-roledescription="carousel"' : '') + ' aria-label="' + escapeHtml(o.label || 'Featured on sale now') + '"><div class="promo-track">' + slides + '</div>' + nav + '</section>';
+    return '<section class="promo' + (o.page ? ' promo--page' : '') + '" data-promo data-count="' + list.length + '"' + (list.length > 1 ? ' aria-roledescription="carousel"' : '') + ' aria-label="' + escapeHtml(o.label || 'Featured on sale now') + '"><div class="promo-track">' + slides + '</div>' + nav +
+      (pool ? '<template data-promo-pool>' + pool.map((v) => slideHtml(v, 1)).join('') + '</template>' : '') + '</section>' + (pool ? BANNER_PICK_SCRIPT : '');
   }
 
   const FactsKit = {
@@ -4364,6 +4400,7 @@
     bannerProduct,
     bannerLineFor,
     bannerViews,
+    bannerPick,
     bannerHtml,
     factsDiaryMonths,
     pickHeroTiles,
