@@ -3215,24 +3215,30 @@
     };
   }
   // Must match siteStatsHtml() / liveBarLatestHtml() in src/templates.js:
-  // the slim Live bar at the top of the homepage.
+  // the live tracker, the last tile in the Featured products row.
   function liveBarLatestHtmlJS(latest, days) {
     var others = latest.others || [];
     var name = escapeHtmlJS(latest.name) + (others.length ? ' <span class="live-bar-more" title="' + escapeHtmlJS('Also: ' + others.join(', ')) + '">+' + others.length + '</span>' : '');
     // One product: its page. Several released together ("+2"): the
     // All products list showing just those (?released=, below).
     var href = others.length && latest.date ? '/products/?released=' + escapeHtmlJS(latest.date) : '/products/' + escapeHtmlJS(latest.slug) + '/';
-    return days === 0
-      ? '<a class="live-bar-latest" href="' + href + '"><strong>New today</strong> from Apple: <span class="live-bar-name">' + name + '</span></a>'
-      : '<a class="live-bar-latest" href="' + href + '"><strong>' + days + ' ' + (days === 1 ? 'day' : 'days') + '</strong> since Apple\u2019s last release: <span class="live-bar-name">' + name + '</span></a>';
+    var lead = days === 0
+      ? '<span class="live-tile-latest-count"><strong>New</strong> today</span> <span class="live-tile-latest-text">from Apple</span>'
+      : '<span class="live-tile-latest-count"><strong data-count>' + days + '</strong> ' + (days === 1 ? 'day' : 'days') + '</span> <span class="live-tile-latest-text">since Apple\u2019s last release</span>';
+    return '<a class="live-tile-latest" href="' + href + '">' + lead + ' <span class="live-tile-latest-name">' + name + ' <span class="live-tile-go" aria-hidden="true">\u2192</span></span></a>';
   }
   function siteStatsHtmlJS(s) {
     if (!s || !s.total) return '';
-    return '<nav class="live-bar" id="site-stats" aria-label="Apple Sunset at a glance">' +
-      '<span class="live-bar-live"><span class="site-stats-dot" aria-hidden="true"></span>Live</span>' +
-      '<a class="live-bar-sep" href="/products/">Tracking <strong>' + s.total + '</strong> Apple products</a>' +
-      '<a class="live-bar-sep" href="/products/?show=current"><strong>' + s.onSale + '</strong> on sale now</a>' +
-      '<a href="/discontinued/"><strong>' + s.discontinued + '</strong> discontinued</a>' +
+    var share = s.onSale ? Math.max(3, Math.round((s.onSale / s.total) * 100)) : 0;
+    return '<nav class="live-tile" id="site-stats" aria-label="Apple Sunset at a glance">' +
+      '<span class="live-tile-sun" aria-hidden="true"></span>' +
+      '<p class="live-tile-head"><span class="site-stats-dot" aria-hidden="true"></span>Live tracker</p>' +
+      '<a class="live-tile-total" href="/products/"><strong data-count>' + s.total + '</strong> <span>Apple products tracked</span></a>' +
+      '<div class="live-tile-pair">' +
+      '<a href="/products/?show=current"><strong data-count>' + s.onSale + '</strong> <span>on sale now</span></a>' +
+      '<a href="/discontinued/"><strong data-count>' + s.discontinued + '</strong> <span>discontinued</span></a>' +
+      '</div>' +
+      '<span class="live-tile-split" aria-hidden="true" style="--on:' + share + '%"></span>' +
       (s.latest ? liveBarLatestHtmlJS(s.latest, s.latestDays) : '') +
       '</nav>';
   }
@@ -3289,6 +3295,134 @@
     }, 1000);
   }
 
+  // The advertising banner (FactsKit.bannerHtml): its slides take turns,
+  // seven seconds each, waiting while the pointer or the keyboard is on
+  // the banner or the tab is in the background. The dots and arrows go
+  // straight to a slide, and so does a swipe. For a visitor who prefers
+  // less motion it only turns when told to.
+  (function promoCarousel() {
+    var box = document.querySelector('[data-promo]');
+    if (!box) return;
+    var slides = Array.prototype.slice.call(box.querySelectorAll('[data-promo-slide]'));
+    var dots = Array.prototype.slice.call(box.querySelectorAll('[data-promo-go]'));
+    if (slides.length < 2) return;
+    var MS = 7000;
+    var auto = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    var at = 0, timer = null, due = 0, left = MS, hovering = false, focused = false, swipedAt = 0;
+    function held() { return hovering || focused || document.hidden; }
+    function arm() {
+      clearTimeout(timer);
+      timer = null;
+      if (!auto || held()) return;
+      due = Date.now() + left;
+      timer = setTimeout(function () { show(at + 1); }, left);
+    }
+    function settle() {
+      if (held()) {
+        if (timer) { clearTimeout(timer); timer = null; left = Math.max(800, due - Date.now()); }
+        box.setAttribute('data-promo-hold', '');
+      } else {
+        box.removeAttribute('data-promo-hold');
+        if (!timer) arm();
+      }
+    }
+    function mark() {
+      slides.forEach(function (s, i) {
+        s.classList.toggle('is-active', i === at);
+        if (i === at) { s.removeAttribute('aria-hidden'); s.removeAttribute('tabindex'); }
+        else { s.setAttribute('aria-hidden', 'true'); s.setAttribute('tabindex', '-1'); }
+      });
+      dots.forEach(function (d, i) {
+        d.classList.toggle('is-active', i === at);
+        if (i === at) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current');
+      });
+    }
+    function show(i) {
+      var next = ((i % slides.length) + slides.length) % slides.length;
+      if (next !== at) {
+        var old = slides[at];
+        old.classList.add('is-out');
+        setTimeout(function () { old.classList.remove('is-out'); }, 650);
+        slides[next].classList.remove('is-out');
+        at = next;
+        mark();
+      }
+      left = MS;
+      arm();
+    }
+    box.style.setProperty('--promo-ms', MS + 'ms');
+    if (auto) box.setAttribute('data-promo-run', '');
+    mark();
+    box.addEventListener('click', function (e) {
+      // A swipe that ends on the slide is not a click on its link.
+      if (Date.now() - swipedAt < 500 && e.target.closest('[data-promo-slide]')) { e.preventDefault(); return; }
+      var go = e.target.closest('[data-promo-go]');
+      var step = e.target.closest('[data-promo-step]');
+      if (go) show(Number(go.getAttribute('data-promo-go')));
+      else if (step) show(at + Number(step.getAttribute('data-promo-step')));
+    });
+    box.addEventListener('mouseenter', function () { hovering = true; settle(); });
+    box.addEventListener('mouseleave', function () { hovering = false; settle(); });
+    box.addEventListener('focusin', function () { focused = true; settle(); });
+    box.addEventListener('focusout', function () { focused = false; settle(); });
+    document.addEventListener('visibilitychange', settle);
+    box.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowRight') show(at + 1);
+      else if (e.key === 'ArrowLeft') show(at - 1);
+    });
+    var startX = null, startY = null;
+    box.addEventListener('touchstart', function (e) {
+      var t = e.touches[0];
+      startX = t.clientX; startY = t.clientY;
+    }, { passive: true });
+    box.addEventListener('touchend', function (e) {
+      if (startX === null) return;
+      var t = e.changedTouches[0];
+      var dx = t.clientX - startX, dy = t.clientY - startY;
+      startX = null;
+      if (Math.abs(dx) < 44 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+      swipedAt = Date.now();
+      show(at + (dx < 0 ? 1 : -1));
+    }, { passive: true });
+    arm();
+  })();
+
+  // The live tracker's figures count up from zero as the tile comes into
+  // view. Purely decorative: the real figures are in the HTML already.
+  // Skipped when the visitor prefers less motion, and when the tile has
+  // been on show for a while (counting then would blank figures that
+  // are being read).
+  (function countUpLiveTile() {
+    var tile = document.getElementById('site-stats');
+    if (!tile || !heroCardsSection || !window.IntersectionObserver || !window.requestAnimationFrame) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var first = true;
+    var io = new IntersectionObserver(function (entries) {
+      var showing = entries.some(function (e) { return e.isIntersecting; });
+      var late = first && showing && window.performance && performance.now() > 1800;
+      first = false;
+      if (!showing) return;
+      io.disconnect();
+      if (late || !tile.isConnected) return;
+      var nums = Array.prototype.filter.call(tile.querySelectorAll('[data-count]'), function (n) { return /^\d+$/.test(n.textContent) && Number(n.textContent) >= 10; });
+      if (!nums.length) return;
+      var targets = nums.map(function (n) { return Number(n.textContent); });
+      heroCardsSection.__built = heroCardsSection.innerHTML;
+      var start = null;
+      function step(now) {
+        if (start === null) start = now;
+        var k = Math.min((now - start) / 1300, 1);
+        var eased = 1 - Math.pow(1 - k, 3);
+        nums.forEach(function (n, i) { n.textContent = String(Math.round(targets[i] * eased)); });
+        if (k < 1) window.requestAnimationFrame(step);
+        else if (tile.isConnected) heroCardsSection.__built = null;
+      }
+      nums.forEach(function (n) { n.textContent = '0'; });
+      window.requestAnimationFrame(step);
+    }, { threshold: 0.3 });
+    io.observe(tile);
+  })();
+
   var heroData = null;
   // Whether the built page's own script counted this visit towards the
   // featured products' turns (it does when two or more take turns).
@@ -3299,11 +3433,6 @@
       var products = heroData.products;
       var activeEvent = window.FactsKit ? window.FactsKit.pickHeroEvent(heroData.events, Date.now()) : null;
       var featuredOrder = heroData.featuredOrder;
-      var statsEl = document.getElementById('site-stats');
-      if (statsEl && Array.isArray(products) && products.length) {
-        var statsHtml = siteStatsHtmlJS(siteStatsJS(products));
-        if (!sameContentJS(statsEl.outerHTML, statsHtml)) keepPlaceJS(function () { statsEl.outerHTML = statsHtml; });
-      }
       var active = products.filter(function (p) { return !p.discontinued; });
       var withStatus = active
         .map(function (p) { return { product: p, status: computeStatusJS(p) }; })
@@ -3381,7 +3510,7 @@
       }).join('');
       // Must match heroFeaturedInnerHtml() in src/templates.js.
       var heroHtml = '<div class="hx-head"><h2 class="hx-title tone-h">Featured <span class="tone-2">products.</span></h2><a class="hx-head-link" href="/products/?sort=days-desc">See all longest waits <span aria-hidden="true">&rarr;</span></a></div>' +
-        '<div class="hero-stack-cards">' + cardsHtml + '</div>';
+        '<div class="hero-stack-cards">' + cardsHtml + siteStatsHtmlJS(siteStatsJS(products)) + '</div>';
       // The event banner, refreshed on its own.
       if (heroEventSection && !sameContentJS(heroEventSection.innerHTML, eventHtml)) {
         keepPlaceJS(function () { heroEventSection.innerHTML = eventHtml; });
@@ -3389,10 +3518,15 @@
       if (!boxes) return;
       // Usually the live tiles say exactly what the built ones do; then
       // nothing is touched, so nothing on the page can move.
-      if (sameContentJS(heroCardsSection.innerHTML, heroHtml)) return;
+      // (While the live tracker's figures are counting up, what the tiles
+      // really say is kept in __built: see countUpLiveTile below.)
+      if (sameContentJS(heroCardsSection.__built || heroCardsSection.innerHTML, heroHtml)) return;
       keepPlaceJS(function () {
+        heroCardsSection.__built = null;
         heroCardsSection.innerHTML = heroHtml;
         heroCardsSection.setAttribute('data-count', String(boxes));
+        // Redrawn tiles stand still: their entrance has played already.
+        heroCardsSection.setAttribute('data-redrawn', '');
       });
     }
   }

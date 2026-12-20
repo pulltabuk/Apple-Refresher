@@ -2734,35 +2734,6 @@ button.generation-name-text:hover { background: var(--accent-bg); }
 .site-stats-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--fresh-text); animation: site-stats-pulse 2s ease-in-out infinite; }
 @keyframes site-stats-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.8); } }
 @media (prefers-reduced-motion: reduce) { .site-stats-dot { animation: none; } }
-/* The slim Live bar at the top of the homepage, centred: what the site
-   tracks, each figure a link, with a pulsing Live dot. Laptops: one line.
-   Narrower: Apple's last release drops to its own line under a rule, and
-   the counts wrap if they must (the dot separators stay at line ends). */
-.live-bar {
-  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; row-gap: 6px;
-  width: fit-content; max-width: 100%; box-sizing: border-box;
-  margin: -0.75rem auto 1.5rem; padding: 9px 20px; border: 1.5px solid #e2a77d; border-radius: 20px;
-  background: #fff; box-shadow: 0 3px 12px rgba(194, 84, 12, 0.1); font-size: 14px; line-height: 1.35; text-align: center;
-}
-.live-bar-live { display: inline-flex; align-items: center; gap: 6px; flex: none; margin-right: 14px; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--fresh-text); }
-.live-bar a { display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; color: var(--text-secondary); text-decoration: none; }
-.live-bar a.live-bar-sep::after, .live-bar a.live-bar-latest::before { content: ""; align-self: center; width: 4px; height: 4px; margin: 0 14px; border-radius: 50%; background: var(--border); }
-.live-bar a:hover { color: var(--text); }
-.live-bar a:hover strong { text-decoration: underline; }
-.live-bar strong { font-size: 15px; font-weight: 800; color: var(--accent-dark); font-variant-numeric: tabular-nums; }
-.live-bar-name { font-weight: 600; color: var(--text); }
-.live-bar-more { font-size: 12px; font-weight: 700; color: var(--text-secondary); }
-@media (max-width: 1099px) {
-  .live-bar a.live-bar-latest { flex-basis: 100%; flex-wrap: wrap; justify-content: center; white-space: normal; padding-top: 6px; border-top: 1px solid var(--border); }
-  .live-bar a.live-bar-latest::before { display: none; }
-}
-@media (max-width: 700px) {
-  .live-bar { margin: -1rem auto 1.25rem; padding: 9px 14px; border-radius: 16px; font-size: 13px; }
-  .live-bar strong { font-size: 14px; }
-  .live-bar { column-gap: 14px; }
-  .live-bar a.live-bar-sep::after { display: none; }
-  .live-bar-live { margin-right: 0; }
-}
 .site-stats-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .site-stat { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 10px; background: var(--accent-bg); color: var(--text); text-decoration: none; min-width: 0; }
 .site-stat:hover { background: #f6dcc6; }
@@ -4487,20 +4458,6 @@ a.hx-spot:hover, .hx-event .event-hero:hover { color: #fff; transform: translate
   #fact-section .fact-more-link { margin-top: 14px; }
 }
 
-/* "LIVE" on the Live bar: a little larger, in a clear green, its dot
-   to match with a soft green ring. */
-.live-bar-live { font-size: 13px; letter-spacing: 0.09em; color: #2f8a1f; }
-.live-bar .site-stats-dot { width: 9px; height: 9px; background: #3fa52a; box-shadow: 0 0 0 3px rgba(63, 165, 42, 0.2); }
-/* The green dot stays solid; a soft green ring ripples out from it every
-   few seconds, so the bar reads as "live" at a glance. */
-.live-bar .site-stats-dot { animation: live-ring 2.6s ease-out infinite; }
-@keyframes live-ring {
-  0% { box-shadow: 0 0 0 0 rgba(63, 165, 42, 0.5); }
-  70% { box-shadow: 0 0 0 7px rgba(63, 165, 42, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(63, 165, 42, 0); }
-}
-@media (prefers-reduced-motion: reduce) { .live-bar .site-stats-dot { animation: none; } }
-@media (max-width: 700px) { .live-bar-live { font-size: 12.5px; } }
 
 /* --- Admin, X posts: "Scheduled on X", read live from Buffer. A dark plum
    header with the counts at a glance, then the posts by day: time, text,
@@ -5698,7 +5655,6 @@ h2.tone-h { font-size: clamp(21px, 2.6vw, 28px); }
 .coming-day, .search-hero, .hx-spot, #fact-section .fact-box { border-radius: 12px; }
 
 /* Home: the live bar, the three featured tiles and the day's fact. */
-.live-bar { border: 1px solid var(--card-line); border-radius: var(--card-radius); box-shadow: none; }
 .hx-featured .card--featured, .hx-featured .card--featured:hover { box-shadow: none; border-color: var(--card-line); border-radius: var(--card-radius); }
 .hx-featured .card--featured:hover { border-color: var(--card-line-strong); }
 .hx-featured .hero-stack-cards { padding-bottom: 0; }
@@ -5742,28 +5698,6 @@ h2.tone-h { font-size: clamp(21px, 2.6vw, 28px); }
    album's own page (its h1 takes .tone-caps). */
 .album-title, .card .card-name.album-title, .gallery-strip-caption.album-title { text-transform: uppercase; font-weight: 900; letter-spacing: -0.01em; color: var(--navy); }
 
-/* The live tracking bar as a shaded notice: a pale warm panel across the
-   page with a thin line, the words centred, and each figure in its own
-   slightly darker chip. */
-.live-bar {
-  justify-content: center; width: 100%; padding: 12px 18px; row-gap: 8px;
-  background: #fbf1e6; border: 1px solid #ecd4bb; border-radius: var(--card-radius);
-  font-size: 15px; text-align: center;
-}
-.live-bar a { align-items: center; gap: 6px; color: #4d4338; }
-.live-bar a:hover { color: var(--navy); }
-.live-bar strong { padding: 2px 8px; border-radius: 6px; background: #f2dcc4; color: #7a2f14; font-size: 15px; line-height: 1.3; }
-.live-bar a:hover strong { background: #ecd0b2; text-decoration: none; }
-.live-bar-name { font-weight: 700; color: var(--navy); }
-.live-bar a.live-bar-sep::after, .live-bar a.live-bar-latest::before { background: #dcbf9f; }
-/* The latest release always takes its own line under a thin rule. */
-.live-bar a.live-bar-latest { flex-basis: 100%; flex-wrap: wrap; justify-content: center; white-space: normal; padding-top: 8px; border-top: 1px solid #ecd4bb; }
-.live-bar a.live-bar-latest::before { display: none; }
-@media (max-width: 700px) {
-  .live-bar { padding: 11px 14px; font-size: 14px; column-gap: 12px; }
-  .live-bar strong { font-size: 14px; padding: 1px 7px; }
-}
-
 /* "Did you know?" is the section's heading above the tile now, in the
    same two-tone capitals as the other headings, so the pill inside the
    tile goes. On a phone the product's name sits beside the lightbulb. */
@@ -5780,11 +5714,6 @@ h2.tone-h { font-size: clamp(21px, 2.6vw, 28px); }
    search panel, and the label under a video that Apple didn't make
    (burnt orange, like the header, in place of yellow and black). */
 :root { --tile-fill: #fbe2cd; --tile-line: #efc6a2; --tile-chip: #f6cfab; --burnt: #a3420b; }
-.live-bar { background: var(--tile-fill); border-color: var(--tile-line); }
-.live-bar strong { background: var(--tile-chip); }
-.live-bar a:hover strong { background: #f1c299; }
-.live-bar a.live-bar-sep::after { background: #dfa978; }
-.live-bar a.live-bar-latest { border-top-color: var(--tile-line); }
 #fact-section .fact-box { background: var(--tile-fill); border-color: var(--tile-line); }
 .search-hero { background: var(--tile-fill); border-color: var(--tile-line); }
 .video-label--independent { background: var(--tile-fill); border-color: #e3a877; color: #7a2f14; }
@@ -5908,3 +5837,223 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
 .intro-cta:focus-visible { outline: 2px solid #a3420b; outline-offset: 2px; }
 .intro-cta.intro-cta--ghost { background: #fff; color: #8f3a0d; border: 1px solid #e3b48e; }
 .intro-cta.intro-cta--ghost:hover { background: #fdf1e6; color: #7a2f14; border-color: #c98a55; }
+
+/* The live tracker: the fourth tile in the Featured products row, in the
+   logo's sunset colours (burnt orange sinking into plum, a striped sun
+   low in the corner). What the site tracks in big figures, each a link,
+   a line showing how much of it is still on sale, and the time since
+   Apple's last release on a glass panel at the foot. */
+@media (min-width: 961px) {
+  .hx-featured .hero-stack-cards:has(> .live-tile) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .hx-featured .hero-stack-cards:has(> .live-tile) .card--featured { padding: 18px 16px 16px; }
+  .hx-featured .hero-stack-cards:has(> .live-tile) .card-featured-role { font-size: 12px; letter-spacing: 0.07em; }
+  .hx-featured .hero-stack-cards:has(> .live-tile) .card--featured .card-name { font-size: 17.5px; }
+}
+@media (min-width: 701px) and (max-width: 960px) {
+  .hx-featured .hero-stack-cards:has(> .live-tile) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+}
+.live-tile {
+  position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; gap: 12px; min-width: 0;
+  padding: 18px 16px 16px; border-radius: var(--card-radius); color: #fff;
+  background:
+    radial-gradient(130% 60% at 88% 112%, rgba(255, 170, 70, 0.6) 0%, rgba(255, 170, 70, 0) 62%),
+    linear-gradient(168deg, #c2540c 0%, #a3420b 30%, #6b2620 66%, #35183c 100%);
+  box-shadow: 0 18px 34px -20px rgba(122, 47, 20, 0.75);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.live-tile:hover { transform: translateY(-2px); box-shadow: 0 24px 40px -20px rgba(122, 47, 20, 0.85); }
+.live-tile a { color: inherit; text-decoration: none; }
+.live-tile strong { font-variant-numeric: tabular-nums; }
+.live-tile-sun {
+  position: absolute; z-index: -1; right: -46px; bottom: -64px; width: 210px; aspect-ratio: 1; border-radius: 50%; opacity: 0.6;
+  background: linear-gradient(180deg, #ffe08a 0%, #ffab45 34%, #f4683a 62%, #c9416f 100%);
+  -webkit-mask-image: linear-gradient(180deg, #000 0 40%, transparent 40% 43%, #000 43% 51%, transparent 51% 55%, #000 55% 62%, transparent 62% 67%, #000 67% 73%, transparent 73% 79%, #000 79% 84%, transparent 84% 100%);
+  mask-image: linear-gradient(180deg, #000 0 40%, transparent 40% 43%, #000 43% 51%, transparent 51% 55%, #000 55% 62%, transparent 62% 67%, #000 67% 73%, transparent 73% 79%, #000 79% 84%, transparent 84% 100%);
+  animation: live-sun-rise 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes live-sun-rise { from { transform: translateY(46px); opacity: 0; } to { transform: none; opacity: 0.6; } }
+.live-tile-head { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 12px; font-weight: 800; line-height: 1.2; letter-spacing: 0.1em; text-transform: uppercase; color: #fff; }
+.live-tile .site-stats-dot { flex: none; width: 10px; height: 10px; background: #7be05a; animation: live-ring 2.4s ease-out infinite; }
+@keyframes live-ring {
+  0% { box-shadow: 0 0 0 0 rgba(123, 224, 90, 0.65); }
+  70% { box-shadow: 0 0 0 8px rgba(123, 224, 90, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(123, 224, 90, 0); }
+}
+.live-tile-total { display: flex; flex-direction: column; gap: 3px; }
+.live-tile-total strong { font-size: 58px; font-weight: 900; line-height: 0.92; letter-spacing: -0.04em; text-shadow: 0 2px 18px rgba(60, 16, 6, 0.35); }
+.live-tile-total span, .live-tile-pair span { font-size: 11px; font-weight: 700; line-height: 1.25; letter-spacing: 0.05em; text-transform: uppercase; color: rgba(255, 255, 255, 0.86); }
+.live-tile-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.live-tile-pair a { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.live-tile-pair strong { font-size: 27px; font-weight: 900; line-height: 1; letter-spacing: -0.03em; }
+.live-tile-pair a + a { padding-left: 10px; border-left: 1px solid rgba(255, 255, 255, 0.24); }
+.live-tile-pair span { font-size: 10px; letter-spacing: 0.02em; }
+.live-tile :is(.live-tile-total, .live-tile-pair a):hover span { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+/* How much of everything tracked is still on sale. */
+.live-tile-split { display: block; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.22); overflow: hidden; }
+.live-tile-split::before { content: ""; display: block; width: var(--on, 0%); height: 100%; border-radius: inherit; background: linear-gradient(90deg, #fff 0%, #ffe3a6 100%); animation: live-split 1.3s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes live-split { from { width: 0; } }
+.live-tile-latest {
+  display: flex; flex-direction: column; gap: 2px; margin-top: auto; padding: 11px 12px 12px; border-radius: 10px;
+  background: rgba(34, 12, 34, 0.42); border: 1px solid rgba(255, 255, 255, 0.2);
+  -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.live-tile-latest:hover { background: rgba(34, 12, 34, 0.58); border-color: rgba(255, 255, 255, 0.42); }
+.live-tile-latest-count { font-size: 14px; font-weight: 700; line-height: 1.1; color: #ffe3a6; }
+.live-tile-latest-count strong { font-size: 25px; font-weight: 900; letter-spacing: -0.03em; color: #fff; }
+.live-tile-latest-text { font-size: 12px; font-weight: 600; line-height: 1.3; color: rgba(255, 255, 255, 0.82); }
+.live-tile-latest-name { margin-top: 4px; font-size: 14.5px; font-weight: 800; line-height: 1.25; color: #fff; }
+.live-tile-latest-name .live-bar-more { font-size: 12px; font-weight: 700; color: #ffe3a6; }
+.live-tile-go { display: inline-block; margin-left: 2px; transition: transform 0.15s ease; }
+.live-tile-latest:hover .live-tile-go { transform: translateX(3px); }
+/* A tile drawn again by the live data has made its entrance already. */
+.hx-featured[data-redrawn] .live-tile-sun, .hx-featured[data-redrawn] .live-tile-split::before { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .live-tile, .live-tile-go { transition: none; }
+  .live-tile:hover { transform: none; }
+  .live-tile-sun, .live-tile-split::before, .live-tile .site-stats-dot { animation: none; }
+}
+/* Tablets (two by two) and phones (one under another): the three
+   figures side by side, so the tile stays short. */
+@media (max-width: 960px) {
+  .live-tile { display: grid; grid-template-columns: 1.25fr 1fr 1fr; grid-template-areas: "head head head" "total sale gone" "split split split" "latest latest latest"; align-items: end; gap: 12px 14px; padding: 16px; }
+  .live-tile-head { grid-area: head; }
+  .live-tile-total { grid-area: total; }
+  .live-tile-total strong { font-size: 46px; }
+  .live-tile-pair { display: contents; }
+  .live-tile-pair a { padding-left: 12px; border-left: 1px solid rgba(255, 255, 255, 0.24); }
+  .live-tile-pair a:first-child { grid-area: sale; }
+  .live-tile-pair a:last-child { grid-area: gone; }
+  .live-tile-split { grid-area: split; }
+  .live-tile-latest { grid-area: latest; margin-top: 0; }
+  .live-tile:hover { transform: none; }
+}
+@media (max-width: 700px) {
+  .live-tile { border-radius: 16px; }
+  .live-tile-latest { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 7px; }
+  .live-tile-latest-name { flex-basis: 100%; margin-top: 2px; }
+}
+
+/* The advertising banner on the home page, just above Featured products:
+   up to three slides (set in admin's Banner tab), one showing, each a
+   link. The picture and title come from the link; the figures are Apple
+   Sunset's own. Dusk navy, the picture on a white plate, a burnt-orange
+   button; the dots show which slide is up and how long it has left. */
+.promo {
+  position: relative; isolation: isolate; overflow: hidden; border-radius: var(--card-radius); color: #fff;
+  background:
+    radial-gradient(60% 170% at 0% 0%, rgba(232, 117, 44, 0.34) 0%, rgba(232, 117, 44, 0) 62%),
+    radial-gradient(55% 150% at 100% 100%, rgba(126, 72, 168, 0.36) 0%, rgba(126, 72, 168, 0) 64%),
+    linear-gradient(118deg, #14213d 0%, #1b1a33 55%, #2a1c30 100%);
+  box-shadow: 0 18px 36px -22px rgba(20, 33, 61, 0.8);
+}
+.promo::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 0 0 1px rgba(255, 255, 255, 0.06); pointer-events: none; }
+.promo-track { display: grid; }
+.promo-slide {
+  grid-area: 1 / 1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 20px;
+  min-height: 112px; box-sizing: border-box; padding: 14px 22px 14px 14px; color: inherit; text-decoration: none;
+  opacity: 0; visibility: hidden; transform: translateX(26px);
+  transition: opacity 0.45s ease, transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1), visibility 0s linear 0.6s;
+}
+.promo-slide.is-active { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.promo-slide.is-out { transform: translateX(-26px); }
+.promo-slide:hover, .promo-slide:focus-visible { color: #fff; }
+.promo-slide:focus-visible { outline: 2px solid #ffb469; outline-offset: -4px; border-radius: var(--card-radius); }
+.promo-art { flex: none; display: block; width: 148px; aspect-ratio: 16 / 10; border-radius: 8px; overflow: hidden; background: #fff; box-shadow: 0 10px 22px -10px rgba(0, 0, 0, 0.7); transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.promo-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.promo-slide:hover .promo-art { transform: scale(1.04) rotate(-1deg); }
+/* No picture: the logo's striped sun on a dusk plate. */
+.promo-art--blank { position: relative; background: linear-gradient(160deg, #3b2350 0%, #1d1730 100%); }
+.promo-art--blank::before {
+  content: ""; position: absolute; left: 50%; top: 56%; width: 58%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%);
+  background: linear-gradient(180deg, #ffe08a 0%, #ffab45 34%, #f4683a 62%, #c9416f 100%);
+  -webkit-mask-image: linear-gradient(180deg, #000 0 44%, transparent 44% 48%, #000 48% 58%, transparent 58% 63%, #000 63% 72%, transparent 72% 78%, #000 78% 86%, transparent 86% 100%);
+  mask-image: linear-gradient(180deg, #000 0 44%, transparent 44% 48%, #000 48% 58%, transparent 58% 63%, #000 63% 72%, transparent 72% 78%, #000 78% 86%, transparent 86% 100%);
+}
+.promo-body { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.promo-eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 11px; font-weight: 800; line-height: 1.2; letter-spacing: 0.09em; text-transform: uppercase; }
+.promo-verdict { display: inline-flex; align-items: center; gap: 6px; color: #ffcf9c; }
+.promo-verdict::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 24%, transparent); }
+.promo-verdict--fresh { color: #9be37a; }
+.promo-verdict--aging { color: #ffd166; }
+.promo-verdict--overdue { color: #ff9d8a; }
+.promo-ad { padding: 1px 6px; border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 4px; font-size: 10px; letter-spacing: 0.06em; color: rgba(255, 255, 255, 0.85); }
+.promo-host { font-weight: 600; letter-spacing: 0.02em; text-transform: none; color: rgba(255, 255, 255, 0.6); }
+.promo-title { font-size: 23px; font-weight: 900; line-height: 1.1; letter-spacing: -0.02em; color: #fff; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
+.promo-line { font-size: 14px; font-weight: 500; line-height: 1.3; color: rgba(255, 255, 255, 0.8); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
+.promo-facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 1px; }
+.promo-fact { padding: 3px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.09); border: 1px solid rgba(255, 255, 255, 0.14); font-size: 12.5px; font-weight: 600; line-height: 1.3; color: rgba(255, 255, 255, 0.84); white-space: nowrap; }
+.promo-fact b { font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; }
+.promo-cta { align-self: center; margin-bottom: 14px; padding: 10px 18px; border-radius: 999px; background: var(--tag-bg); font-size: 14.5px; font-weight: 800; line-height: 1.2; white-space: nowrap; color: #fff; box-shadow: 0 8px 18px -8px rgba(184, 78, 11, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.22); transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease; }
+.promo-cta span { display: inline-block; transition: transform 0.15s ease; }
+.promo-slide:hover .promo-cta { background: linear-gradient(135deg, #d4600f 0%, #a3420b 100%); transform: translateY(-1px); box-shadow: 0 12px 22px -8px rgba(184, 78, 11, 1), inset 0 1px 0 rgba(255, 255, 255, 0.28); }
+.promo-slide:hover .promo-cta span { transform: translateX(3px); }
+/* A single slide has no dots under its button. */
+.promo[data-count="1"] .promo-cta { margin-bottom: 0; }
+.promo-nav { position: absolute; right: 18px; bottom: 9px; display: flex; align-items: center; gap: 5px; }
+.promo-nav button { appearance: none; border: 0; background: none; padding: 0; margin: 0; cursor: pointer; color: rgba(255, 255, 255, 0.7); font: inherit; }
+.promo-arrow { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font-size: 18px; line-height: 1; transition: background 0.15s ease, color 0.15s ease; }
+.promo-arrow span { margin-top: -2px; }
+.promo-arrow:hover, .promo-arrow:focus-visible { background: rgba(255, 255, 255, 0.16); color: #fff; outline: none; }
+.promo-dot { display: grid; place-items: center; width: 14px; height: 20px; transition: width 0.3s ease; }
+.promo-dot span { position: relative; display: block; width: 100%; max-width: 8px; height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.34); overflow: hidden; transition: max-width 0.3s ease, background 0.15s ease; }
+.promo-dot:hover span, .promo-dot:focus-visible span { background: rgba(255, 255, 255, 0.6); }
+.promo-dot:focus-visible { outline: 2px solid #ffb469; outline-offset: 1px; border-radius: 6px; }
+.promo-dot.is-active { width: 34px; }
+.promo-dot.is-active span { max-width: 34px; background: rgba(255, 255, 255, 0.3); }
+.promo-dot.is-active span::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: #ffb469; transform-origin: left center; }
+/* While the slides are turning on their own, the dot fills as the slide's
+   time runs out (app.js sets --promo-ms and data-promo-run). */
+.promo[data-promo-run] .promo-dot.is-active span::after { animation: promo-fill var(--promo-ms, 7000ms) linear both; }
+.promo[data-promo-run][data-promo-hold] .promo-dot.is-active span::after { animation-play-state: paused; }
+@keyframes promo-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .promo-slide { transform: none; transition: opacity 0.2s ease, visibility 0s linear 0.2s; }
+  .promo-slide.is-out { transform: none; }
+  .promo-art, .promo-cta, .promo-cta span { transition: none; }
+  .promo-slide:hover .promo-art, .promo-slide:hover .promo-cta, .promo-slide:hover .promo-cta span { transform: none; }
+}
+@media (max-width: 860px) {
+  .promo-slide { gap: 6px 16px; padding: 12px 16px 12px 12px; }
+  .promo-art { width: 120px; }
+  .promo-title { font-size: 20px; }
+  .promo-fact:nth-child(n+3) { display: none; }
+  .promo-cta { padding: 9px 15px; font-size: 14px; }
+}
+/* Phones: picture and words side by side, the button and dots beneath. */
+@media (max-width: 700px) {
+  .promo { border-radius: 16px; }
+  .promo-slide { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "art body" "cta cta"; align-items: start; gap: 12px 12px; min-height: 0; padding: 12px 12px 12px; }
+  .promo-art { grid-area: art; width: 92px; aspect-ratio: 1; }
+  .promo-body { grid-area: body; gap: 4px; }
+  .promo-title { font-size: 18px; -webkit-line-clamp: 2; }
+  .promo-line { font-size: 13.5px; -webkit-line-clamp: 2; }
+  .promo-fact { font-size: 12px; padding: 2px 8px; }
+  .promo-fact:nth-child(n+3) { display: inline-block; }
+  .promo-cta { grid-area: cta; justify-self: start; margin-bottom: 0; }
+  .promo-nav { right: 12px; bottom: 16px; }
+  .promo-slide:hover .promo-art { transform: none; }
+}
+
+/* Admin, Banner tab: a slide's real preview, then its fields. */
+/* The slides run the page's full width, as the banner does on the site;
+   their fields keep to a comfortable column underneath. */
+.admin-form.banner-admin { max-width: none; }
+.banner-admin-intro { max-width: 640px; }
+.banner-slots { display: flex; flex-direction: column; gap: 16px; }
+.banner-slot > :not(.banner-slot-preview) { width: 100%; max-width: 600px; box-sizing: border-box; }
+.banner-slot-preview .promo { box-shadow: none; }
+.banner-slot-preview .promo-slide { cursor: default; }
+.banner-slot-empty { margin: 0; padding: 22px 16px; border: 1.5px dashed var(--border); border-radius: var(--card-radius); text-align: center; font-size: 14px; color: var(--text-secondary); }
+.banner-link-row { display: flex; gap: 8px; }
+.banner-link-row input { flex: 1; min-width: 0; }
+.banner-link-row .admin-btn { flex: none; align-self: stretch; }
+.banner-slot-note:empty { display: none; }
+.banner-slot-row { display: grid; grid-template-columns: minmax(0, 200px) minmax(0, 1fr); gap: 12px 18px; align-items: end; }
+.admin-form label.banner-check { flex-direction: row; align-items: center; gap: 8px; font-weight: 500; padding-bottom: 9px; }
+.banner-slot-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.banner-slot-actions .banner-slot-clear { margin-left: auto; }
+@media (max-width: 700px) {
+  .banner-slot-row { grid-template-columns: minmax(0, 1fr); }
+  .admin-form label.banner-check { padding-bottom: 0; }
+}

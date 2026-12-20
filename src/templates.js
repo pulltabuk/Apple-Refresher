@@ -2724,8 +2724,10 @@ function heroRailHtml(items, earnings) {
 // tiles, before anything is painted, so nothing is seen to swap.
 const FEATURED_TURN_SCRIPT = `<script>(function(){try{var c=document.querySelectorAll('#hero-cards [data-featured-turn]');if(c.length<2)return;var k='as-featured-turn',n=parseInt(localStorage.getItem(k),10);n=isNaN(n)?0:n+1;localStorage.setItem(k,String(n));for(var i=0;i<c.length;i++)c[i].hidden=i!==n%c.length;}catch(e){}})();</script>`;
 
-function heroFeaturedInnerHtml(cardsHtml) {
-  return `<div class="hx-head"><h2 class="hx-title tone-h">Featured <span class="tone-2">products.</span></h2><a class="hx-head-link" href="/products/?sort=days-desc">See all longest waits <span aria-hidden="true">&rarr;</span></a></div><div class="hero-stack-cards">${cardsHtml}</div>`;
+// The row of tiles: the featured products, then the live tracker
+// (siteStatsHtml, below) as the last tile.
+function heroFeaturedInnerHtml(cardsHtml, statsHtml) {
+  return `<div class="hx-head"><h2 class="hx-title tone-h">Featured <span class="tone-2">products.</span></h2><a class="hx-head-link" href="/products/?sort=days-desc">See all longest waits <span aria-hidden="true">&rarr;</span></a></div><div class="hero-stack-cards">${cardsHtml}${statsHtml || ''}</div>`;
 }
 
 function earningsPage({ earnings, pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
@@ -2802,8 +2804,10 @@ function siteStats(products) {
   };
 }
 
-// The slim Live bar at the top of the homepage: one line of counts, each
-// a link. Must match siteStatsHtmlJS() in public/app.js.
+// The live tracker, the last tile in the Featured products row: what the
+// site tracks in big figures (each a link), how much of it is still on
+// sale, and the time since Apple's last release. Must match
+// siteStatsHtmlJS() in public/app.js.
 function liveBarLatestHtml(latest, days) {
   const others = latest.others || [];
   const name = `${escapeHtml(latest.name)}${others.length ? ` <span class="live-bar-more" title="${escapeHtml('Also: ' + others.join(', '))}">+${others.length}</span>` : ''}`;
@@ -2811,22 +2815,35 @@ function liveBarLatestHtml(latest, days) {
   // All products list showing just those (app.js, ?released=). (It used
   // to go to the first of them only.)
   const href = others.length && latest.date ? `/products/?released=${escapeHtml(latest.date)}` : `/products/${escapeHtml(latest.slug)}/`;
-  return days === 0
-    ? `<a class="live-bar-latest" href="${href}"><strong>New today</strong> from Apple: <span class="live-bar-name">${name}</span></a>`
-    : `<a class="live-bar-latest" href="${href}"><strong>${days} ${days === 1 ? 'day' : 'days'}</strong> since Apple&rsquo;s last release: <span class="live-bar-name">${name}</span></a>`;
+  const lead = days === 0
+    ? `<span class="live-tile-latest-count"><strong>New</strong> today</span> <span class="live-tile-latest-text">from Apple</span>`
+    : `<span class="live-tile-latest-count"><strong data-count>${days}</strong> ${days === 1 ? 'day' : 'days'}</span> <span class="live-tile-latest-text">since Apple&rsquo;s last release</span>`;
+  return `<a class="live-tile-latest" href="${href}">${lead} <span class="live-tile-latest-name">${name} <span class="live-tile-go" aria-hidden="true">&rarr;</span></span></a>`;
 }
 function siteStatsHtml(s) {
   if (!s || !s.total) return '';
-  return `<nav class="live-bar" id="site-stats" aria-label="Apple Sunset at a glance">
-    <span class="live-bar-live"><span class="site-stats-dot" aria-hidden="true"></span>Live</span>
-    <a class="live-bar-sep" href="/products/">Tracking <strong>${s.total}</strong> Apple products</a>
-    <a class="live-bar-sep" href="/products/?show=current"><strong>${s.onSale}</strong> on sale now</a>
-    <a href="/discontinued/"><strong>${s.discontinued}</strong> discontinued</a>
+  // How much of everything tracked is still on sale, for the line under
+  // the figures (at least a sliver, so a small share still shows).
+  const share = s.onSale ? Math.max(3, Math.round((s.onSale / s.total) * 100)) : 0;
+  return `<nav class="live-tile" id="site-stats" aria-label="Apple Sunset at a glance">
+    <span class="live-tile-sun" aria-hidden="true"></span>
+    <p class="live-tile-head"><span class="site-stats-dot" aria-hidden="true"></span>Live tracker</p>
+    <a class="live-tile-total" href="/products/"><strong data-count>${s.total}</strong> <span>Apple products tracked</span></a>
+    <div class="live-tile-pair">
+      <a href="/products/?show=current"><strong data-count>${s.onSale}</strong> <span>on sale now</span></a>
+      <a href="/discontinued/"><strong data-count>${s.discontinued}</strong> <span>discontinued</span></a>
+    </div>
+    <span class="live-tile-split" aria-hidden="true" style="--on:${share}%"></span>
     ${s.latest ? liveBarLatestHtml(s.latest, s.latestDays) : ''}
   </nav>`;
 }
 
-function homePage({ heroItems, overdueItems, categoryLinks, totalCount, galleryPicks, productsBySlug, activeEvent, dailyFact, pageContent, countdown, earningsNext, stats, siteUrl, supabaseUrl, supabaseAnonKey }) {
+function homePage({ heroItems, overdueItems, categoryLinks, totalCount, galleryPicks, productsBySlug, activeEvent, dailyFact, pageContent, countdown, earningsNext, stats, banner, products, siteUrl, supabaseUrl, supabaseAnonKey }) {
+  // The advertising banner (admin's Banner tab), just above the featured
+  // products: nothing at all until a slide is set.
+  let siteHost = '';
+  try { siteHost = new URL(siteUrl).hostname; } catch (e) { /* no site address */ }
+  const bannerHtml = FactsKit.bannerHtml(FactsKit.bannerViews(banner, products || Object.values(productsBySlug || {}), Date.now(), siteHost));
   // The hero, "Up next" (see heroLaunchSpotHtml above): the spotlight is
   // the Apple Event when there is one (#hero-event, redrawn live by
   // app.js), else the next launch, else the next earnings; everything
@@ -2887,7 +2904,6 @@ function homePage({ heroItems, overdueItems, categoryLinks, totalCount, galleryP
 
   const body = `
 <section class="intro-hero">
-  ${siteStatsHtml(stats)}
   <div class="hx">
     <div class="hx-words">
       ${pageEyebrow('Apple release dates / Refresh tracker')}
@@ -2901,7 +2917,8 @@ function homePage({ heroItems, overdueItems, categoryLinks, totalCount, galleryP
       ${spotHtml}
       ${railHtml}
     </section>
-    <section class="hx-featured" id="hero-cards" data-count="${heroBoxes}">${heroBoxes ? heroFeaturedInnerHtml(featuredCardsHtml) : emptyState('products')}</section>${hasTurns ? FEATURED_TURN_SCRIPT : ''}
+    ${bannerHtml}
+    <section class="hx-featured" id="hero-cards" data-count="${heroBoxes}">${heroBoxes ? heroFeaturedInnerHtml(featuredCardsHtml, siteStatsHtml(stats)) : emptyState('products')}</section>${hasTurns ? FEATURED_TURN_SCRIPT : ''}
   </div>
 </section>
 ${categoryLinksHtml}
@@ -4241,6 +4258,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
       <button type="button" class="admin-tab-btn" data-tab="event">Apple Event</button>
       <button type="button" class="admin-tab-btn" data-tab="earnings">Earnings</button>
       <button type="button" class="admin-tab-btn" data-tab="facts">Facts</button>
+      <button type="button" class="admin-tab-btn" data-tab="banner">Banner</button>
       <button type="button" class="admin-tab-btn" data-tab="x">X posts</button>
       <button type="button" class="admin-tab-btn" data-tab="pagetext">Page text</button>
       <button type="button" class="admin-tab-btn" data-tab="about">About page</button>
@@ -5044,6 +5062,17 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
     </form>
   </div>
 
+  <div id="tab-banner" class="admin-tab-panel" style="display:none;">
+    <div class="admin-form banner-admin">
+      <p class="admin-hint banner-admin-intro">The advertising banner on the home page, just above Featured products. Up to three slides take turns. Paste a link (Apple&rsquo;s page for a product, a shop, or one of your own product pages) and its title and picture are pulled in; the Apple Sunset product it matches adds the tracking facts. Each slide below looks exactly as it will on the site. Nothing changes on the site until you press Save banner.</p>
+      <div id="banner-slots" class="banner-slots"></div>
+      <div class="admin-save-bar">
+        <button type="button" id="banner-save" class="admin-btn admin-btn--primary">Save banner</button>
+        <span id="banner-status" class="admin-hint" role="status"></span>
+      </div>
+    </div>
+  </div>
+
   <div id="tab-about" class="admin-tab-panel" style="display:none;">
     <form id="about-form" class="admin-form">
       <label>Heading<input type="text" id="about_heading" autocomplete="off"></label>
@@ -5444,6 +5473,7 @@ module.exports = {
   galleryPhotoPage,
   galleryPhotoImages,
   siteStats,
+  siteStatsHtml,
   photoLicencePage,
   factRelatedLink,
   galleryPhotoCardHtml,
