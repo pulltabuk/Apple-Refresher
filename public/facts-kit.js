@@ -3453,11 +3453,15 @@
     const subject = item.key.charAt(0) === 'p' && item.name
       ? '<p class="fact-subject"><a href="' + href + '">' + escapeHtml(item.name) + '</a></p>'
       : '';
-    return '<p class="fact-label">Did you know?</p>' + subject +
+    // The links sit together as a row of buttons under the fact (the
+    // first is the main one: see .fact-actions in styles.css).
+    return '<p class="fact-label">Did you know?</p><p class="fact-kicker">Fact of the day</p>' + subject +
       '<div class="fact-text" data-fact-key="' + escapeHtml(item.key) + '" data-fact-href="' + href + '" data-fact-name="' + escapeHtml(item.name) + '" data-fact-post="' + escapeHtml(item.post || item.plain) + '">' + body + '</div>' +
-      (item.slug ? '<a href="' + href + '" class="fact-more-link fact-related-link">More on the ' + escapeHtml(item.name) + ' &rarr;</a>' : '') +
-      '<a href="/facts/" class="fact-more-link">More facts &rarr;</a>' +
-      '<button type="button" class="admin-edit-link tweet-btn fact-tweet-btn" style="display:none;" data-admin-label="Draft a post for X"></button>';
+      '<div class="fact-actions">' +
+      (item.slug ? '<a href="' + href + '" class="fact-more-link fact-related-link">More on the ' + escapeHtml(item.name) + ' <span aria-hidden="true">&rarr;</span></a>' : '') +
+      '<a href="/facts/" class="fact-more-link">More facts <span aria-hidden="true">&rarr;</span></a>' +
+      '<button type="button" class="admin-edit-link tweet-btn fact-tweet-btn" style="display:none;" data-admin-label="Draft a post for X"></button>' +
+      '</div>';
   }
 
   // Publishes a fact, with the day it goes on the homepage if one is
