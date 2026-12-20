@@ -4125,7 +4125,7 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
   const facts = [
     ['Status', product.discontinued ? 'Discontinued' : seo.kind === 'upcoming' ? 'Announced' : 'On sale'],
     ['Discontinued', product.discontinued && product.discontinued_date ? SeoKit.dateText(product.discontinued_date) : ''],
-    ['First released', launch && launch !== latest ? SeoKit.dateText(launch) : ''],
+    ['First released', seo.launch && seo.launch !== latest ? SeoKit.dateText(seo.launch) : ''],
     ['Launch price', SeoKit.priceText(product.price) ? `from ${SeoKit.priceText(product.price)}` : ''],
     ['Buy or wait', seo.verdict ? seo.verdict.label : ''],
   ].filter((f) => f[1]);
@@ -4166,7 +4166,7 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
           category: product.category || undefined,
           brand: { '@type': 'Brand', name: 'Apple' },
           manufacturer: { '@type': 'Organization', name: 'Apple', url: 'https://www.apple.com/' },
-          releaseDate: isoDate(product.discontinued ? launch : latest || launch),
+          releaseDate: isoDate(product.discontinued ? seo.launch : latest || launch),
           description: seo.answerText || seo.description,
           url: pageUrl,
           image: ogImage || `${siteUrl}/logo.png`,
