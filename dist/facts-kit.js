@@ -2623,15 +2623,22 @@
     const card = (e) => {
       const item = e.item;
       const productHref = item.slug ? '/products/' + encodeURIComponent(item.slug) + '/' : '';
-      const subject = e.kind === 'p' && item.name ? '<p class="fact-card-subject"><a href="' + productHref + '">' + escapeHtml(item.name) + '</a></p>' : '';
+      // Every card is headed: by its product ("About the Apple III"), or
+      // by what kind of fact it is.
+      const subject = e.kind === 'p' && item.name
+        ? '<p class="fact-card-subject"><span class="fact-card-about">About the</span> <a href="' + productHref + '">' + escapeHtml(item.name) + '</a></p>'
+        : '<p class="fact-card-kind">' + (e.kind === 's' ? 'By the numbers' : 'Did you know?') + '</p>';
       const when = '<p class="fact-date">' + dayText(e.shown) + (e.kind === 's' ? ' &middot; Kept up to date' : '') + '</p>';
       const more = e.kind === 'f' ? '<a class="fact-more-link" href="/facts/' + encodeURIComponent(item.key.slice(2)) + '/">Read more &rarr;</a>'
         : e.kind === 'p' && productHref ? '<a class="fact-more-link" href="' + productHref + '">More on the ' + escapeHtml(item.name) + ' &rarr;</a>' : '';
-      return '<article class="fact-card fact-card--product fact-card--' + (e.kind === 'p' ? 'about-product' : e.kind === 's' ? 'statistic' : 'published') + (e.today ? ' fact-card--today' : '') + '" data-fact-key="' + escapeHtml(item.key) + '" data-search="' + escapeHtml((item.name ? item.name + ' ' : '') + item.plain) + '">' +
+      // Tiles are all one size, so a short fact is set larger and a long
+      // one smaller (see .fact-card--short and --long in styles.css).
+      const size = item.plain.length <= 130 ? ' fact-card--short' : item.plain.length > 300 ? ' fact-card--long' : '';
+      return '<article class="fact-card fact-card--product fact-card--' + (e.kind === 'p' ? 'about-product' : e.kind === 's' ? 'statistic' : 'published') + size + (e.today ? ' fact-card--today' : '') + '" data-fact-key="' + escapeHtml(item.key) + '" data-search="' + escapeHtml((item.name ? item.name + ' ' : '') + item.plain) + '">' +
         (e.today ? '<p class="fact-today">On the homepage today</p>' : '') +
         subject +
         '<p class="fact-text">' + escapeHtml(item.plain) + '</p>' +
-        when + more +
+        '<div class="fact-card-foot">' + when + more + '</div>' +
         '</article>';
     };
 
@@ -3444,28 +3451,22 @@
 
   // The box's contents. sanitize is the page's own rich-text cleaner
   // (sanitizeRichText in the build, sanitizeRichTextJS in the browser).
-  // opts.kicker: the words over the fact ("Fact of the day" unless the
-  // reader asked for another one).
-  function dailyFactBoxHtml(item, sanitize, opts) {
+  function dailyFactBoxHtml(item, sanitize) {
     if (!item) return '';
-    const kicker = (opts && opts.kicker) || 'Fact of the day';
     const href = item.slug ? '/products/' + encodeURIComponent(item.slug) + '/' : '/facts/';
     const body = item.html ? sanitize(item.html) : escapeHtml(item.plain);
-    // A product's own fact names its product above it, so it makes sense
-    // on the homepage as well as on that product's page.
+    // A product's own fact is headed by its product ("About the Apple
+    // III"), since the fact itself often says only "this computer".
     const subject = item.key.charAt(0) === 'p' && item.name
-      ? '<p class="fact-subject"><a href="' + href + '">' + escapeHtml(item.name) + '</a></p>'
+      ? '<p class="fact-subject"><span class="fact-subject-about">About the</span> <a href="' + href + '">' + escapeHtml(item.name) + '</a></p>'
       : '';
     // The links sit together as a row of buttons under the fact (the
     // first is the main one: see .fact-actions in styles.css).
-    return '<p class="fact-label">Did you know?</p><p class="fact-kicker">' + escapeHtml(kicker) + '</p>' + subject +
+    return '<p class="fact-label">Did you know?</p><p class="fact-kicker">Fact of the day</p>' + subject +
       '<div class="fact-text" data-fact-key="' + escapeHtml(item.key) + '" data-fact-href="' + href + '" data-fact-name="' + escapeHtml(item.name) + '" data-fact-post="' + escapeHtml(item.post || item.plain) + '">' + body + '</div>' +
       '<div class="fact-actions">' +
       (item.slug ? '<a href="' + href + '" class="fact-more-link fact-related-link">More on the ' + escapeHtml(item.name) + ' <span aria-hidden="true">&rarr;</span></a>' : '') +
       '<a href="/facts/" class="fact-more-link">More facts <span aria-hidden="true">&rarr;</span></a>' +
-      // Swaps in a different fact where it stands (app.js); without the
-      // live data it goes to the Facts page instead.
-      '<button type="button" class="fact-next-btn" data-fact-next><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="m4 4 5 5"/></svg>Show another fact</button>' +
       '<button type="button" class="admin-edit-link tweet-btn fact-tweet-btn" style="display:none;" data-admin-label="Draft a post for X"></button>' +
       '</div>';
   }
