@@ -2924,6 +2924,8 @@
       document.getElementById('tab-x').style.display = tab === 'x' ? 'block' : 'none';
       document.getElementById('tab-pagetext').style.display = tab === 'pagetext' ? 'block' : 'none';
       document.getElementById('tab-about').style.display = tab === 'about' ? 'block' : 'none';
+      document.getElementById('tab-banner').style.display = tab === 'banner' ? 'block' : 'none';
+      if (tab === 'banner') loadBannerAdmin();
       if (tab === 'families') renderFamilyAdminList();
       if (tab === 'gallery' && !galleryLoaded) {
         galleryLoaded = true;
@@ -8945,6 +8947,278 @@
       } catch (err) {
         status.textContent = 'Wikipedia could not be reached. Use the Find button instead.';
       }
+    });
+  }
+
+  // --- Banner tab: the home page's advertising banner ---
+  // Up to three slides, kept in the site_content row 'banner' as
+  // { slides: [{ url, title, image, slug, line, cta, ad }] } and drawn by
+  // FactsKit.bannerHtml (the same markup the site uses, so each slide's
+  // preview here is the real thing). A slide's title and picture are
+  // pulled from its link (through the article-info function, as the X
+  // tab's article cards are); its facts come from the Apple Sunset
+  // product it is matched to. Nothing changes on the site until Save.
+  const BANNER_SLOTS = 3;
+  const blankBannerSlide = () => ({ url: '', title: '', image: '', slug: '', line: '', cta: '', ad: false });
+  let bannerSlides = [];
+  let bannerLoaded = false;
+  const bannerSlotsEl = document.getElementById('banner-slots');
+  const bannerStatusEl = document.getElementById('banner-status');
+  const bannerAttr = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  function isOwnHost(host) {
+    return /(^|\.)applesunset\.com$/i.test(host) || host === window.location.hostname;
+  }
+  // "Buy iPad Air - Apple (UK)" is "Buy iPad Air": the shop's own name on
+  // the end of a page title says nothing on a banner.
+  function cleanBannerTitle(title) {
+    let t = String(title || '').replace(/\s+/g, ' ').trim();
+    const cut = t.match(/^(.*?)\s+[-|\u2013\u2014\u00b7]\s+[^-|\u2013\u2014\u00b7]{1,40}$/);
+    if (cut && cut[1].length >= 4) t = cut[1];
+    return t.slice(0, 90);
+  }
+  // The Apple Sunset product a link is about: the one whose Apple page it
+  // is, else the one on sale whose name (without its "(M4)" or "2nd
+  // generation") the title carries, the longest such name winning.
+  function matchBannerProduct(title, url) {
+    const norm = (s) => ' ' + String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+    const bare = (u) => String(u || '').toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, '').replace(/\/+$/, '');
+    const byPage = cachedProducts.find((p) => p.apple_url && bare(p.apple_url) === bare(url));
+    if (byPage) return byPage;
+    const hay = norm(title);
+    let best = null;
+    cachedProducts.forEach((p) => {
+      const base = norm(String(p.name || '').replace(/\([^)]*\)/g, ' ').replace(/\b\d+(st|nd|rd|th) generation\b/i, ' ').replace(/\b(19|20)\d\d\b/g, ' ')).trim();
+      if (base.length < 3 || hay.indexOf(' ' + base + ' ') === -1) return;
+      const latest = (p.refresh_history || []).slice().sort().pop() || '';
+      const score = (p.discontinued ? 0 : 1000) + base.length;
+      if (!best || score > best.score || (score === best.score && latest > best.latest)) best = { p, score, latest };
+    });
+    return best ? best.p : null;
+  }
+  async function bannerLinkInfo(body) {
+    const { data } = await client.auth.getSession();
+    const token = data && data.session ? data.session.access_token : null;
+    if (!token) throw new Error('you are signed out');
+    const res = await fetch('/.netlify/functions/article-info', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify(body),
+    });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(out.error || 'the site answered ' + res.status);
+    return out;
+  }
+  // A picture made small enough for a banner (800px at most) and saved
+  // with the site's own files, so the banner never leans on another
+  // site's server. Drawn on white: product shots with a see-through
+  // background would otherwise turn black as a JPEG.
+  function bannerPictureFile(src) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, 800 / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        c.toBlob((blob) => (blob ? resolve(new File([blob], 'banner.jpg', { type: 'image/jpeg' })) : reject(new Error('the picture could not be read'))), 'image/jpeg', 0.88);
+      };
+      img.onerror = () => reject(new Error('the picture could not be read'));
+      img.src = src;
+    });
+  }
+  const fileAsDataUrl = (file) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('the file could not be read'));
+    reader.readAsDataURL(file);
+  });
+
+  function bannerProductOptions(selected) {
+    const sorted = cachedProducts.slice().sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
+    const opt = (p) => '<option value="' + bannerAttr(p.slug) + '"' + (p.slug === selected ? ' selected' : '') + '>' + bannerAttr(p.name) + '</option>';
+    return '<option value="">None: no tracking facts</option>' +
+      '<optgroup label="On sale now">' + sorted.filter((p) => !p.discontinued).map(opt).join('') + '</optgroup>' +
+      '<optgroup label="Discontinued">' + sorted.filter((p) => p.discontinued).map(opt).join('') + '</optgroup>';
+  }
+  function paintBannerPreview(i) {
+    const box = bannerSlotsEl.querySelector('[data-slot="' + i + '"] [data-preview]');
+    if (!box || !window.FactsKit) return;
+    const html = window.FactsKit.bannerHtml(window.FactsKit.bannerViews({ slides: [bannerSlides[i]] }, cachedProducts, Date.now(), 'applesunset.com'));
+    box.innerHTML = html || '<p class="banner-slot-empty">Empty. Paste a link below and press Read link.</p>';
+    // A preview is to look at: its link doesn't leave the page.
+    const link = box.querySelector('a');
+    if (link) link.addEventListener('click', (e) => e.preventDefault());
+  }
+  function bannerNote(i, text, bad) {
+    const note = bannerSlotsEl.querySelector('[data-slot="' + i + '"] [data-note]');
+    if (!note) return;
+    note.textContent = text || '';
+    note.classList.toggle('form-error', !!bad && !!text);
+  }
+  function fillBannerSlot(i) {
+    const slot = bannerSlotsEl.querySelector('[data-slot="' + i + '"]');
+    const s = bannerSlides[i];
+    slot.querySelectorAll('[data-f]').forEach((el) => {
+      const key = el.getAttribute('data-f');
+      if (el.type === 'checkbox') el.checked = !!s[key];
+      else if (key === 'slug') el.innerHTML = bannerProductOptions(s.slug);
+      else el.value = s[key] || '';
+    });
+    paintBannerPreview(i);
+  }
+  function renderBannerSlots() {
+    bannerSlotsEl.innerHTML = bannerSlides.map((s, i) =>
+      '<section class="admin-step banner-slot" data-slot="' + i + '">' +
+        '<h3 class="admin-step-title"><span class="admin-step-num">' + (i + 1) + '</span> Slide ' + (i + 1) + '</h3>' +
+        '<div class="banner-slot-preview" data-preview></div>' +
+        '<label>Link<span class="banner-link-row"><input type="url" data-f="url" placeholder="https://www.apple.com/shop/buy-ipad/ipad-air" autocomplete="off"><button type="button" class="admin-btn admin-btn--primary" data-act="read">Read link</button></span></label>' +
+        '<p class="admin-hint banner-slot-note" data-note role="status"></p>' +
+        '<label>Title<input type="text" data-f="title" maxlength="90" autocomplete="off"></label>' +
+        '<label>Apple Sunset product<select data-f="slug"></select></label>' +
+        '<p class="admin-hint">Its tracking facts go on the slide: buy or wait, days since release, how far through its usual cycle, and its launch price.</p>' +
+        '<label>Your own line (optional)<input type="text" data-f="line" maxlength="110" placeholder="A few words under the title" autocomplete="off"></label>' +
+        '<div class="banner-slot-row">' +
+          '<label>Button text<input type="text" data-f="cta" maxlength="24" placeholder="Shop now" autocomplete="off"></label>' +
+          '<label class="banner-check"><input type="checkbox" data-f="ad"> Paid or affiliate link (shows a small \u201cAd\u201d tag)</label>' +
+        '</div>' +
+        '<div class="banner-slot-actions">' +
+          '<label class="admin-btn admin-btn--small">Choose a picture<input type="file" accept="image/*" data-act="upload" class="admin-file-input"></label>' +
+          '<button type="button" class="admin-btn admin-btn--small" data-act="nopic">Remove picture</button>' +
+          '<button type="button" class="admin-btn admin-btn--small banner-slot-clear" data-act="clear">Clear slide</button>' +
+        '</div>' +
+      '</section>').join('');
+    bannerSlides.forEach((s, i) => fillBannerSlot(i));
+  }
+  async function loadBannerAdmin() {
+    if (bannerLoaded || !bannerSlotsEl) return;
+    bannerLoaded = true;
+    let saved = [];
+    try {
+      const { data } = await client.from('site_content').select('body').eq('id', 'banner').maybeSingle();
+      const banner = JSON.parse((data && data.body) || 'null');
+      if (banner && Array.isArray(banner.slides)) saved = banner.slides;
+    } catch (err) { /* nothing saved yet */ }
+    bannerSlides = [];
+    for (let i = 0; i < BANNER_SLOTS; i++) bannerSlides.push(Object.assign(blankBannerSlide(), saved[i] && typeof saved[i] === 'object' ? saved[i] : {}));
+    renderBannerSlots();
+  }
+  async function readBannerLink(i) {
+    const s = bannerSlides[i];
+    let url;
+    try { url = new URL(String(s.url || '').trim()); } catch (e) { bannerNote(i, 'That isn\u2019t a link. Paste the whole address, starting https://', true); return; }
+    if (url.protocol !== 'https:') { bannerNote(i, 'The link must start with https://', true); return; }
+    // One of this site's own product pages: everything comes from the product.
+    if (isOwnHost(url.hostname)) {
+      const m = url.pathname.match(/^\/products\/([^/]+)\/?$/);
+      const own = m ? cachedProducts.find((p) => p.slug === decodeURIComponent(m[1])) : null;
+      if (own) {
+        s.title = own.name;
+        s.slug = own.slug;
+        fillBannerSlot(i);
+        bannerNote(i, 'Matched to ' + own.name + '. Apple Sunset pages have no product photo, so choose a picture or leave the sun emblem.');
+      } else {
+        bannerNote(i, 'That Apple Sunset page isn\u2019t a product page. Type a title and it will still work as a link.', true);
+      }
+      return;
+    }
+    bannerNote(i, 'Reading the link\u2026');
+    let info;
+    try {
+      info = await bannerLinkInfo({ url: url.toString() });
+    } catch (err) {
+      bannerNote(i, 'The link could not be read (' + err.message + '). Type the title and choose a picture yourself: the slide works the same.', true);
+      return;
+    }
+    if (bannerSlides[i] !== s) return;
+    s.title = cleanBannerTitle(info.title) || s.title;
+    const match = matchBannerProduct(info.title, url.toString());
+    if (match) s.slug = match.slug;
+    fillBannerSlot(i);
+    const said = (s.title ? 'Title pulled in. ' : 'The page gave no title: type one. ') + (match ? 'Matched to ' + match.name + ' (change it below if that is wrong). ' : 'No Apple Sunset product matched: pick one below. ');
+    if (!info.image) { bannerNote(i, said + 'The page offers no picture: choose one below.'); return; }
+    bannerNote(i, said + 'Fetching the picture\u2026');
+    try {
+      const pic = await bannerLinkInfo({ image: info.image });
+      const file = await bannerPictureFile('data:' + pic.type + ';base64,' + pic.data);
+      const stored = await uploadFile(file);
+      if (bannerSlides[i] !== s) return;
+      s.image = stored;
+      paintBannerPreview(i);
+      bannerNote(i, said + 'Picture pulled in.');
+    } catch (err) {
+      bannerNote(i, said + 'The picture could not be fetched (' + (err.message || err) + '): choose one below.', true);
+    }
+  }
+  if (bannerSlotsEl) {
+    bannerSlotsEl.addEventListener('input', (e) => {
+      const slot = e.target.closest('[data-slot]');
+      const key = e.target.getAttribute('data-f');
+      if (!slot || !key) return;
+      const i = Number(slot.getAttribute('data-slot'));
+      bannerSlides[i][key] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+      paintBannerPreview(i);
+      bannerStatusEl.textContent = '';
+    });
+    bannerSlotsEl.addEventListener('change', async (e) => {
+      const slot = e.target.closest('[data-slot]');
+      if (!slot || e.target.getAttribute('data-act') !== 'upload') return;
+      const i = Number(slot.getAttribute('data-slot'));
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      const s = bannerSlides[i];
+      bannerNote(i, 'Uploading the picture\u2026');
+      try {
+        const stored = await uploadFile(await bannerPictureFile(await fileAsDataUrl(file)));
+        if (bannerSlides[i] !== s) return;
+        s.image = stored;
+        paintBannerPreview(i);
+        bannerNote(i, 'Picture added.');
+      } catch (err) {
+        bannerNote(i, 'The picture could not be uploaded: ' + (err.message || err), true);
+      }
+    });
+    bannerSlotsEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-act]');
+      const slot = e.target.closest('[data-slot]');
+      if (!btn || !slot || btn.tagName !== 'BUTTON') return;
+      const i = Number(slot.getAttribute('data-slot'));
+      const act = btn.getAttribute('data-act');
+      if (act === 'read') readBannerLink(i);
+      if (act === 'nopic') { bannerSlides[i].image = ''; paintBannerPreview(i); bannerNote(i, 'Picture removed.'); }
+      if (act === 'clear') { bannerSlides[i] = blankBannerSlide(); fillBannerSlot(i); bannerNote(i, 'Slide cleared. Press Save banner to take it off the site.'); }
+    });
+    // Pasting a link reads it straight away.
+    bannerSlotsEl.addEventListener('paste', (e) => {
+      const slot = e.target.closest('[data-slot]');
+      if (!slot || e.target.getAttribute('data-f') !== 'url') return;
+      const i = Number(slot.getAttribute('data-slot'));
+      setTimeout(() => { bannerSlides[i].url = e.target.value; readBannerLink(i); }, 0);
+    });
+    document.getElementById('banner-save').addEventListener('click', async () => {
+      const setStatus = (text, bad) => { bannerStatusEl.textContent = text; bannerStatusEl.classList.toggle('form-error', !!bad); };
+      const slides = [];
+      for (let i = 0; i < bannerSlides.length; i++) {
+        const s = bannerSlides[i];
+        const url = String(s.url || '').trim();
+        const title = String(s.title || '').replace(/\s+/g, ' ').trim();
+        if (!url && !title) continue;
+        if (!/^https:\/\/\S+$/i.test(url)) { setStatus('Slide ' + (i + 1) + ' needs a link starting https://', true); return; }
+        if (!title) { setStatus('Slide ' + (i + 1) + ' needs a title.', true); return; }
+        slides.push({ url, title, image: s.image || '', slug: s.slug || '', line: String(s.line || '').trim(), cta: String(s.cta || '').trim(), ad: !!s.ad });
+      }
+      setStatus('Saving\u2026');
+      const result = await client.from('site_content').upsert({ id: 'banner', body: JSON.stringify({ slides }) });
+      if (result.error) { setStatus('The banner could not be saved: ' + result.error.message, true); return; }
+      const published = await rebuildSite();
+      setStatus(published.ok
+        ? (slides.length ? 'Saved. The site is rebuilding: the banner shows on the home page in a minute or two.' : 'Saved with no slides. The site is rebuilding: the banner comes off the home page in a minute or two.')
+        : 'Saved, but the rebuild didn\u2019t start (' + published.error + '). Press Publish changes.', !published.ok);
     });
   }
 

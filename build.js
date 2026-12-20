@@ -150,6 +150,21 @@ async function loadFeaturedOrder() {
   }
 }
 
+// The homepage's advertising banner, set in admin's Banner tab: the
+// site_content row 'banner' ({ slides: [...] }, see FactsKit.bannerViews).
+async function loadBanner() {
+  if (!(SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY)) return null;
+  try {
+    const { createClient } = require('@supabase/supabase-js');
+    const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+    const { data } = await supabase.from('site_content').select('body').eq('id', 'banner').maybeSingle();
+    const banner = JSON.parse((data && data.body) || 'null');
+    return banner && typeof banner === 'object' ? banner : null;
+  } catch (err) {
+    return null;
+  }
+}
+
 // The homepage fact already shown today: { date, key }, or null.
 async function loadDailyFactLock() {
   if (!(SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY)) return null;
@@ -577,6 +592,8 @@ async function main() {
     categoryLinks,
     totalCount: products.length,
     stats: siteStats(products),
+    banner: await loadBanner(),
+    products,
     galleryPicks,
     productsBySlug,
     activeEvent,

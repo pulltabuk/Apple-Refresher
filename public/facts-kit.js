@@ -4091,7 +4091,134 @@
     return tiles;
   }
 
+  // --- Buy or wait ------------------------------------------------------
+  // The site's one-word-or-two answer for a product on sale, from how far
+  // it is through its usual refresh cycle (the same thirds the coloured
+  // statuses use: see computeStatus() in src/status.js).
+  const BUY_VERDICTS = {
+    fresh: { kind: 'fresh', label: 'Fresh release' },
+    aging: { kind: 'aging', label: 'Buy now' },
+    overdue: { kind: 'overdue', label: 'Consider waiting' },
+  };
+  function buyVerdict(status) { return BUY_VERDICTS[status] || null; }
+
+  // --- The homepage's advertising banner --------------------------------
+  // Up to three slides, set in the admin's Banner tab and kept in the
+  // site_content row 'banner': { slides: [{ url, title, image, slug,
+  // line, cta, ad }] }. A slide's title and picture come from the link
+  // dropped into admin; its facts come from the Apple Sunset product it
+  // is matched to (slug). The same markup is drawn by the build
+  // (homePage in src/templates.js) and by admin's preview.
+  const BANNER_MAX = 3;
+  function bannerSlides(banner) {
+    const list = banner && Array.isArray(banner.slides) ? banner.slides : [];
+    return list.filter((s) => s && typeof s === 'object' && /^https:\/\//i.test(String(s.url || '')) && String(s.title || '').trim()).slice(0, BANNER_MAX);
+  }
+  function bannerPrice(price) {
+    const t = String(price || '').trim();
+    if (!t || /^n\/?a$/i.test(t)) return '';
+    return /^[£$€]/.test(t) ? t : '£' + t;
+  }
+  // What Apple Sunset knows about the product, for the slide: the answer
+  // (buyVerdict) and up to three figures. The cycle is the line's own
+  // (the models it replaced count too) and is only stated with two or
+  // more releases to go on. Keep in step with lineHistory() and
+  // computeStatus() in src/status.js.
+  function bannerFacts(product, products, nowMs) {
+    if (!product) return { verdict: null, facts: [] };
+    const now = nowMs || Date.now();
+    const today = new Date(now).toISOString().slice(0, 10);
+    const facts = [];
+    const own = (product.refresh_history || []).filter((d) => d && d <= today).sort();
+    const last = own[own.length - 1];
+    let verdict = null;
+    if (last && !product.discontinued) {
+      const bySlug = {};
+      (products || []).forEach((p) => { bySlug[p.slug] = p; });
+      const dates = new Set(own);
+      const seen = new Set();
+      let prev = product.previous_model;
+      while (prev && prev !== '__new__' && bySlug[prev] && !seen.has(prev)) {
+        seen.add(prev);
+        (bySlug[prev].refresh_history || []).forEach((d) => { if (d && d <= last) dates.add(d); });
+        prev = bySlug[prev].previous_model;
+      }
+      const line = Array.from(dates).sort();
+      const days = Math.max(0, Math.floor((now - new Date(last).getTime()) / 86400000));
+      facts.push({ value: days.toLocaleString('en-GB'), label: (days === 1 ? 'day' : 'days') + ' since release' });
+      if (line.length >= 2) {
+        const avg = Math.round((new Date(line[line.length - 1]) - new Date(line[0])) / (line.length - 1) / 86400000);
+        if (avg > 0) {
+          const ratio = days / avg;
+          verdict = buyVerdict(ratio < 0.5 ? 'fresh' : ratio < 1 ? 'aging' : 'overdue');
+          facts.push(ratio >= 1
+            ? { value: ratio.toFixed(1) + '\u00d7', label: 'its usual wait' }
+            : { value: Math.max(1, Math.round(ratio * 100)) + '%', label: 'through its usual cycle' });
+        }
+      }
+    }
+    const price = bannerPrice(product.price);
+    if (price) facts.push({ value: 'From ' + price, label: 'at launch' });
+    return { verdict, facts };
+  }
+  // Each saved slide, ready to draw.
+  function bannerViews(banner, products, nowMs, siteHost) {
+    const bySlug = {};
+    (products || []).forEach((p) => { bySlug[p.slug] = p; });
+    return bannerSlides(banner).map((s) => {
+      let host = '';
+      try { host = new URL(s.url).hostname.replace(/^www\./, ''); } catch (e) { /* not a link */ }
+      const own = !!siteHost && host === String(siteHost).replace(/^www\./, '');
+      const product = s.slug ? bySlug[s.slug] || null : null;
+      const info = bannerFacts(product, products, nowMs);
+      return {
+        url: s.url,
+        own,
+        host: own ? '' : host,
+        title: String(s.title).trim().slice(0, 90),
+        image: /^https:\/\//i.test(String(s.image || '')) ? s.image : '',
+        line: String(s.line || '').trim().slice(0, 110),
+        cta: String(s.cta || '').trim().slice(0, 24) || (own ? 'See the tracker' : 'Shop now'),
+        ad: !!s.ad,
+        verdict: info.verdict,
+        facts: info.facts,
+      };
+    });
+  }
+  function bannerHtml(views) {
+    const list = (views || []).slice(0, BANNER_MAX);
+    if (!list.length) return '';
+    const slides = list.map((v, i) => {
+      const facts = v.facts.map((f) => '<span class="promo-fact"><b>' + escapeHtml(f.value) + '</b> ' + escapeHtml(f.label) + '</span>').join('');
+      const eyebrow = (v.verdict ? '<span class="promo-verdict promo-verdict--' + v.verdict.kind + '">' + escapeHtml(v.verdict.label) + '</span>' : '<span class="promo-verdict">On sale now</span>') +
+        (v.ad ? '<span class="promo-ad" title="Paid or affiliate link">Ad</span>' : '') +
+        (v.host ? '<span class="promo-host">' + escapeHtml(v.host) + '</span>' : '');
+      return '<a class="promo-slide' + (i === 0 ? ' is-active' : '') + '" data-promo-slide href="' + escapeHtml(v.url) + '"' +
+        (v.own ? '' : ' target="_blank" rel="' + (v.ad ? 'sponsored ' : '') + 'noopener"') + '>' +
+        '<span class="promo-art' + (v.image ? '' : ' promo-art--blank') + '">' + (v.image ? '<img src="' + escapeHtml(v.image) + '" alt="' + escapeHtml(v.title) + '" width="160" height="100"' + (i === 0 ? '' : ' loading="lazy"') + ' decoding="async">' : '') + '</span>' +
+        '<span class="promo-body"><span class="promo-eyebrow">' + eyebrow + '</span>' +
+        '<strong class="promo-title">' + escapeHtml(v.title) + '</strong>' +
+        (v.line ? '<span class="promo-line">' + escapeHtml(v.line) + '</span>' : '') +
+        (facts ? '<span class="promo-facts">' + facts + '</span>' : '') + '</span>' +
+        '<span class="promo-cta">' + escapeHtml(v.cta) + ' <span aria-hidden="true">\u2192</span></span>' +
+        '</a>';
+    }).join('');
+    const nav = list.length > 1
+      ? '<div class="promo-nav" data-promo-nav>' +
+        '<button type="button" class="promo-arrow" data-promo-step="-1" aria-label="Previous"><span aria-hidden="true">\u2039</span></button>' +
+        list.map((v, i) => '<button type="button" class="promo-dot' + (i === 0 ? ' is-active' : '') + '" data-promo-go="' + i + '" aria-label="' + escapeHtml((i + 1) + ' of ' + list.length + ': ' + v.title) + '"><span></span></button>').join('') +
+        '<button type="button" class="promo-arrow" data-promo-step="1" aria-label="Next"><span aria-hidden="true">\u203a</span></button>' +
+        '</div>'
+      : '';
+    return '<section class="promo" data-promo data-count="' + list.length + '" aria-roledescription="carousel" aria-label="Featured on sale now"><div class="promo-track">' + slides + '</div>' + nav + '</section>';
+  }
+
   const FactsKit = {
+    buyVerdict,
+    bannerSlides,
+    bannerFacts,
+    bannerViews,
+    bannerHtml,
     factsDiaryMonths,
     pickHeroTiles,
     heroRotationDay,
