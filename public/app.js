@@ -1676,11 +1676,11 @@
       var text = info.days < 365
         ? 'Released ' + (when || 'recently') + '. This is the only release recorded here, so there is nothing yet to measure a refresh cycle against.'
         : (when ? 'Released ' + when + ', and no' : 'No') + ' update has been recorded since, so there is nothing yet to measure a refresh cycle against.';
-      bar = '<span class="days-hero-caption">' + text + '</span>';
+      bar = '<span class="days-hero-caption days-hero-caption--none">' + text + '</span>';
     }
     var suffix = info.suffix === 'since refresh' && (product.line_history || product.refresh_history || []).length <= 1 ? 'since release' : info.suffix;
     var statusLabel = ROW_STATUS_LABELS_JS[statusInfo.status];
-    return '<p class="days-hero days-hero--' + statusInfo.status + '">' + (statusLabel ? '<span class="days-hero-status">' + statusLabel + '</span>' : '') + '<span class="days-hero-number">' + info.days + '</span> <span class="days-hero-unit">' + (info.days === 1 ? 'day' : 'days') + ' ' + suffix + '</span>' + bar + '</p>';
+    return '<p class="days-hero days-hero--' + statusInfo.status + '">' + (statusLabel ? '<span class="days-hero-status">' + statusLabel + '</span>' : '') + '<span class="days-hero-count"><span class="days-hero-number">' + info.days + '</span> <span class="days-hero-unit">' + (info.days === 1 ? 'day' : 'days') + ' ' + suffix + '</span></span>' + bar + '</p>';
   }
 
   // Must stay in step with relatedProductsHtml() in src/templates.js.
@@ -1877,8 +1877,11 @@
               '<button type="button" class="admin-edit-link tweet-btn" data-slug="' + product.slug + '" style="display:none;" data-admin-label="Draft a post for X"></button>' +
             '</div>' +
           '</div>' +
-          (seo ? seo.answerHtml : '') +
-          '<div class="product-facts">' + heroStatHtmlJS(product, status, cycle, endOfLine, familyAll) +
+          // The answer and the count share one panel (SeoKit.verdictPanel(),
+          // as productPage() in src/templates.js).
+          '<div class="product-facts">' + (window.SeoKit && window.SeoKit.verdictPanel
+            ? window.SeoKit.verdictPanel(seo ? seo.answerHtml : '', heroStatHtmlJS(product, status, cycle, endOfLine, familyAll))
+            : '<div class="verdict verdict--plain">' + heroStatHtmlJS(product, status, cycle, endOfLine, familyAll) + '</div>') +
             '<div class="key-facts-row" data-facts="' + (keyFacts.match(/key-fact-label/g) || []).length + '">' + keyFacts + '</div>' +
           '</div>' +
           (product.did_you_know ? '<aside class="did-you-know"><p class="did-you-know-label">Did you know?</p><div class="did-you-know-text">' + sanitizeRichTextJS(product.did_you_know) + '</div>' + (product.did_you_know_date ? '<p class="did-you-know-date">As of ' + formatDateJS(String(product.did_you_know_date).slice(0, 7)) + '</p>' : '') + '</aside>' : '') +

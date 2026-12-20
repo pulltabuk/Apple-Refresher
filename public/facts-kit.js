@@ -4150,10 +4150,9 @@
         const avg = Math.round((new Date(line[line.length - 1]) - new Date(line[0])) / (line.length - 1) / 86400000);
         if (avg > 0) {
           const ratio = days / avg;
+          // The cycle sets the verdict word only: the banner itself shows
+          // the days and the price, not how far through the cycle it is.
           verdict = buyVerdict(ratio < 0.5 ? 'fresh' : ratio < 1 ? 'aging' : 'overdue');
-          facts.push(ratio >= 1
-            ? { value: ratio.toFixed(1) + '\u00d7', label: 'its usual wait' }
-            : { value: Math.max(1, Math.round(ratio * 100)) + '%', label: 'through its usual cycle' });
         }
       }
     }
