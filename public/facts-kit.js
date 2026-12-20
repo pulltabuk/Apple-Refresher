@@ -4259,6 +4259,29 @@
     if (price && exact) add('Launched ' + date(last) + ' from ' + price + '.');
     return out;
   }
+  // The product a slide follows. Slides are for what is on sale now, so
+  // one matched to a model that has been discontinued (when it was set
+  // up, or since) moves on to the model that replaced it, down the line
+  // to the one still on sale. A line with nothing left on sale: no
+  // product, and the slide is a plain link.
+  function bannerProduct(slug, bySlug) {
+    let p = slug ? bySlug[slug] || null : null;
+    const seen = {};
+    while (p && p.discontinued) {
+      if (seen[p.slug]) return null;
+      seen[p.slug] = true;
+      p = p.replaced_by ? bySlug[p.replaced_by] || null : null;
+    }
+    return p;
+  }
+  // A slide's own line, unless it was one written for a model that is no
+  // longer the one the slide follows ("On sale for 628 days, from ...").
+  function bannerLineFor(slide, product, bySlug, products, nowMs) {
+    const line = String(slide.line || '').trim().slice(0, 110);
+    const saved = slide.slug ? bySlug[slide.slug] || null : null;
+    if (line && saved && saved !== product && bannerLines(saved, products, nowMs).indexOf(line) !== -1) return '';
+    return line;
+  }
   // Each saved slide, ready to draw.
   function bannerViews(banner, products, nowMs, siteHost) {
     const bySlug = {};
@@ -4267,7 +4290,7 @@
       let host = '';
       try { host = new URL(s.url).hostname.replace(/^www\./, ''); } catch (e) { /* not a link */ }
       const own = !!siteHost && host === String(siteHost).replace(/^www\./, '');
-      const product = s.slug ? bySlug[s.slug] || null : null;
+      const product = bannerProduct(s.slug, bySlug);
       const info = bannerFacts(product, products, nowMs);
       return {
         url: s.url,
@@ -4275,7 +4298,7 @@
         host: own ? '' : host,
         title: String(s.title).trim().slice(0, 90),
         image: /^https:\/\//i.test(String(s.image || '')) ? s.image : '',
-        line: String(s.line || '').trim().slice(0, 110),
+        line: bannerLineFor(s, product, bySlug, products, nowMs),
         cta: String(s.cta || '').trim().slice(0, 24) || (own ? 'See the tracker' : 'Shop now'),
         // A shop link about a product tracked here also gets a second
         // button, to that product's own page.
@@ -4328,6 +4351,8 @@
     bannerSlides,
     bannerFacts,
     bannerLines,
+    bannerProduct,
+    bannerLineFor,
     bannerViews,
     bannerHtml,
     factsDiaryMonths,

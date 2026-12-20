@@ -6187,13 +6187,13 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
    of the page and the notes. Empty (no slide about this product), the
    box takes no room. */
 .product-promo:empty { display: none; }
-.product-promo { margin: 22px 0 26px; }
+.product-promo { margin: 4px 0 22px; }
 .promo--page .promo-slide { min-height: 92px; padding: 12px 20px 12px 12px; }
 .promo--page .promo-art { width: 116px; }
 .promo--page .promo-title { font-size: 21px; }
 .product-page .promo a.promo-cta, .product-page .promo a.promo-more { color: #fff; font-weight: 800; text-decoration: none; }
 @media (max-width: 700px) {
-  .product-promo { margin: 18px 0 22px; }
+  .product-promo { margin: 2px 0 18px; }
   .promo--page .promo-art { width: 80px; }
   .promo--page .promo-title { font-size: 18px; }
 }
