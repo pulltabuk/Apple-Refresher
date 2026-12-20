@@ -2325,8 +2325,7 @@ function factPage({ fact: savedFact, products, cardUrl, related, siteUrl, supaba
   <p class="fact-label">Did you know?</p>
   <h1 class="fact-page-text">${escapeHtml(fact.text)}</h1>
   ${cardUrl ? cdnImgHtml(cardUrl, 1200, ' class="fact-page-card" alt="" width="1200" height="675"') : ''}
-  ${factRelatedLinkHtml(related)}
-  <a href="/facts/" class="fact-more-link">More facts &rarr;</a>
+  <div class="fact-actions">${factRelatedLinkHtml(related)}<a href="/facts/" class="fact-more-link">More facts <span aria-hidden="true">&rarr;</span></a></div>
 </article>`;
   return shell({
     title: `Apple Sunset: Did you know? ${fact.text.length > 44 ? fact.text.slice(0, 42).trim() + '…' : fact.text}`,
@@ -2374,7 +2373,7 @@ function factRelatedLink(text, products, galleryPhotos) {
 }
 
 function factRelatedLinkHtml(related) {
-  return related ? `<a href="${escapeHtml(related.href)}" class="fact-more-link fact-related-link">${escapeHtml(related.label)} &rarr;</a>` : '';
+  return related ? `<a href="${escapeHtml(related.href)}" class="fact-more-link fact-related-link">${escapeHtml(related.label)} <span aria-hidden="true">&rarr;</span></a>` : '';
 }
 
 function factBoxInnerHtml(fact, related) {
