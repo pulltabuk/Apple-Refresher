@@ -3905,7 +3905,23 @@ function externalLinkLabel(product) {
   return `${wikiArticleTitle(product.external_link) || product.name} on Wikipedia`;
 }
 
-function productPage({ product, status, history, productsBySlug, statusBySlug, galleryPhotos, ogImage, siteUrl, supabaseUrl, supabaseAnonKey }) {
+// The advertising banner's slide about this product, as a slim strip on
+// the product's own page: where to buy it. Only a slide that goes to a
+// shop counts (one that links back to this page would be a loop). The
+// figures stay off it, being on the page already, and so does "More
+// info". It sits in a box of its own, [data-product-promo], which the
+// browser's redraw of the page keeps (see productBodyHtmlJS in app.js).
+function productPromoHtml(product, banner, productsBySlug, siteUrl) {
+  let siteHost = '';
+  try { siteHost = new URL(siteUrl).hostname; } catch (e) { /* no site address */ }
+  const views = FactsKit.bannerViews(banner, Object.values(productsBySlug || {}), Date.now(), siteHost)
+    .filter((v) => v.slug === product.slug && !v.own)
+    .slice(0, 1)
+    .map((v) => Object.assign({}, v, { more: '', facts: [] }));
+  return `<div class="product-promo" data-product-promo>${FactsKit.bannerHtml(views, { page: true, label: 'Where to buy the ' + product.name })}</div>`;
+}
+
+function productPage({ product, status, history, productsBySlug, statusBySlug, galleryPhotos, banner, ogImage, siteUrl, supabaseUrl, supabaseAnonKey }) {
   // Apple's own release, an archive copy of it, or someone else's
   // coverage: the row says which (FactsKit.pressRow).
   const pressRow = FactsKit.pressRow(product.press_release_url);
@@ -4091,6 +4107,8 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
 
     </div>
   </div>
+
+  ${productPromoHtml(product, banner, productsBySlug, siteUrl)}
 
   ${product.rumor_note ? `<div class="callout"><div class="callout-head"><h2 class="callout-label tone-h">${twoTone('Notes')}</h2>${releaseHistorySection ? jumpPillHtml('#release-history') : ''}</div><div class="callout-body${notesLong ? ' callout-body--cols' : ''}">${sanitizeRichText(product.rumor_note, siteUrl)}</div></div>` : ''}
 

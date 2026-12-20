@@ -5949,7 +5949,7 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
 .promo-track { display: grid; }
 .promo-slide {
   grid-area: 1 / 1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 20px;
-  min-height: 112px; box-sizing: border-box; padding: 14px 22px 14px 14px; color: inherit; text-decoration: none;
+  position: relative; min-height: 112px; box-sizing: border-box; padding: 14px 22px 14px 14px; color: inherit; text-decoration: none;
   opacity: 0; visibility: hidden; transform: translateX(26px);
   transition: opacity 0.45s ease, transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1), visibility 0s linear 0.6s;
 }
@@ -6155,3 +6155,62 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
 .banner-suggest.is-off > :not(.banner-suggest-actions), .banner-suggest.is-off .admin-btn { display: none; }
 .banner-suggest.is-off .banner-suggest-back { display: inline; }
 #banner-status a { color: var(--accent-dark); font-weight: 700; }
+
+/* The banner's two buttons. "Shop now" is the slide's main link and
+   covers the whole slide (its ::after), so a click anywhere goes to the
+   shop; "More info", to the product's Apple Sunset page, sits above it.
+   The button itself must stay unmoved on hover: a transform would shrink
+   the area its ::after covers to the button alone. */
+.promo-actions { display: flex; align-items: center; gap: 10px; }
+.promo[data-count]:not([data-count="1"]) .promo-actions { margin-bottom: 14px; }
+.promo .promo-cta { align-self: auto; margin-bottom: 0; color: #fff; text-decoration: none; transition: box-shadow 0.15s ease, background 0.15s ease; }
+.promo .promo-cta::after { content: ""; position: absolute; inset: 0; }
+.promo .promo-slide:hover .promo-cta { transform: none; }
+.promo .promo-cta:focus-visible { outline: 2px solid #ffb469; outline-offset: 3px; }
+.promo-more { position: relative; z-index: 1; padding: 9px 16px; border: 1.5px solid rgba(255, 255, 255, 0.42); border-radius: 999px; font-size: 14.5px; font-weight: 700; line-height: 1.2; white-space: nowrap; color: #fff; text-decoration: none; transition: background 0.15s ease, border-color 0.15s ease; }
+.promo-more:hover, .promo-more:focus-visible { background: rgba(255, 255, 255, 0.16); border-color: #fff; color: #fff; }
+.promo-more:focus-visible { outline: 2px solid #ffb469; outline-offset: 3px; }
+/* Room between the title and the pills of figures under it. */
+.promo-facts { margin-top: 9px; }
+.promo-line + .promo-facts { margin-top: 5px; }
+@media (max-width: 960px) {
+  .promo-actions { flex-direction: column-reverse; align-items: stretch; gap: 7px; text-align: center; }
+  .promo-more { padding: 7px 14px; font-size: 13.5px; }
+}
+@media (max-width: 860px) { .promo-facts { margin-top: 7px; } }
+@media (max-width: 700px) {
+  .promo-actions { grid-area: cta; flex-direction: row-reverse; justify-content: flex-end; align-items: center; margin-bottom: 0; }
+  .promo[data-count]:not([data-count="1"]) .promo-actions { margin-bottom: 0; }
+  .promo-facts { margin-top: 6px; }
+}
+/* A product page's own banner: the same slide, slimmer, between the top
+   of the page and the notes. Empty (no slide about this product), the
+   box takes no room. */
+.product-promo:empty { display: none; }
+.product-promo { margin: 22px 0 26px; }
+.promo--page .promo-slide { min-height: 92px; padding: 12px 20px 12px 12px; }
+.promo--page .promo-art { width: 116px; }
+.promo--page .promo-title { font-size: 21px; }
+.product-page .promo a.promo-cta, .product-page .promo a.promo-more { color: #fff; font-weight: 800; text-decoration: none; }
+@media (max-width: 700px) {
+  .product-promo { margin: 18px 0 22px; }
+  .promo--page .promo-art { width: 80px; }
+  .promo--page .promo-title { font-size: 18px; }
+}
+
+/* Featured tiles: just the figure and what it counts. The cycle bar and
+   the line under it ("78% of the usual wait", "The first and only
+   release") stay on the product's own page. */
+.hx-featured .card--featured .card-featured-cycle { display: none; }
+@media (min-width: 701px) {
+  .hx-featured .hero-stack-cards .card--featured .card-featured-count-number { font-size: 76px; }
+  .hx-featured .hero-stack-cards .card--featured .card-featured-count-number--words { font-size: 40px; }
+  .hx-featured .hero-stack-cards .card--featured .card-featured-count:not(.card-featured-count--upcoming) .card-featured-count-suffix { font-size: 17.5px; }
+}
+@media (min-width: 961px) and (max-width: 1120px) {
+  .hx-featured .hero-stack-cards .card--featured .card-featured-count-number { font-size: 64px; }
+  .hx-featured .hero-stack-cards .card--featured .card-featured-count:not(.card-featured-count--upcoming) .card-featured-count-suffix { font-size: 16px; }
+}
+/* Phones: the two buttons share the bottom row with the dots, so the
+   arrows go (a swipe or a dot turns the slides). */
+@media (max-width: 700px) { .promo-arrow { display: none; } }

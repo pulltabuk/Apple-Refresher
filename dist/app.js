@@ -1878,6 +1878,10 @@
           (product.did_you_know ? '<aside class="did-you-know"><p class="did-you-know-label">Did you know?</p><div class="did-you-know-text">' + sanitizeRichTextJS(product.did_you_know) + '</div>' + (product.did_you_know_date ? '<p class="did-you-know-date">As of ' + formatDateJS(String(product.did_you_know_date).slice(0, 7)) + '</p>' : '') + '</aside>' : '') +
         '</div>' +
       '</div>' +
+      // The box for this product's advertising banner (productPromoHtml()
+      // in src/templates.js): empty here, and filled again after the
+      // redraw with what the built page carried.
+      '<div class="product-promo" data-product-promo></div>' +
       // Under the top block, at the page's full width (as productPage() in
       // src/templates.js).
       (product.rumor_note ? '<div class="callout"><div class="callout-head"><h2 class="callout-label tone-h">' + twoToneJS('Notes') + '</h2>' + (releaseHistorySection ? '<a class="jump-pill" href="#release-history">Release history <span aria-hidden="true">&darr;</span></a>' : '') + '</div><div class="callout-body' + (String(product.rumor_note || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().length > 700 ? ' callout-body--cols' : '') + '">' + sanitizeRichTextJS(product.rumor_note) + '</div></div>' : '') +
@@ -3372,8 +3376,10 @@
     function mark() {
       slides.forEach(function (s, i) {
         s.classList.toggle('is-active', i === at);
-        if (i === at) { s.removeAttribute('aria-hidden'); s.removeAttribute('tabindex'); }
-        else { s.setAttribute('aria-hidden', 'true'); s.setAttribute('tabindex', '-1'); }
+        // A slide out of view is hidden (visibility), so its links can't
+        // be tabbed to; aria-hidden says the same to a screen reader.
+        if (i === at) s.removeAttribute('aria-hidden');
+        else s.setAttribute('aria-hidden', 'true');
       });
       dots.forEach(function (d, i) {
         d.classList.toggle('is-active', i === at);
@@ -4319,7 +4325,10 @@
         var product = bySlug[slugFromUrl];
         if (!product) return;
         var status = product.discontinued ? null : computeStatusJS(product);
+        var builtPromo = productPageEl.querySelector('[data-product-promo]');
         productPageEl.innerHTML = productBodyHtmlJS(product, status, bySlug, galleryPhotos);
+        var promoBox = productPageEl.querySelector('[data-product-promo]');
+        if (builtPromo && promoBox) promoBox.parentNode.replaceChild(builtPromo, promoBox);
         wireWaitButtons(productPageEl.querySelectorAll('.wait-btn'));
         alignKeyFacts();
         revealAdminEditLinks(productPageEl.querySelectorAll('.admin-edit-link'));

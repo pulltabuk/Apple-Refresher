@@ -586,13 +586,14 @@ async function main() {
     }, null, 2));
   }
 
+  const banner = await loadBanner();
   write('index.html', homePage({
     heroItems,
     overdueItems,
     categoryLinks,
     totalCount: products.length,
     stats: siteStats(products),
-    banner: await loadBanner(),
+    banner,
     products,
     galleryPicks,
     productsBySlug,
@@ -738,6 +739,7 @@ async function main() {
         productsBySlug,
         statusBySlug,
         galleryPhotos,
+        banner,
         ogImage: shareImage ? `${SITE_URL}${shareImage}` : null,
         ...opts,
       }),
