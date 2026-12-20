@@ -1944,13 +1944,13 @@ function featuredCardHtml(product, statusInfo, productsBySlug, role, turn) {
               : '<span class="countdown-unit countdown-unit--wide"><span class="countdown-value">Today</span></span>';
             return `<div class="card-featured-count card-featured-count--upcoming" data-product-countdown="${due}"${product.release_time ? ` data-product-countdown-time="${escapeHtml(product.release_time)}"` : ''}><span class="card-featured-count-due">Coming ${formatDate(due)}${product.release_time ? ` &middot; ${timeWithUk(due, product.release_time)}` : ''}</span><span class="product-countdown-clock" data-product-countdown-clock>${fallback}</span></div>`;
           })()
-        : `<div class="card-featured-count card-featured-count--${statusInfo.status}"><span class="card-featured-count-number">${daysInfo.days}</span> <span class="card-featured-count-suffix">days ${daysInfo.suffix}</span></div>`)
+        : `<div class="card-featured-count card-featured-count--${statusInfo.status}"><span class="card-featured-count-number">${Number(daysInfo.days).toLocaleString('en-GB')}</span> <span class="card-featured-count-suffix">days ${daysInfo.suffix}</span></div>`)
     : product.discontinued && launchDate(product) && product.discontinued_date
     // A discontinued product (featured as a look back): how long it was on
     // sale. Must match featuredCardHtmlJS() in public/app.js.
     ? `<span class="card-featured-gone"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor" opacity="0.16"/><path d="M5.5 5.5l5 5M10.5 5.5l-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Discontinued ${formatDate(product.discontinued_date)}</span></span><div class="card-featured-count card-featured-count--discontinued">${datePrecision(launchDate(product)) === 'day' && datePrecision(product.discontinued_date) === 'day'
-      ? `<span class="card-featured-count-number">${daysBetween(launchDate(product), product.discontinued_date).toLocaleString('en-GB')}</span> <span class="card-featured-count-suffix">days on sale, `
-      : `<span class="card-featured-count-number card-featured-count-number--words">${lifespanText(launchDate(product), product.discontinued_date)}</span> <span class="card-featured-count-suffix">on sale, `}${formatDate(String(launchDate(product)).slice(0, 7))} &ndash; ${formatDate(String(product.discontinued_date).slice(0, 7))}</span></div>`
+      ? `<span class="card-featured-count-number">${daysBetween(launchDate(product), product.discontinued_date).toLocaleString('en-GB')}</span> <span class="card-featured-count-suffix">days on sale<span class="card-featured-count-comma">, </span>`
+      : `<span class="card-featured-count-number card-featured-count-number--words">${lifespanText(launchDate(product), product.discontinued_date)}</span> <span class="card-featured-count-suffix">on sale<span class="card-featured-count-comma">, </span>`}<span class="card-featured-count-dates">${formatDate(String(launchDate(product)).slice(0, 7))} &ndash; ${formatDate(String(product.discontinued_date).slice(0, 7))}</span></span></div>`
     : productBadge(product, statusInfo);
   const launch = launchDate(product);
   const predecessor = product.previous_model && productsBySlug ? productsBySlug[product.previous_model] : null;
@@ -2642,7 +2642,7 @@ function heroLaunchSpotHtml(item) {
   const time = item.time && !mixedTimes ? timeWithUk(item.date, item.time) : '';
   const single = members.length === 1;
   const title = single
-    ? `<h2 class="hx-spot-title"><a href="${item.href}">${escapeHtml(item.label)}</a></h2>`
+    ? `<h2 class="hx-spot-title"><a href="${item.href}">${escapeHtml(item.label).replace(/[^\s()]+-[^\s(),]+/g, '<span class="product-h1-nb">$&</span>')}</a></h2>`
     : `<h2 class="hx-spot-title">${escapeHtml(when)}</h2>`;
   // Counting down to pre-orders: when it's in stores, too.
   const rel = isPreorder ? members.map((m) => m.releaseDate).filter(Boolean).sort()[0] : '';
