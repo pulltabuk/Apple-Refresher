@@ -9055,9 +9055,8 @@
     if (!box || !window.FactsKit) return;
     const html = window.FactsKit.bannerHtml(window.FactsKit.bannerViews({ slides: [bannerSlides[i]] }, cachedProducts, Date.now(), 'applesunset.com'));
     box.innerHTML = html || '<p class="banner-slot-empty">Empty. Paste a link below and press Read link.</p>';
-    // A preview is to look at: its link doesn't leave the page.
-    const link = box.querySelector('a');
-    if (link) link.addEventListener('click', (e) => e.preventDefault());
+    // A preview is to look at: its links don't leave the page.
+    box.querySelectorAll('a').forEach((link) => link.addEventListener('click', (e) => e.preventDefault()));
   }
   // The suggested line under a slide's own line: written by Apple Sunset
   // from the matched product's figures (FactsKit.bannerLines), and only
@@ -9115,7 +9114,7 @@
         '<p class="admin-hint banner-slot-note" data-note role="status"></p>' +
         '<label>Title<input type="text" data-f="title" maxlength="90" autocomplete="off"></label>' +
         '<label>Apple Sunset product<select data-f="slug"></select></label>' +
-        '<p class="admin-hint">Its tracking facts go on the slide: buy or wait, days since release, how far through its usual cycle, and its launch price.</p>' +
+        '<p class="admin-hint">Its tracking facts go on the slide: buy or wait, days since release, how far through its usual cycle, and its launch price. The slide also gets a \u201cMore info\u201d button to its Apple Sunset page, and that page shows the slide with its shop button.</p>' +
         '<label>Extra line under the title (optional)<input type="text" data-f="line" maxlength="110" placeholder="A few words under the title" autocomplete="off"></label>' +
         '<div class="banner-suggest" data-suggest hidden>' +
           '<p class="banner-suggest-head"><span class="banner-suggest-label">Suggested line</span><span class="banner-suggest-count" data-suggest-count></span></p>' +
@@ -9210,7 +9209,8 @@
     const text = (el) => (el ? el.textContent.trim() : '');
     const live = Array.from(doc.querySelectorAll('[data-promo] [data-promo-slide]')).map((a) => {
       const img = a.querySelector('.promo-art img');
-      return [a.getAttribute('href'), text(a.querySelector('.promo-title')), text(a.querySelector('.promo-line')), img ? img.getAttribute('src') : ''].join('\n');
+      const link = a.querySelector('[data-promo-link]') || a;
+      return [link.getAttribute('href'), text(a.querySelector('.promo-title')), text(a.querySelector('.promo-line')), img ? img.getAttribute('src') : ''].join('\n');
     });
     const want = slides.map((s) => [s.url, s.title.slice(0, 90), s.line.slice(0, 110).trim(), /^https:\/\//i.test(s.image) ? s.image : ''].join('\n'));
     return live.length === want.length && live.every((v, i) => v === want[i]);

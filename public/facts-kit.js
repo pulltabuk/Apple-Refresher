@@ -4277,29 +4277,41 @@
         image: /^https:\/\//i.test(String(s.image || '')) ? s.image : '',
         line: String(s.line || '').trim().slice(0, 110),
         cta: String(s.cta || '').trim().slice(0, 24) || (own ? 'See the tracker' : 'Shop now'),
+        // A shop link about a product tracked here also gets a second
+        // button, to that product's own page.
+        more: !own && product ? '/products/' + product.slug + '/' : '',
+        slug: product ? product.slug : '',
         ad: !!s.ad,
         verdict: info.verdict,
         facts: info.facts,
       };
     });
   }
-  function bannerHtml(views) {
+  // opts.label names the banner for screen readers; opts.page marks the
+  // slimmer one a product page carries (see productPromoHtml in
+  // src/templates.js). A slide is a box with one or two links in it: the
+  // main button, whose link covers the whole slide, and "More info".
+  function bannerHtml(views, opts) {
+    const o = opts || {};
     const list = (views || []).slice(0, BANNER_MAX);
     if (!list.length) return '';
     const slides = list.map((v, i) => {
-      const facts = v.facts.map((f) => '<span class="promo-fact"><b>' + escapeHtml(f.value) + '</b> ' + escapeHtml(f.label) + '</span>').join('');
+      const facts = (v.facts || []).map((f) => '<span class="promo-fact"><b>' + escapeHtml(f.value) + '</b> ' + escapeHtml(f.label) + '</span>').join('');
       const eyebrow = (v.verdict ? '<span class="promo-verdict promo-verdict--' + v.verdict.kind + '">' + escapeHtml(v.verdict.label) + '</span>' : '<span class="promo-verdict">On sale now</span>') +
         (v.ad ? '<span class="promo-ad" title="Paid or affiliate link">Ad</span>' : '') +
         (v.host ? '<span class="promo-host">' + escapeHtml(v.host) + '</span>' : '');
-      return '<a class="promo-slide' + (i === 0 ? ' is-active' : '') + '" data-promo-slide href="' + escapeHtml(v.url) + '"' +
-        (v.own ? '' : ' target="_blank" rel="' + (v.ad ? 'sponsored ' : '') + 'noopener"') + '>' +
+      return '<div class="promo-slide' + (i === 0 ? ' is-active' : '') + '" data-promo-slide>' +
         '<span class="promo-art' + (v.image ? '' : ' promo-art--blank') + '">' + (v.image ? '<img src="' + escapeHtml(v.image) + '" alt="' + escapeHtml(v.title) + '" width="160" height="100"' + (i === 0 ? '' : ' loading="lazy"') + ' decoding="async">' : '') + '</span>' +
         '<span class="promo-body"><span class="promo-eyebrow">' + eyebrow + '</span>' +
         '<strong class="promo-title">' + escapeHtml(v.title) + '</strong>' +
         (v.line ? '<span class="promo-line">' + escapeHtml(v.line) + '</span>' : '') +
         (facts ? '<span class="promo-facts">' + facts + '</span>' : '') + '</span>' +
-        '<span class="promo-cta">' + escapeHtml(v.cta) + ' <span aria-hidden="true">\u2192</span></span>' +
-        '</a>';
+        '<span class="promo-actions">' +
+        (v.more ? '<a class="promo-more" href="' + escapeHtml(v.more) + '">More info</a>' : '') +
+        '<a class="promo-cta" data-promo-link href="' + escapeHtml(v.url) + '"' +
+        (v.own ? '' : ' target="_blank" rel="' + (v.ad ? 'sponsored ' : '') + 'noopener"') + '>' + escapeHtml(v.cta) + ' <span aria-hidden="true">\u2192</span></a>' +
+        '</span>' +
+        '</div>';
     }).join('');
     const nav = list.length > 1
       ? '<div class="promo-nav" data-promo-nav>' +
@@ -4308,7 +4320,7 @@
         '<button type="button" class="promo-arrow" data-promo-step="1" aria-label="Next"><span aria-hidden="true">\u203a</span></button>' +
         '</div>'
       : '';
-    return '<section class="promo" data-promo data-count="' + list.length + '" aria-roledescription="carousel" aria-label="Featured on sale now"><div class="promo-track">' + slides + '</div>' + nav + '</section>';
+    return '<section class="promo' + (o.page ? ' promo--page' : '') + '" data-promo data-count="' + list.length + '"' + (list.length > 1 ? ' aria-roledescription="carousel"' : '') + ' aria-label="' + escapeHtml(o.label || 'Featured on sale now') + '"><div class="promo-track">' + slides + '</div>' + nav + '</section>';
   }
 
   const FactsKit = {
