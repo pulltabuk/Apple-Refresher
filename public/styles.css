@@ -6561,3 +6561,30 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
   .facts-list .fact-card:hover { transform: none; }
   .fact-actions .fact-more-link:hover span { transform: none; }
 }
+
+/* "Show another fact": the third button, in the sunset's amber, with a
+   shuffle mark. The new fact rises into place and the lightbulb flashes. */
+.fact-actions .fact-next-btn {
+  appearance: none; flex: none; display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 10px 18px; border: 1.5px solid rgba(255, 190, 110, 0.6); border-radius: 999px; cursor: pointer;
+  background: rgba(20, 28, 58, 0.45); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  font: inherit; font-size: 14.5px; font-weight: 800; line-height: 1.2; color: var(--dusk-amber); transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.fact-actions .fact-next-btn svg { flex: none; transition: transform 0.25s ease; }
+.fact-actions .fact-next-btn:hover { border-color: var(--dusk-amber); background: rgba(255, 190, 110, 0.16); color: #fff; }
+.fact-actions .fact-next-btn:hover svg { transform: rotate(-12deg) scale(1.1); }
+.fact-actions .fact-next-btn:focus-visible { outline: 2px solid var(--dusk-amber); outline-offset: 3px; }
+.fact-actions .fact-next-btn[aria-busy="true"] { opacity: 0.6; cursor: progress; }
+@media (max-width: 700px) {
+  .fact-actions .fact-next-btn { padding: 9px 15px; font-size: 14px; }
+}
+@keyframes fact-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes bulb-flash {
+  0% { transform: scale(1); filter: brightness(1); }
+  35% { transform: scale(1.12) rotate(-6deg); filter: brightness(1.35); }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #fact-section .fact-box--fresh > .fact-kicker, #fact-section .fact-box--fresh > .fact-subject { animation: fact-in 0.3s ease both; }
+  #fact-section .fact-box--fresh > .fact-text { animation: fact-in 0.42s ease 0.05s both; }
+  #fact-section .fact-box--fresh::before { animation: bulb-flash 0.55s ease, bulb-glow 3.6s ease-in-out 0.55s infinite; }
+}
