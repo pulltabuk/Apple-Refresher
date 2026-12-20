@@ -3593,9 +3593,12 @@
   // a post for X" button, so it is revealed and wired again afterwards.
   var factBoxSection = document.getElementById('fact-box');
   var builtFactEl = factBoxSection && factBoxSection.querySelector('[data-fact-key]');
+  // Every fact the homepage can show, loaded once: for the redraw below
+  // and for "Show another fact".
+  var factPoolLoad = null;
   if (builtFactEl && window.FactsKit && window.SUPABASE_URL && window.SUPABASE_ANON_KEY) {
     var factKeyBuilt = builtFactEl.getAttribute('data-fact-key');
-    Promise.all([
+    factPoolLoad = Promise.all([
       fetchAllProductsJS(),
       fetch(window.SUPABASE_URL + '/rest/v1/facts?select=*', {
         headers: { apikey: window.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + window.SUPABASE_ANON_KEY },
@@ -3604,9 +3607,13 @@
       .then(function (results) {
         var products = results[0];
         var published = Array.isArray(results[1]) ? results[1] : [];
-        if (!Array.isArray(products) || !products.length) return;
+        if (!Array.isArray(products) || !products.length) return [];
         // Must match build.js: the same pool, so the same key finds the same fact.
-        var item = window.FactsKit.dailyFactPool(products, published).filter(function (f) { return f.key === factKeyBuilt; })[0];
+        return window.FactsKit.dailyFactPool(products, published);
+      });
+    factPoolLoad
+      .then(function (pool) {
+        var item = pool.filter(function (f) { return f.key === factKeyBuilt; })[0];
         if (!item) return;
         // Nothing to do when the wording is unchanged: redrawing would
         // only hide and re-show its admin button, moving the page twice.
@@ -3626,6 +3633,53 @@
         wireTweetButtons(factBoxSection.querySelectorAll('.tweet-btn'));
       })
       .catch(function () {});
+  }
+
+  // "Show another fact": a different fact from the same pool, drawn where
+  // the day's fact stands. None is repeated until every one has been
+  // seen, and a fact held for a later day stays out. The button keeps
+  // its place on the screen (facts differ in length), so it can be
+  // pressed again without chasing it. Without the live data the button
+  // goes to the Facts page.
+  if (factBoxSection) {
+    var factsSeen = builtFactEl ? [builtFactEl.getAttribute('data-fact-key')] : [];
+    var factSwapBusy = false;
+    factBoxSection.addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('[data-fact-next]') : null;
+      if (!btn) return;
+      if (!factPoolLoad) { window.location.href = '/facts/'; return; }
+      if (factSwapBusy) return;
+      factSwapBusy = true;
+      btn.setAttribute('aria-busy', 'true');
+      factPoolLoad.then(function (pool) {
+        var today = new Date().toISOString().slice(0, 10);
+        var showing = factBoxSection.querySelector('[data-fact-key]');
+        var showingKey = showing ? showing.getAttribute('data-fact-key') : '';
+        var open = pool.filter(function (f) { return !(f.pin && f.pin > today) && f.key !== showingKey; });
+        if (!open.length) { window.location.href = '/facts/'; return; }
+        var unseen = open.filter(function (f) { return factsSeen.indexOf(f.key) === -1; });
+        if (!unseen.length) { factsSeen = [showingKey]; unseen = open; }
+        var item = unseen[Math.floor(Math.random() * unseen.length)];
+        factsSeen.push(item.key);
+        var before = btn.getBoundingClientRect().top;
+        var hadFocus = document.activeElement === btn;
+        factBoxSection.setAttribute('aria-live', 'polite');
+        factBoxSection.innerHTML = window.FactsKit.dailyFactBoxHtml(item, sanitizeRichTextJS, { kicker: 'Another fact' });
+        // Restart the entrance (see .fact-box--fresh in styles.css).
+        factBoxSection.classList.remove('fact-box--fresh');
+        void factBoxSection.offsetWidth;
+        factBoxSection.classList.add('fact-box--fresh');
+        var next = factBoxSection.querySelector('[data-fact-next]');
+        if (next) {
+          var moved = next.getBoundingClientRect().top - before;
+          if (Math.abs(moved) >= 1) window.scrollBy(0, moved);
+          if (hadFocus) { try { next.focus({ preventScroll: true }); } catch (err) { next.focus(); } }
+        }
+        revealAdminEditLinks(factBoxSection.querySelectorAll('.admin-edit-link'));
+        wireTweetButtons(factBoxSection.querySelectorAll('.tweet-btn'));
+        factSwapBusy = false;
+      }).catch(function () { window.location.href = '/facts/'; });
+    });
   }
 
   var galleryStripSection = document.getElementById('gallery-strip');

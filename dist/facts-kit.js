@@ -3444,8 +3444,11 @@
 
   // The box's contents. sanitize is the page's own rich-text cleaner
   // (sanitizeRichText in the build, sanitizeRichTextJS in the browser).
-  function dailyFactBoxHtml(item, sanitize) {
+  // opts.kicker: the words over the fact ("Fact of the day" unless the
+  // reader asked for another one).
+  function dailyFactBoxHtml(item, sanitize, opts) {
     if (!item) return '';
+    const kicker = (opts && opts.kicker) || 'Fact of the day';
     const href = item.slug ? '/products/' + encodeURIComponent(item.slug) + '/' : '/facts/';
     const body = item.html ? sanitize(item.html) : escapeHtml(item.plain);
     // A product's own fact names its product above it, so it makes sense
@@ -3455,11 +3458,14 @@
       : '';
     // The links sit together as a row of buttons under the fact (the
     // first is the main one: see .fact-actions in styles.css).
-    return '<p class="fact-label">Did you know?</p><p class="fact-kicker">Fact of the day</p>' + subject +
+    return '<p class="fact-label">Did you know?</p><p class="fact-kicker">' + escapeHtml(kicker) + '</p>' + subject +
       '<div class="fact-text" data-fact-key="' + escapeHtml(item.key) + '" data-fact-href="' + href + '" data-fact-name="' + escapeHtml(item.name) + '" data-fact-post="' + escapeHtml(item.post || item.plain) + '">' + body + '</div>' +
       '<div class="fact-actions">' +
       (item.slug ? '<a href="' + href + '" class="fact-more-link fact-related-link">More on the ' + escapeHtml(item.name) + ' <span aria-hidden="true">&rarr;</span></a>' : '') +
       '<a href="/facts/" class="fact-more-link">More facts <span aria-hidden="true">&rarr;</span></a>' +
+      // Swaps in a different fact where it stands (app.js); without the
+      // live data it goes to the Facts page instead.
+      '<button type="button" class="fact-next-btn" data-fact-next><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="m4 4 5 5"/></svg>Show another fact</button>' +
       '<button type="button" class="admin-edit-link tweet-btn fact-tweet-btn" style="display:none;" data-admin-label="Draft a post for X"></button>' +
       '</div>';
   }
