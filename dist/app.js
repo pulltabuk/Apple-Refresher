@@ -4151,6 +4151,31 @@
   var factsListSection = document.getElementById('facts-list');
   var factsSearch = document.getElementById('facts-search');
 
+  // Every tile on the Facts page one size. Within a month the rows
+  // already share a height (styles.css); this carries the tallest tile
+  // across every month on show, as --fact-tile-h. Today's fact, the
+  // wide card at the top, keeps its own height.
+  function evenFactTilesJS() {
+    if (!factsListSection) return;
+    factsListSection.style.removeProperty('--fact-tile-h');
+    var tallest = 0;
+    factsListSection.querySelectorAll('.fact-card:not(.fact-card--today)').forEach(function (cardEl) {
+      var h = cardEl.getBoundingClientRect().height;
+      if (h > tallest) tallest = h;
+    });
+    if (tallest > 0) factsListSection.style.setProperty('--fact-tile-h', Math.ceil(tallest) + 'px');
+  }
+  if (factsListSection) {
+    evenFactTilesJS();
+    var factTilesTimer = null;
+    window.addEventListener('resize', function () {
+      clearTimeout(factTilesTimer);
+      factTilesTimer = setTimeout(evenFactTilesJS, 120);
+    });
+    window.addEventListener('load', evenFactTilesJS);
+    if (document.fonts && document.fonts.ready && document.fonts.ready.then) document.fonts.ready.then(evenFactTilesJS);
+  }
+
   // One search for every month: hides facts that don't match, then any
   // month, year or "More facts" left empty.
   function applyFactsSearchJS() {
@@ -4173,6 +4198,7 @@
     });
     var none = document.getElementById('facts-no-results');
     if (none) none.hidden = !query || shown > 0;
+    evenFactTilesJS();
   }
   if (factsSearch) factsSearch.addEventListener('input', applyFactsSearchJS);
   if (factsListSection && window.FactsKit && window.SUPABASE_URL && window.SUPABASE_ANON_KEY) {
