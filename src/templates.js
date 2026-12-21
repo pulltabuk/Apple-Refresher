@@ -592,9 +592,22 @@ function timelineGapText(earlier, later) {
   return `${lifespanText(earlier, later)} later`;
 }
 
-function verticalTimelineHtml(product, allProducts) {
+function verticalTimelineHtml(product, allProducts, ownSlug) {
   const points = categoryTimelinePoints(product, allProducts);
   if (!points.length) return '';
+
+  // Each product named on the timeline links to its own page, except on
+  // that product's page (ownSlug), where the name stays plain text.
+  // Must match verticalTimelineHtmlJS() in public/app.js.
+  const slugByName = new Map();
+  (allProducts || []).forEach((p) => { if (p && p.slug && p.name && !slugByName.has(p.name)) slugByName.set(p.name, p.slug); });
+  const entryName = (e) => {
+    const text = escapeHtml(e.displayName || e.productName);
+    const slug = slugByName.get(e.productName);
+    return slug && slug !== ownSlug
+      ? `<a class="tl-entry-name tl-entry-link" href="/products/${slug}/">${text}</a>`
+      : `<span class="tl-entry-name">${text}</span>`;
+  };
 
   const byDate = new Map();
   points.forEach((pt) => {
@@ -645,7 +658,7 @@ function verticalTimelineHtml(product, allProducts) {
       // An update: the release it changed, what kind, and what.
       if (e.type === 'update') {
         return `<p class="tl-entry tl-entry--update">
-        <span class="tl-entry-name">${escapeHtml(e.displayName || e.productName)}</span>
+        ${entryName(e)}
         <span class="tl-entry-tags"><span class="tl-entry-type tl-entry-type--update${e.kind === 'dropped' ? ' tl-entry-type--update-dropped' : ''}">${updateKindLabel(e)}</span>${e.endOfLine ? '<span class="tl-entry-type tl-entry-type--end">End of the line</span>' : ''}</span>
       </p>${e.note ? `<p class="tl-update-note">${escapeHtml(e.note)}</p>` : ''}`;
       }
@@ -658,7 +671,7 @@ function verticalTimelineHtml(product, allProducts) {
         e.endOfLine ? '<span class="tl-entry-type tl-entry-type--end">End of the line</span>' : '',
       ].filter(Boolean).join('');
       return `<p class="tl-entry">
-        <span class="tl-entry-name">${escapeHtml(e.displayName || e.productName)}</span>
+        ${entryName(e)}
         ${tags ? `<span class="tl-entry-tags">${tags}</span>` : ''}
       </p>`;
     }).join('');
@@ -3943,7 +3956,7 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
   const allProducts = productsBySlug ? Object.values(productsBySlug) : [product];
   const cycle = heroCycle(product, status, sortedDates, allProducts);
   const timelinePoints = categoryTimelinePoints(product, allProducts);
-  const timelineHtml = verticalTimelineHtml(product, allProducts);
+  const timelineHtml = verticalTimelineHtml(product, allProducts, product.slug);
   // When the timeline above already lists exactly this product's own
   // dates, a Generations table underneath is the same data twice, unless
   // it carries announced dates the timeline doesn't show.

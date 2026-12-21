@@ -6742,3 +6742,8 @@ details.banner-slot[open] .banner-slot-toggle { transform: rotate(-135deg); marg
 }
 .product-list .prow-status--aging { background: #fdecc8; color: #6b4708; }
 .product-list .prow-status--overdue { background: #fbdcd2; color: #6e2410; }
+
+/* Timeline names link to the product's page: same ink as plain names,
+   with a soft underline that turns burnt orange on hover. */
+.tl-entry-link { color: inherit; text-decoration: underline; text-decoration-color: #e3b48e; text-decoration-thickness: 1.5px; text-underline-offset: 3px; transition: color 0.15s ease, text-decoration-color 0.15s ease; }
+.tl-entry-link:hover, .tl-entry-link:focus-visible { color: var(--accent-dark); text-decoration-color: var(--accent); }

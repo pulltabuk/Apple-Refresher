@@ -411,7 +411,18 @@
   }
 
   // Mirrors verticalTimelineHtml in src/templates.js.
-  function verticalTimelineHtmlJS(product, allProducts) {
+  function verticalTimelineHtmlJS(product, allProducts, ownSlug) {
+    // Must match verticalTimelineHtml() in src/templates.js: each product
+    // named links to its own page, except on that product's own page.
+    var slugByName = {};
+    (allProducts || []).forEach(function (p) { if (p && p.slug && p.name && !Object.prototype.hasOwnProperty.call(slugByName, p.name)) slugByName[p.name] = p.slug; });
+    var entryNameJS = function (e) {
+      var text = escapeHtmlJS(e.displayName || e.productName);
+      var slug = Object.prototype.hasOwnProperty.call(slugByName, e.productName) ? slugByName[e.productName] : '';
+      return slug && slug !== ownSlug
+        ? '<a class="tl-entry-name tl-entry-link" href="/products/' + slug + '/">' + text + '</a>'
+        : '<span class="tl-entry-name">' + text + '</span>';
+    };
     var points = categoryTimelinePointsJS(product, allProducts);
     if (!points.length) return '';
     var byDate = {};
@@ -451,12 +462,12 @@
       });
       var lines = ordered.map(function (e) {
         if (e.type === 'update') {
-          return '<p class="tl-entry tl-entry--update"><span class="tl-entry-name">' + escapeHtmlJS(e.displayName || e.productName) + '</span>' +
+          return '<p class="tl-entry tl-entry--update">' + entryNameJS(e) +
             '<span class="tl-entry-tags"><span class="tl-entry-type tl-entry-type--update' + (e.kind === 'dropped' ? ' tl-entry-type--update-dropped' : '') + '">' + updateKindLabelJS(e) + '</span>' +
             (e.endOfLine ? '<span class="tl-entry-type tl-entry-type--end">End of the line</span>' : '') + '</span></p>' +
             (e.note ? '<p class="tl-update-note">' + escapeHtmlJS(e.note) + '</p>' : '');
         }
-        return '<p class="tl-entry"><span class="tl-entry-name">' + escapeHtmlJS(e.displayName || e.productName) + '</span>' +
+        return '<p class="tl-entry">' + entryNameJS(e) +
           (function () {
             // Must stay in step with src/templates.js.
             var tags = '<span class="tl-entry-type tl-entry-type--' + e.type + '">' +
@@ -1845,7 +1856,7 @@
 
     var allProducts = productsBySlug ? Object.keys(productsBySlug).map(function (k) { return productsBySlug[k]; }) : [product];
     var timelinePoints = categoryTimelinePointsJS(product, allProducts);
-    var releaseHistorySection = timelinePoints.length ? '<h2 class="tone-h">' + releaseHistoryHeadingJS(product.timeline_name || product.category) + '</h2>' + verticalTimelineHtmlJS(product, allProducts) : '';
+    var releaseHistorySection = timelinePoints.length ? '<h2 class="tone-h">' + releaseHistoryHeadingJS(product.timeline_name || product.category) + '</h2>' + verticalTimelineHtmlJS(product, allProducts, product.slug) : '';
     // Must match productPage() in src/templates.js.
     var seo = window.SeoKit ? window.SeoKit.product(productSeoFactsJS(product, status, productsBySlug, {
       launch: launch, latest: latest, endOfLine: endOfLine, announced: newestInfo.announced, hasTimeline: timelinePoints.length > 0
