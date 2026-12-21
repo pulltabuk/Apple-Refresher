@@ -6654,3 +6654,27 @@ details.banner-slot[open] .banner-slot-toggle { transform: rotate(-135deg); marg
   .banner-slot-head { gap: 9px; padding: 10px 12px; }
   .banner-slot-body { padding: 2px 12px 14px; }
 }
+
+/* Phones: every featured tile is the same size. A discontinued one keeps
+   to the same two rows as the others: its "Discontinued" tag sits at the
+   end of the label row (not on a row of its own), its figure stays on one
+   line, and its caption is just "days on sale" (the dates are in the
+   tag and on its page). A name runs to two lines at most. */
+@media (max-width: 700px) {
+  .hx-featured .hero-stack-cards .card--featured .card-link { grid-template-areas: "role role" "name count"; }
+  .hx-featured .hero-stack-cards .card--featured .card-link > .card-featured-role { min-height: 24px; white-space: nowrap; justify-self: start; }
+  .hx-featured .hero-stack-cards .card--featured .card-featured-gone { grid-area: role; justify-self: end; align-self: center; margin: 0; padding: 2px 9px 2px 6px; gap: 4px; font-size: 11px; line-height: 1.3; white-space: nowrap; }
+  .hx-featured .hero-stack-cards .card--featured .card-featured-gone svg { width: 12px; height: 12px; }
+  .hx-featured .hero-stack-cards .card--featured .card-name-row { min-height: 46px; }
+  .hx-featured .hero-stack-cards .card--featured .card-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .hx-featured .hero-stack-cards .card--featured .card-featured-count:not(.card-featured-count--upcoming) { max-width: none; }
+  .hx-featured .hero-stack-cards .card--featured .card-featured-count-number { line-height: 30px; white-space: nowrap; }
+  .hx-featured .hero-stack-cards .card--featured .card-featured-count-number--words { font-size: clamp(14.5px, 4.6vw, 18px); }
+  .hx-featured .hero-stack-cards .card--featured .card-featured-count-suffix { white-space: nowrap; }
+  .hx-featured .hero-stack-cards .card--featured :is(.card-featured-count-comma, .card-featured-count-dates) { display: none; }
+}
+@media (max-width: 360px) {
+  .hx-featured .hero-stack-cards .card--featured .card-name { font-size: 15.5px; }
+  .hx-featured .hero-stack-cards .card--featured .card-featured-gone { font-size: 10.5px; padding-right: 7px; }
+  .hx-featured .hero-stack-cards .card--featured .card-link > .card-featured-role { font-size: 11.5px; letter-spacing: 0.06em; }
+}
