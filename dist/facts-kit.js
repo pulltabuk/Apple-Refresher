@@ -4102,13 +4102,15 @@
     return tiles;
   }
 
-  // --- Buy or wait ------------------------------------------------------
-  // The site's one-word-or-two answer for a product on sale, from how far
-  // it is through its usual refresh cycle (the same thirds the coloured
-  // statuses use: see computeStatus() in src/status.js).
+  // --- Where a product is in its cycle, for the banner ------------------
+  // A word or two for a product on sale, from how far it is through its
+  // usual refresh cycle (the same thirds the coloured statuses use: see
+  // computeStatus() in src/status.js). Mid-cycle says only "On sale
+  // now": "Buy now" beside a shop button reads as an affiliate pitch,
+  // which these links are not.
   const BUY_VERDICTS = {
     fresh: { kind: 'fresh', label: 'Fresh release' },
-    aging: { kind: 'aging', label: 'Buy now' },
+    aging: { kind: 'aging', label: 'On sale now' },
     overdue: { kind: 'overdue', label: 'Consider waiting' },
   };
   function buyVerdict(status) { return BUY_VERDICTS[status] || null; }
@@ -4129,13 +4131,14 @@
     return list.filter((s) => s && typeof s === 'object' && /^https:\/\//i.test(String(s.url || '')) && String(s.title || '').trim()).slice(0, BANNER_LIMIT);
   }
   // The three for the home page: pinned banners first (three at most, in
-  // their saved order), then the others, shuffled when rand is given
-  // (Math.random). Keep in step with BANNER_PICK_SCRIPT below.
+  // their saved order), then the others: shuffled when rand is given
+  // (Math.random) and there are more than three to choose from, else in
+  // their saved order. Keep in step with BANNER_PICK_SCRIPT below.
   function bannerPick(views, rand) {
     const list = (views || []).slice();
     const pinned = list.filter((v) => v.pin).slice(0, BANNER_MAX);
     const rest = list.filter((v) => pinned.indexOf(v) === -1);
-    if (rand) {
+    if (rand && list.length > BANNER_MAX) {
       for (let i = rest.length - 1; i > 0; i--) {
         const j = Math.floor(rand() * (i + 1));
         const t = rest[i]; rest[i] = rest[j]; rest[j] = t;

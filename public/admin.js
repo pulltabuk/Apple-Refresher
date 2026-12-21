@@ -9197,7 +9197,7 @@
         '<p class="admin-hint banner-slot-note" data-note role="status"></p>' +
         '<label>Title<input type="text" data-f="title" maxlength="90" autocomplete="off"></label>' +
         '<label>Apple Sunset product<select data-f="slug"></select></label>' +
-        '<p class="admin-hint">Only products on sale now are listed. Its tracking facts go on the banner: buy or wait, days since release and its launch price. The banner also gets a \u201cMore info\u201d button to its Apple Sunset page, and that page shows the banner with its shop button.</p>' +
+        '<p class="admin-hint">Only products on sale now are listed. Its tracking facts go on the banner: whether it is a fresh release or due a refresh, days since release and its launch price. The banner also gets a \u201cMore info\u201d button to its Apple Sunset page, and that page shows the banner with its shop button.</p>' +
         '<label>Extra line under the title (optional)<input type="text" data-f="line" maxlength="110" placeholder="A few words under the title" autocomplete="off"></label>' +
         '<div class="banner-suggest" data-suggest hidden>' +
           '<p class="banner-suggest-head"><span class="banner-suggest-label">Suggested line</span><span class="banner-suggest-count" data-suggest-count></span></p>' +
