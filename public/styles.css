@@ -6678,3 +6678,67 @@ details.banner-slot[open] .banner-slot-toggle { transform: rotate(-135deg); marg
   .hx-featured .hero-stack-cards .card--featured .card-featured-gone { font-size: 10.5px; padding-right: 7px; }
   .hx-featured .hero-stack-cards .card--featured .card-link > .card-featured-role { font-size: 11.5px; letter-spacing: 0.06em; }
 }
+
+/* Product rows as separate tiles (family pages, All products,
+   Discontinued, "More in" lists): each product is its own tile with a
+   clear edge, a soft shadow and a gap around it, so a long list reads
+   as individual products. A tile takes the colour of its state (green
+   recently updated, amber getting on, red overdue, burnt orange for a
+   product with one release, grey discontinued) on its left edge, in
+   its icon tile and as a faint wash behind the name. */
+.league-row:has(.badge--aging) { --row-edge: #e39a1c; --row-tile: #fdecc8; --row-ink: #6b4708; }
+.league-row:has(.badge--overdue) { --row-edge: #c8432f; --row-tile: #fbdcd2; --row-ink: #6e2410; }
+.league-table { border-spacing: 0 12px; }
+.league-name-link .placeholder-icon { padding: 12px; border-radius: 14px; }
+.league-name-link .league-name-words > span { font-size: 18px; font-weight: 800; letter-spacing: -0.012em; }
+@media (min-width: 641px) {
+  .league-table tbody tr { filter: drop-shadow(0 1px 1px rgba(30, 20, 10, 0.05)) drop-shadow(0 5px 9px rgba(30, 20, 10, 0.07)); }
+  .league-table tbody tr:hover { filter: drop-shadow(0 10px 18px rgba(20, 33, 61, 0.16)); }
+  .league-table td { border-top-color: var(--card-line); border-bottom-color: var(--card-line); }
+  .league-table td:first-child { border-left-color: var(--card-line); box-shadow: inset 6px 0 0 var(--row-edge); }
+  .league-table td:last-child { border-right-color: var(--card-line); }
+  .league-table .league-row:not(.league-row--end) td.league-rank, .league-table tbody .league-row:not(.league-row--end):hover td.league-rank { background-color: color-mix(in srgb, var(--row-tile) 60%, #fff); }
+  .league-table .league-row:not(.league-row--end) td.league-name { background-image: linear-gradient(90deg, color-mix(in srgb, var(--row-tile) 60%, #fff), rgba(255, 255, 255, 0) 78%); }
+}
+@media (max-width: 640px) {
+  .league-row { margin-bottom: 12px; border-color: var(--card-line); }
+  .league-row:not(.league-row--end) { background: linear-gradient(90deg, color-mix(in srgb, var(--row-tile) 60%, #fff), #fff 62%); box-shadow: inset 6px 0 0 var(--row-edge), 0 1px 2px rgba(30, 20, 10, 0.05), 0 6px 14px -8px rgba(30, 20, 10, 0.18); }
+  .league-name-link .placeholder-icon { padding: 9px; }
+  .league-name-link .league-name-words > span { font-size: 17px; }
+}
+
+.card-grid.product-list { gap: 10px; border-top: 0; }
+.product-list > .card { --row-edge: #c2540c; --row-tile: #fbe2cd; --row-ink: #7a2f08; position: relative; overflow: hidden; border: 1px solid var(--card-line); border-radius: 16px; background: linear-gradient(90deg, color-mix(in srgb, var(--row-tile) 60%, #fff), #fff 48%); box-shadow: inset 6px 0 0 var(--row-edge), 0 1px 2px rgba(30, 20, 10, 0.05), 0 6px 14px -8px rgba(30, 20, 10, 0.16); transition: transform 0.15s ease, box-shadow 0.2s ease, border-color 0.15s ease; }
+.product-list > .card:has(.prow-status--fresh), .product-list > .card:has(.prow-status--upcoming) { --row-edge: #3d8a1a; --row-tile: #e3f1d6; --row-ink: #23490f; }
+.product-list > .card:has(.prow-status--aging) { --row-edge: #e39a1c; --row-tile: #fdecc8; --row-ink: #6b4708; }
+.product-list > .card:has(.prow-status--overdue) { --row-edge: #c8432f; --row-tile: #fbdcd2; --row-ink: #6e2410; }
+.product-list > .card.card--discontinued { --row-edge: #bdb9ae; --row-tile: #efede7; --row-ink: #4a4741; }
+.product-list > .card:hover { background: linear-gradient(90deg, color-mix(in srgb, var(--row-tile) 78%, #fff), #fff 56%); border-color: #e0b48f; transform: translateY(-2px); box-shadow: inset 6px 0 0 var(--row-edge), 0 14px 26px -14px rgba(20, 33, 61, 0.34); }
+.card-grid.product-list .card .prow { grid-template-columns: 52px minmax(0, 1fr) 150px 150px 12px; gap: 4px 18px; padding: 14px 18px 14px 24px; }
+.card-grid.product-list .card .prow::after { content: "\203A"; grid-column: 5; grid-row: 1; align-self: center; color: #b9b5ab; font-size: 24px; line-height: 1; transition: transform 0.15s ease, color 0.15s ease; }
+.product-list > .card:hover .prow::after { color: var(--accent); transform: translateX(3px); }
+.product-list .prow-icon { width: 52px; height: 52px; border-radius: 14px; background: var(--row-tile); color: var(--row-ink); }
+.product-list .prow-icon:has(img) { background: #fff; box-shadow: inset 0 0 0 1px var(--card-line); }
+.product-list .prow .card-name { font-size: 17.5px; font-weight: 800; letter-spacing: -0.012em; }
+.product-list .prow-meta { font-size: 13.5px; }
+.product-list .prow-bar { background: rgba(60, 40, 20, 0.09); }
+.product-list .prow-num { font-size: 28px; letter-spacing: -0.02em; }
+.product-list .prow-num--date { font-size: 17px; letter-spacing: 0; }
+.product-list > .card.card--discontinued .prow-num { font-size: 22px; }
+@media (max-width: 700px) {
+  .card-grid.product-list { gap: 10px; }
+  .card-grid.product-list .card .prow { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 2px 12px; padding: 13px 14px 13px 18px; }
+  .card-grid.product-list .card .prow::after { display: none; }
+  .product-list .prow-icon { width: 44px; height: 44px; border-radius: 12px; margin-top: 0; }
+  .product-list .prow .card-name { font-size: 16px; }
+  .product-list .prow-meta { font-size: 12.5px; }
+  .product-list .prow-num { font-size: 23px; }
+  .product-list .prow-num--date { font-size: 14px; }
+  .product-list > .card.card--discontinued .prow-num { font-size: 19px; }
+  .product-list > .card:hover { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .product-list > .card, .product-list > .card:hover { transition: none; transform: none; }
+}
+.product-list .prow-status--aging { background: #fdecc8; color: #6b4708; }
+.product-list .prow-status--overdue { background: #fbdcd2; color: #6e2410; }
