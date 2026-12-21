@@ -413,14 +413,15 @@
   // Mirrors verticalTimelineHtml in src/templates.js.
   function verticalTimelineHtmlJS(product, allProducts, ownSlug) {
     // Must match verticalTimelineHtml() in src/templates.js: each product
-    // named links to its own page, except on that product's own page.
+    // named links to its own page; on that product's own page the name
+    // jumps back to the top.
     var slugByName = {};
     (allProducts || []).forEach(function (p) { if (p && p.slug && p.name && !Object.prototype.hasOwnProperty.call(slugByName, p.name)) slugByName[p.name] = p.slug; });
     var entryNameJS = function (e) {
       var text = escapeHtmlJS(e.displayName || e.productName);
       var slug = Object.prototype.hasOwnProperty.call(slugByName, e.productName) ? slugByName[e.productName] : '';
-      return slug && slug !== ownSlug
-        ? '<a class="tl-entry-name tl-entry-link" href="/products/' + slug + '/">' + text + '</a>'
+      return slug
+        ? '<a class="tl-entry-name tl-entry-link" href="' + (slug === ownSlug ? '#top' : '/products/' + slug + '/') + '">' + text + '</a>'
         : '<span class="tl-entry-name">' + text + '</span>';
     };
     var points = categoryTimelinePointsJS(product, allProducts);

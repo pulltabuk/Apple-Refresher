@@ -596,16 +596,16 @@ function verticalTimelineHtml(product, allProducts, ownSlug) {
   const points = categoryTimelinePoints(product, allProducts);
   if (!points.length) return '';
 
-  // Each product named on the timeline links to its own page, except on
-  // that product's page (ownSlug), where the name stays plain text.
+  // Each product named on the timeline links to its own page. On that
+  // product's own page (ownSlug) the name jumps back to the top instead.
   // Must match verticalTimelineHtmlJS() in public/app.js.
   const slugByName = new Map();
   (allProducts || []).forEach((p) => { if (p && p.slug && p.name && !slugByName.has(p.name)) slugByName.set(p.name, p.slug); });
   const entryName = (e) => {
     const text = escapeHtml(e.displayName || e.productName);
     const slug = slugByName.get(e.productName);
-    return slug && slug !== ownSlug
-      ? `<a class="tl-entry-name tl-entry-link" href="/products/${slug}/">${text}</a>`
+    return slug
+      ? `<a class="tl-entry-name tl-entry-link" href="${slug === ownSlug ? '#top' : `/products/${slug}/`}">${text}</a>`
       : `<span class="tl-entry-name">${text}</span>`;
   };
 
