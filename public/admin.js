@@ -9210,7 +9210,7 @@
           '</p>' +
         '</div>' +
         '<div class="banner-slot-row">' +
-          '<label>Button text<input type="text" data-f="cta" maxlength="24" placeholder="Shop now" autocomplete="off"></label>' +
+          '<label>Button text<input type="text" data-f="cta" maxlength="24" placeholder="View at Apple" autocomplete="off"></label>' +
           '<label class="banner-check"><input type="checkbox" data-f="ad"> Paid or affiliate link (shows a small \u201cAd\u201d tag)</label>' +
         '</div>' +
         '<label class="banner-check banner-check--pin"><input type="checkbox" data-f="pin"> Pin to the home page: always one of the three showing</label>' +
