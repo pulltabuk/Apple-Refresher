@@ -4341,7 +4341,11 @@
         title: String(s.title).trim().slice(0, 90),
         image: /^https:\/\//i.test(String(s.image || '')) ? s.image : '',
         line: bannerLineFor(s, product, bySlug, products, nowMs),
-        cta: String(s.cta || '').trim().slice(0, 24) || (own ? 'See the tracker' : 'Shop now'),
+        // The button says where it goes ("View at Apple"), not "Shop now":
+        // these are plain links, and a sales pitch reads as an affiliate one.
+        cta: String(s.cta || '').trim().slice(0, 24) || (own ? 'See the tracker'
+          : /(^|\.)apple\.com$/.test(host) ? 'View at Apple'
+          : host && host.length <= 16 ? 'View at ' + host : 'View in store'),
         // A shop link about a product tracked here also gets a second
         // button, to that product's own page.
         more: !own && product ? '/products/' + product.slug + '/' : '',
@@ -4356,7 +4360,7 @@
   // opts.label names the banner for screen readers; opts.page marks the
   // slimmer one a product page carries (see productPromoHtml in
   // src/templates.js). A slide is a box with one or two links in it, the
-  // "Shop now" button and "More info": only those are clickable.
+  // "View at Apple" button and "More info": only those are clickable.
   // opts.pool: every banner there is, when the three given were picked
   // from more (the home page). They ride along in a <template>, and
   // BANNER_PICK_SCRIPT picks a fresh three from it on each visit.
