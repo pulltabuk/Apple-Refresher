@@ -532,8 +532,10 @@ async function main() {
   products.forEach((p) => { categoryTally[p.category] = (categoryTally[p.category] || 0) + 1; });
   const categoryLinks = Object.keys(categoryTally).sort((a, b) => a.localeCompare(b)).map((c) => ({ category: c, count: categoryTally[c] }));
 
-  // A handful of random gallery photos for the homepage strip.
-  const galleryPicks = pickRandom(galleryPhotos, 10);
+  // The ten most recently uploaded albums for the homepage strip
+  // (galleryPhotos is loaded newest upload first). Must match the
+  // gallery strip refresh in public/app.js.
+  const galleryPicks = galleryPhotos.slice().sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))).slice(0, 10);
 
   const pageContent = await loadPageContent();
   const opts = { siteUrl: SITE_URL, supabaseUrl: SUPABASE_URL, supabaseAnonKey: SUPABASE_ANON_KEY };
