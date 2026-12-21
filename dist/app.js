@@ -3153,17 +3153,7 @@
   wireWaitButtons(document.querySelectorAll('.wait-btn'));
 
   // --- Live refresh: homepage hero (3 random cards, one featured) and
-  // the random gallery strip. Re-randomised on every page load.
-
-  function pickRandomJS(arr, n) {
-    var copy = arr.slice();
-    var picked = [];
-    while (picked.length < n && copy.length) {
-      var idx = Math.floor(Math.random() * copy.length);
-      picked.push(copy.splice(idx, 1)[0]);
-    }
-    return picked;
-  }
+  // the gallery strip (the ten newest albums).
 
   // Must match the cycle bar in featuredCardHtml() in src/templates.js.
   // Must match the one-release panel in featuredCardHtml().
@@ -3648,12 +3638,13 @@
       .then(function (res) { return res.json(); })
       .then(function (photos) {
         if (!Array.isArray(photos) || !photos.length) return;
-        // Keep the built random picks when they all still exist, so the
-        // strip doesn't reshuffle a moment after the page appears.
-        var live = photos.map(function (ph) { return '/gallery/' + galleryPhotoSlugJS(ph) + '/'; });
+        // The ten most recently uploaded albums, newest first. Must match
+        // galleryPicks in build.js. Left alone when the built strip
+        // already shows exactly these, so nothing redraws needlessly.
+        var picks = photos.slice().sort(function (a, b) { return String(b.created_at || '').localeCompare(String(a.created_at || '')); }).slice(0, 10);
+        var live = picks.map(function (ph) { return '/gallery/' + galleryPhotoSlugJS(ph) + '/'; });
         var built = Array.prototype.map.call(galleryStripSection.querySelectorAll('a.gallery-strip-item'), function (a) { return a.getAttribute('href'); });
-        if (built.length && built.length === Math.min(10, photos.length) && built.every(function (h) { return live.indexOf(h) !== -1; })) return;
-        var picks = pickRandomJS(photos, 10);
+        if (built.length === live.length && built.every(function (h, i) { return h === live[i]; })) return;
         keepPlaceJS(function () { galleryStripSection.innerHTML = picks.map(galleryStripItemHtmlJS).join(''); });
       })
       .catch(function () {});
