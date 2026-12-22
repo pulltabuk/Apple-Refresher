@@ -5886,10 +5886,6 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
 .live-tile-pair a + a { padding-left: 10px; border-left: 1px solid rgba(255, 255, 255, 0.24); }
 .live-tile-pair span { font-size: 10px; letter-spacing: 0.02em; }
 .live-tile :is(.live-tile-total, .live-tile-pair a):hover span { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
-/* How much of everything tracked is still on sale. */
-.live-tile-split { display: block; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.22); overflow: hidden; }
-.live-tile-split::before { content: ""; display: block; width: var(--on, 0%); height: 100%; border-radius: inherit; background: linear-gradient(90deg, #fff 0%, #ffe3a6 100%); animation: live-split 1.3s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-@keyframes live-split { from { width: 0; } }
 .live-tile-latest {
   display: flex; flex-direction: column; gap: 2px; margin-top: auto; padding: 11px 12px 12px; border-radius: 10px;
   background: rgba(34, 12, 34, 0.42); border: 1px solid rgba(255, 255, 255, 0.2);
@@ -5905,16 +5901,16 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
 .live-tile-go { display: inline-block; margin-left: 2px; transition: transform 0.15s ease; }
 .live-tile-latest:hover .live-tile-go { transform: translateX(3px); }
 /* A tile drawn again by the live data has made its entrance already. */
-.hx-featured[data-redrawn] .live-tile-sun, .hx-featured[data-redrawn] .live-tile-split::before { animation: none; }
+.hx-featured[data-redrawn] .live-tile-sun { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .live-tile, .live-tile-go { transition: none; }
   .live-tile:hover { transform: none; }
-  .live-tile-sun, .live-tile-split::before, .live-tile .site-stats-dot { animation: none; }
+  .live-tile-sun, .live-tile .site-stats-dot { animation: none; }
 }
 /* Tablets (two by two) and phones (one under another): the three
    figures side by side, so the tile stays short. */
 @media (max-width: 960px) {
-  .live-tile { display: grid; grid-template-columns: 1.25fr 1fr 1fr; grid-template-areas: "head head head" "total sale gone" "split split split" "latest latest latest"; align-items: end; gap: 12px 14px; padding: 16px; }
+  .live-tile { display: grid; grid-template-columns: 1.25fr 1fr 1fr; grid-template-areas: "head head head" "total sale gone" "latest latest latest"; align-items: end; gap: 12px 14px; padding: 16px; }
   .live-tile-head { grid-area: head; }
   .live-tile-total { grid-area: total; }
   .live-tile-total strong { font-size: 46px; }
@@ -5922,7 +5918,6 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
   .live-tile-pair a { padding-left: 12px; border-left: 1px solid rgba(255, 255, 255, 0.24); }
   .live-tile-pair a:first-child { grid-area: sale; }
   .live-tile-pair a:last-child { grid-area: gone; }
-  .live-tile-split { grid-area: split; }
   .live-tile-latest { grid-area: latest; margin-top: 0; }
   .live-tile:hover { transform: none; }
 }

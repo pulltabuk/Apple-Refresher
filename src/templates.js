@@ -2836,9 +2836,6 @@ function liveBarLatestHtml(latest, days) {
 }
 function siteStatsHtml(s) {
   if (!s || !s.total) return '';
-  // How much of everything tracked is still on sale, for the line under
-  // the figures (at least a sliver, so a small share still shows).
-  const share = s.onSale ? Math.max(3, Math.round((s.onSale / s.total) * 100)) : 0;
   return `<nav class="live-tile" id="site-stats" aria-label="Apple Sunset at a glance">
     <span class="live-tile-sun" aria-hidden="true"></span>
     <p class="live-tile-head"><span class="site-stats-dot" aria-hidden="true"></span>Live tracker</p>
@@ -2847,7 +2844,6 @@ function siteStatsHtml(s) {
       <a href="/products/?show=current"><strong data-count>${s.onSale}</strong> <span>on sale now</span></a>
       <a href="/discontinued/"><strong data-count>${s.discontinued}</strong> <span>discontinued</span></a>
     </div>
-    <span class="live-tile-split" aria-hidden="true" style="--on:${share}%"></span>
     ${s.latest ? liveBarLatestHtml(s.latest, s.latestDays) : ''}
   </nav>`;
 }
