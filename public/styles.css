@@ -833,7 +833,7 @@ label.admin-btn { cursor: pointer; color: #fff; }
 .card-featured-count--overdue .card-featured-count-number { color: var(--overdue-text); }
 .card-featured-count--discontinued .card-featured-count-number { color: var(--discontinued-text); }
 /* A discontinued product featured as a look back: said plainly above the
-   count, so "days on sale" can't read as still on sale. */
+   count, so "on sale" can't read as still on sale. */
 .card-featured-gone {
   display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; max-width: 100%; box-sizing: border-box;
   margin: 0 0 12px; padding: 4px 11px 4px 6px; border: 1px solid #ddd8cf; border-radius: 999px;
@@ -6605,14 +6605,7 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
 }
 
 /* Featured tiles side by side: the big numbers sit on one line across
-   the row. A discontinued product's caption is two lines ("days on
-   sale" over its dates), so when one is showing, the other tiles keep
-   room for two lines as well. */
-@media (min-width: 701px) {
-  .hx-featured .card-featured-count-comma { display: none; }
-  .hx-featured .card-featured-count-dates { display: block; }
-  .hx-featured .hero-stack-cards:has(> .card--featured:not([hidden]) .card-featured-count--discontinued) .card--featured .card-featured-count:not(.card-featured-count--upcoming) .card-featured-count-suffix { min-height: 2.6em; }
-}
+   the row, each with a one-line caption under it. */
 /* Four across on a smaller screen: a time in words ("1 year, 7 months")
    stays small enough to fit its tile. */
 @media (min-width: 961px) and (max-width: 1120px) {
@@ -6657,9 +6650,8 @@ details.banner-slot[open] .banner-slot-toggle { transform: rotate(-135deg); marg
 
 /* Phones: every featured tile is the same size. A discontinued one keeps
    to the same two rows as the others: its "Discontinued" tag sits at the
-   end of the label row (not on a row of its own), its figure stays on one
-   line, and its caption is just "days on sale" (the dates are in the
-   tag and on its page). A name runs to two lines at most. */
+   end of the label row (not on a row of its own) and its two dates take
+   the room of the other tiles' number. A name runs to two lines at most. */
 @media (max-width: 700px) {
   .hx-featured .hero-stack-cards .card--featured .card-link { grid-template-areas: "role role" "name count"; }
   .hx-featured .hero-stack-cards .card--featured .card-link > .card-featured-role { min-height: 24px; white-space: nowrap; justify-self: start; }
@@ -6671,7 +6663,6 @@ details.banner-slot[open] .banner-slot-toggle { transform: rotate(-135deg); marg
   .hx-featured .hero-stack-cards .card--featured .card-featured-count-number { line-height: 30px; white-space: nowrap; }
   .hx-featured .hero-stack-cards .card--featured .card-featured-count-number--words { font-size: clamp(14.5px, 4.6vw, 18px); }
   .hx-featured .hero-stack-cards .card--featured .card-featured-count-suffix { white-space: nowrap; }
-  .hx-featured .hero-stack-cards .card--featured :is(.card-featured-count-comma, .card-featured-count-dates) { display: none; }
 }
 @media (max-width: 360px) {
   .hx-featured .hero-stack-cards .card--featured .card-name { font-size: 15.5px; }
@@ -6770,4 +6761,19 @@ details.banner-slot[open] .banner-slot-toggle { transform: rotate(-135deg); marg
 }
 @media (max-width: 360px) {
   .promo .promo-actions .promo-cta, .promo .promo-actions .promo-more { padding: 8px 6px; font-size: 13.5px; gap: 4px; }
+}
+
+/* A discontinued featured tile shows just when it was on sale: the two
+   dates as its figure, one above the other ("Feb 2018 \2013" over "Mar 2021"),
+   with "on sale" beneath. Two short lines fit every tile and fill the
+   space a big number takes on the other tiles. */
+.card-featured-count-number--dates > span { display: block; white-space: nowrap; }
+@media (min-width: 701px) {
+  .hx-featured .hero-stack-cards .card--featured .card-featured-count-number.card-featured-count-number--dates { font-size: 30px; line-height: 1.14; letter-spacing: -0.025em; }
+}
+@media (min-width: 961px) and (max-width: 1120px) {
+  .hx-featured .hero-stack-cards .card--featured .card-featured-count-number.card-featured-count-number--dates { font-size: 25px; }
+}
+@media (max-width: 700px) {
+  .hx-featured .hero-stack-cards .card--featured .card-featured-count-number.card-featured-count-number--dates { font-size: 14.5px; line-height: 15px; letter-spacing: -0.01em; white-space: normal; }
 }
