@@ -6763,12 +6763,13 @@ details.banner-slot[open] .banner-slot-toggle { transform: rotate(-135deg); marg
   .promo .promo-actions .promo-cta, .promo .promo-actions .promo-more { padding: 8px 6px; font-size: 13.5px; gap: 4px; }
 }
 
-/* A discontinued featured tile shows just when it was on sale: the two
-   dates as its figure, one above the other ("Feb 2018 \2013" over "Mar 2021"),
-   with "on sale" beneath. Two short lines fit every tile and fill the
-   space a big number takes on the other tiles. */
+/* A discontinued featured tile shows just when it was on sale: "Was on
+   sale", then the two dates one above the other ("Feb 2018 \2013" over
+   "Mar 2021"). Two short lines fit every tile and fill the space a big
+   number takes on the other tiles. */
 .card-featured-count-number--dates > span { display: block; white-space: nowrap; }
 @media (min-width: 701px) {
+  .hx-featured .hero-stack-cards .card--featured .card-featured-count.card-featured-count--discontinued { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 5px; }
   .hx-featured .hero-stack-cards .card--featured .card-featured-count-number.card-featured-count-number--dates { font-size: 30px; line-height: 1.14; letter-spacing: -0.025em; }
 }
 @media (min-width: 961px) and (max-width: 1120px) {
