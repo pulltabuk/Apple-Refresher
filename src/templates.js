@@ -1959,10 +1959,10 @@ function featuredCardHtml(product, statusInfo, productsBySlug, role, turn) {
           })()
         : `<div class="card-featured-count card-featured-count--${statusInfo.status}"><span class="card-featured-count-number">${Number(daysInfo.days).toLocaleString('en-GB')}</span> <span class="card-featured-count-suffix">days ${daysInfo.suffix}</span></div>`)
     : product.discontinued && launchDate(product) && product.discontinued_date
-    // A discontinued product (featured as a look back): just when it was
-    // on sale, first month to last. Must match featuredCardHtmlJS() in
+    // A discontinued product (featured as a look back): "Was on sale"
+    // and then when, first month to last. Must match featuredCardHtmlJS() in
     // public/app.js.
-    ? `<span class="card-featured-gone"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor" opacity="0.16"/><path d="M5.5 5.5l5 5M10.5 5.5l-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Discontinued ${formatDate(product.discontinued_date)}</span></span><div class="card-featured-count card-featured-count--discontinued"><span class="card-featured-count-number card-featured-count-number--words card-featured-count-number--dates"><span>${formatDate(String(launchDate(product)).slice(0, 7))} &ndash;</span> <span>${formatDate(String(product.discontinued_date).slice(0, 7))}</span></span> <span class="card-featured-count-suffix">on sale</span></div>`
+    ? `<span class="card-featured-gone"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor" opacity="0.16"/><path d="M5.5 5.5l5 5M10.5 5.5l-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Discontinued ${formatDate(product.discontinued_date)}</span></span><div class="card-featured-count card-featured-count--discontinued"><span class="card-featured-count-suffix">Was on sale</span> <span class="card-featured-count-number card-featured-count-number--words card-featured-count-number--dates"><span>${formatDate(String(launchDate(product)).slice(0, 7))} &ndash;</span> <span>${formatDate(String(product.discontinued_date).slice(0, 7))}</span></span></div>`
     : productBadge(product, statusInfo);
   const launch = launchDate(product);
   const predecessor = product.previous_model && productsBySlug ? productsBySlug[product.previous_model] : null;
