@@ -3279,7 +3279,6 @@
   }
   function siteStatsHtmlJS(s) {
     if (!s || !s.total) return '';
-    var share = s.onSale ? Math.max(3, Math.round((s.onSale / s.total) * 100)) : 0;
     return '<nav class="live-tile" id="site-stats" aria-label="Apple Sunset at a glance">' +
       '<span class="live-tile-sun" aria-hidden="true"></span>' +
       '<p class="live-tile-head"><span class="site-stats-dot" aria-hidden="true"></span>Live tracker</p>' +
@@ -3288,7 +3287,6 @@
       '<a href="/products/?show=current"><strong data-count>' + s.onSale + '</strong> <span>on sale now</span></a>' +
       '<a href="/discontinued/"><strong data-count>' + s.discontinued + '</strong> <span>discontinued</span></a>' +
       '</div>' +
-      '<span class="live-tile-split" aria-hidden="true" style="--on:' + share + '%"></span>' +
       (s.latest ? liveBarLatestHtmlJS(s.latest, s.latestDays) : '') +
       '</nav>';
   }
