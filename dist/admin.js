@@ -1815,15 +1815,28 @@
       const { data } = client.storage.from('product-images').getPublicUrl('x-cards/' + key + '.png');
       return data.publicUrl;
     }
+    // Buffer allows only so many requests a day, so the server tells this
+    // page which request forms Buffer accepted, the page keeps them, and
+    // sends them back next time: the server then doesn't spend requests
+    // finding out again. Shape numbers only, nothing secret.
+    const BUFFER_HINTS_KEY = 'as-buffer-hints';
+    function bufferHints() {
+      try { return JSON.parse(localStorage.getItem(BUFFER_HINTS_KEY) || 'null') || undefined; } catch (e) { return undefined; }
+    }
+    function keepBufferHints(body) {
+      if (!body || !body.hints || typeof body.hints !== 'object') return;
+      try { localStorage.setItem(BUFFER_HINTS_KEY, JSON.stringify(body.hints)); } catch (e) { /* private window: asked afresh next time */ }
+    }
     async function sendToBuffer(post, mode, dueAt) {
       const token = await ownerToken();
       if (!token) throw new Error('You\u2019re signed out. Log in again.');
       const res = await fetch('/.netlify/functions/buffer', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'send', text: post.text, imageUrl: post.imageUrl || '', imageUrls: post.imageUrls || [], reply: post.reply || '', mode, dueAt: dueAt || null }),
+        body: JSON.stringify({ action: 'send', text: post.text, imageUrl: post.imageUrl || '', imageUrls: post.imageUrls || [], reply: post.reply || '', mode, dueAt: dueAt || null, hints: bufferHints() }),
       });
       const body = await res.json().catch(() => ({}));
+      keepBufferHints(body);
       if (!res.ok || !body.ok) throw new Error(body.error || 'Buffer send failed (' + res.status + ')');
       return body;
     }
@@ -1932,7 +1945,7 @@
         note.hidden = !note.textContent;
         if (sent.replyDropped) note.classList.add('x-card-note');
         $x('x-sent-done').scrollIntoView({ behavior: 'smooth', block: 'center' });
-        setTimeout(loadScheduled, 1500);
+        setTimeout(reloadScheduled, 1500);
         if (composerDraft) {
           await markDraft(composerDraft, { status: mode === 'schedule' ? 'scheduled' : 'queued', buffer_post_id: sent.id || null, scheduled_for: sent.dueAt || dueAt || null, text: body });
           composerDraft = null;
@@ -2067,9 +2080,10 @@
       const res = await fetch('/.netlify/functions/buffer', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(Object.assign({ hints: bufferHints() }, payload)),
       });
       const data = await res.json().catch(() => ({}));
+      keepBufferHints(data);
       if (!res.ok || !data.ok) throw new Error(data.error || 'Buffer didn\u2019t answer (' + res.status + ')');
       return data;
     }
@@ -2132,7 +2146,7 @@
             (done.replyLost ? ' Its reply (the link) may not have moved with it: check it in Buffer.' : '') +
             (done.oldLeft ? ' The old copy couldn\u2019t be removed: delete it here.' : ''), !!done.imageLost || !!done.replyLost || !!done.oldLeft);
           li.classList.add('is-changed');
-          setTimeout(loadScheduled, done.imageLost || done.replyLost || done.oldLeft ? 6000 : 1500);
+          setTimeout(reloadScheduled, done.imageLost || done.replyLost || done.oldLeft ? 6000 : 1500);
         } catch (err) {
           busy(false);
           say('Not saved: ' + err.message, true);
@@ -2153,7 +2167,7 @@
         try {
           await bufferRequest({ action: 'delete', id: post.id });
           li.classList.add('is-removed');
-          setTimeout(loadScheduled, 700);
+          setTimeout(reloadScheduled, 700);
         } catch (err) {
           busy(false);
           say('Not deleted: ' + err.message, true);
@@ -2215,8 +2229,16 @@
       body.appendChild(stamp);
     }
     let schedLoading = false;
-    async function loadScheduled() {
+    // When the list last came from Buffer. Opening the X posts tab again
+    // within five minutes shows the list already here instead of asking
+    // Buffer again (it allows only so many requests a day). Refresh, and
+    // anything that changes the list (a send, a move, a delete), always asks.
+    let schedLoadedAt = 0;
+    const SCHED_FRESH_MS = 5 * 60 * 1000;
+    function reloadScheduled() { return loadScheduled(true); }
+    async function loadScheduled(force) {
       if (schedLoading) return;
+      if (force !== true && schedLoadedAt && Date.now() - schedLoadedAt < SCHED_FRESH_MS) return;
       schedLoading = true;
       const stats = $x('x-sched-stats');
       const btn = $x('x-sched-refresh');
@@ -2224,6 +2246,7 @@
       if (!stats.querySelector('.x-sched-stat')) stats.innerHTML = '<p class="x-sched-msg">Checking Buffer\u2026</p>';
       try {
         renderScheduled(await bufferRequest({ action: 'list' }));
+        schedLoadedAt = Date.now();
       } catch (err) {
         stats.innerHTML = '<p class="x-sched-msg x-sched-msg--error"></p>';
         stats.firstChild.textContent = 'Couldn\u2019t load the list from Buffer: ' + err.message;
@@ -2231,7 +2254,7 @@
       btn.classList.remove('is-loading');
       schedLoading = false;
     }
-    $x('x-sched-refresh').addEventListener('click', loadScheduled);
+    $x('x-sched-refresh').addEventListener('click', reloadScheduled);
     // Keeps "in 2h 15m" current while the page is open.
     setInterval(() => {
       document.querySelectorAll('#x-sched .x-sched-rel[data-at]').forEach((el) => {
@@ -2524,7 +2547,7 @@
           note.classList.add('x-sent-note');
           note.textContent = '\u2713 ' + (mode === 'schedule' ? 'Scheduled in Buffer for ' + whenText(sent.dueAt || dueAt) + '.' : 'Added to your Buffer queue' + (sent.dueAt ? ', going out ' + whenText(sent.dueAt) : '') + '.');
           setTimeout(loadDrafts, 2500);
-          setTimeout(loadScheduled, 1500);
+          setTimeout(reloadScheduled, 1500);
         } catch (err) {
           note.classList.add('x-card-note');
           note.textContent = 'Not sent: ' + err.message;
@@ -2712,7 +2735,7 @@
           note.classList.add('x-sent-note');
           note.textContent = '\u2713 ' + (mode === 'schedule' ? 'Scheduled in Buffer for ' + whenText(sent.dueAt || dueAt) + '.' : 'Added to your Buffer queue' + (sent.dueAt ? ', going out ' + whenText(sent.dueAt) : '') + '.') + replyNote(sent);
           setTimeout(loadDrafts, 2500);
-          setTimeout(loadScheduled, 1500);
+          setTimeout(reloadScheduled, 1500);
         } catch (err) {
           note.classList.add('x-card-note');
           note.textContent = 'Not sent: ' + err.message;

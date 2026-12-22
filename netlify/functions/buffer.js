@@ -21,7 +21,17 @@ const json = (statusCode, body) => ({ statusCode, headers: { 'Content-Type': 'ap
 // A GraphQL string literal: JSON's escaping is valid GraphQL.
 const lit = (s) => JSON.stringify(String(s));
 
+// Buffer counts every request against a daily allowance (small on its
+// free plan), so each one is counted here and the total is logged, and
+// nothing is asked twice that can be asked once.
+let calls = 0;
+const LIMIT_ERROR = /rate.?limit|too many requests/i;
+function limitReached(wait) {
+  const mins = Number(wait) > 0 ? Math.ceil(Number(wait) / 60) : 0;
+  return Object.assign(new Error('Buffer’s request limit is used up for now' + (mins ? ' (try again in about ' + mins + ' minute' + (mins === 1 ? '' : 's') + ')' : '') + '. Nothing was lost: it resets by itself, so try again later.'), { fatal: true, limit: true });
+}
 async function gql(query) {
+  calls++;
   const res = await fetch(BUFFER_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.BUFFER_API_KEY },
@@ -29,6 +39,8 @@ async function gql(query) {
   });
   const body = await res.json().catch(() => null);
   if (res.status === 401 || res.status === 403) throw Object.assign(new Error('Buffer didn’t accept the API key (' + res.status + '). Check BUFFER_API_KEY in Netlify.'), { fatal: true });
+  // Out of requests: stop here, so no further ones are spent retrying.
+  if (res.status === 429 || (body && (body.errors || []).some((e) => LIMIT_ERROR.test(String((e && e.message) || ''))))) throw limitReached(res.headers && res.headers.get ? res.headers.get('retry-after') : 0);
   if (!body) throw Object.assign(new Error('Buffer answered ' + res.status + ' with nothing readable.'), { fatal: true });
   return { data: body.data || null, errors: body.errors || [], status: res.status };
 }
@@ -141,21 +153,46 @@ async function listPosts(orgId, channelId, statuses, direction, first) {
       throw new Error('Buffer wouldn’t list the posts: ' + msg);
     }
     listShape = q.key;
-    const edges = (r.data && r.data.posts && r.data.posts.edges) || [];
-    return edges.map((e) => e && e.node).filter(Boolean).map((p) => ({
-      id: p.id,
-      text: p.text || '',
-      status: String(p.status || '').toLowerCase(),
-      dueAt: p.dueAt || null,
-      sentAt: p.sentAt || null,
-      custom: p.isCustomScheduled == null ? null : !!p.isCustomScheduled,
-      image: firstImage(p.assets),
-      error: p.error && p.error.message ? p.error.message : '',
-      // What follows as replies under it (a thread's later posts).
-      replies: threadOf(p).slice(1).map((t) => t.text).filter(Boolean),
-    }));
+    return mapPosts(r.data && r.data.posts);
   }
   throw new Error('Buffer didn’t accept the list’s format: ' + lastShapeError);
+}
+const mapPosts = (connection) => ((connection && connection.edges) || []).map((e) => e && e.node).filter(Boolean).map((p) => ({
+  id: p.id,
+  text: p.text || '',
+  status: String(p.status || '').toLowerCase(),
+  dueAt: p.dueAt || null,
+  sentAt: p.sentAt || null,
+  custom: p.isCustomScheduled == null ? null : !!p.isCustomScheduled,
+  image: firstImage(p.assets),
+  error: p.error && p.error.message ? p.error.message : '',
+  // What follows as replies under it (a thread's later posts).
+  replies: threadOf(p).slice(1).map((t) => t.text).filter(Boolean),
+}));
+// The three lists the admin shows (waiting, sent, failed) in ONE request
+// to Buffer, each under its own name, in the shape that last worked.
+// Returns null if Buffer doesn't take it that way; the lists are then
+// asked for one at a time, as they always were.
+const LISTS = [['upcoming', ['scheduled', 'sending'], 'asc', 60], ['sent', ['sent'], 'desc', 8], ['failed', ['error'], 'desc', 6]];
+// noTogether: Buffer refused the three-in-one request even in a shape it
+// takes one list at a time, so it isn't tried again.
+let noTogether = false;
+let togetherTried = '';
+async function listTogether(orgId, channelId) {
+  togetherTried = '';
+  if (noTogether) return null;
+  const key = listShape || '0:0';
+  const parts = LISTS.map(([name, statuses, direction, first]) => {
+    const q = listQueries(orgId, channelId, statuses, direction, first).find((x) => x.key === key);
+    return q ? name + ': ' + q.query.replace(/^query \{ /, '').replace(/ \}$/, '') : '';
+  });
+  if (parts.some((p) => !p)) return null;
+  const r = await gql('query { ' + parts.join(' ') + ' }');
+  if (r.errors.length || !r.data || LISTS.some(([name]) => !r.data[name])) { togetherTried = key; return null; }
+  listShape = key;
+  const out = {};
+  LISTS.forEach(([name]) => { out[name] = mapPosts(r.data[name]); });
+  return out;
 }
 // The organisations to look in: the channel's own, else every one on the
 // account (when the channel comes from BUFFER_CHANNEL_ID).
@@ -170,9 +207,12 @@ async function listAll(channel) {
   let lastError = null;
   for (const orgId of orgIds) {
     try {
-      const upcoming = await listPosts(orgId, channel.id, ['scheduled', 'sending'], 'asc', 60);
-      const sent = await listPosts(orgId, channel.id, ['sent'], 'desc', 8).catch(() => []);
-      const failed = await listPosts(orgId, channel.id, ['error'], 'desc', 6).catch(() => []);
+      const together = await listTogether(orgId, channel.id);
+      const one = ([, statuses, direction, first]) => listPosts(orgId, channel.id, statuses, direction, first);
+      const upcoming = together ? together.upcoming : await one(LISTS[0]);
+      if (togetherTried && togetherTried === listShape) noTogether = true;
+      const sent = together ? together.sent : await one(LISTS[1]).catch((err) => { if (err.limit) throw err; return []; });
+      const failed = together ? together.failed : await one(LISTS[2]).catch((err) => { if (err.limit) throw err; return []; });
       if (!upcoming.length && !sent.length && !failed.length && orgIds.length > 1) continue;
       const by = (field, dir) => (a, b) => dir * (Date.parse(a[field] || 0) - Date.parse(b[field] || 0));
       // Failed posts only from the last fortnight: older ones are history.
@@ -322,9 +362,16 @@ async function movePost(id, dueAt, hint, mode, channel) {
 
 // Sends a new post one way: { ok, post } when Buffer took it, { refused }
 // when Buffer said no to the post, { shape } when no form was accepted.
+const createShape = {};
 async function createAttempt(channel, text, imageUrls, mode, dueAt, reply) {
   let lastShapeError = '';
-  for (const m of mutations(text, channel.id, imageUrls, mode, dueAt, reply)) {
+  // The form Buffer took last time for this kind of post (with or without
+  // a reply, with or without pictures) is tried first.
+  const kind = (reply ? 'r' : 'p') + (imageUrls.length ? 'i' : 'n');
+  const all = mutations(text, channel.id, imageUrls, mode, dueAt, reply).map((m, i) => ({ m, i }));
+  const known = createShape[kind];
+  if (known > 0 && known < all.length) all.unshift(all.splice(known, 1)[0]);
+  for (const { m, i } of all) {
     const r = await gql(m);
     if (r.errors.length) {
       const msg = r.errors.map((e) => e.message).join('; ');
@@ -334,12 +381,38 @@ async function createAttempt(channel, text, imageUrls, mode, dueAt, reply) {
     const result = r.data && r.data.createPost;
     if (result && result.message) return { refused: result.message };
     if (result && result.__typename && /error/i.test(result.__typename)) return { refused: '(' + result.__typename + ')' };
+    createShape[kind] = i;
     return { ok: true, post: result && result.post };
   }
   return { shape: lastShapeError };
 }
 
+// What worked last time, kept by the admin page between visits and sent
+// back with each request, so a freshly started function doesn't spend
+// requests finding it out again. Only shape numbers, nothing secret.
+function takeHints(h) {
+  if (!h || typeof h !== 'object') return;
+  if (!listShape && typeof h.list === 'string' && /^[0-4]:[01]$/.test(h.list)) listShape = h.list;
+  if (h.together === false) noTogether = true;
+  const c = h.create && typeof h.create === 'object' ? h.create : {};
+  ['pn', 'pi', 'rn', 'ri'].forEach((k) => { if (createShape[k] == null && Number.isInteger(c[k]) && c[k] >= 0 && c[k] < 12) createShape[k] = c[k]; });
+}
+const withHints = (out) => {
+  try {
+    const body = JSON.parse(out.body);
+    if (body && typeof body === 'object') { body.hints = { list: listShape || '', together: !noTogether, create: Object.assign({}, createShape) }; body.bufferRequests = calls; out.body = JSON.stringify(body); }
+  } catch (e) { /* left as it is */ }
+  return out;
+};
 exports.handler = async (event) => {
+  calls = 0;
+  const out = withHints(await handle(event));
+  let action = '';
+  try { action = String(JSON.parse(event.body || '{}').action || 'send'); } catch (e) { action = '?'; }
+  console.log('buffer ' + action + ': ' + calls + ' request' + (calls === 1 ? '' : 's') + ' to Buffer, answered ' + out.statusCode);
+  return out;
+};
+async function handle(event) {
   if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' });
   const denied = await ownerCheck(event);
   if (denied) return json(denied.statusCode, { error: denied.error });
@@ -349,6 +422,7 @@ exports.handler = async (event) => {
 
   let input;
   try { input = JSON.parse(event.body || '{}'); } catch (e) { return json(400, { error: 'Bad request.' }); }
+  takeHints(input.hints);
 
   try {
     const channel = await xChannel();
@@ -414,4 +488,4 @@ exports.handler = async (event) => {
   } catch (err) {
     return json(502, { error: err.message });
   }
-};
+}
