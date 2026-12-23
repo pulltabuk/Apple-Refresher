@@ -1395,6 +1395,44 @@ function photoLicencePage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
   });
 }
 
+// The menu. Ten places to go is too many for one row, so the four ways
+// into the products themselves share one button (with how many are in
+// each, counted at this build), and the rest stand on their own. The
+// link for the page being read is marked, and so is its section.
+function siteNavHtml(path) {
+  const here = String(path || '');
+  const all = linkProducts || [];
+  const onSale = all.filter(isOnSaleNow).length;
+  const gone = all.filter((p) => p.discontinued).length;
+  const soon = all.length - onSale - gone;
+  const under = (href) => (href === '/' ? here === '/' : here.indexOf(href) === 0);
+  const mark = (href) => (here === href ? ' aria-current="page"' : under(href) ? ' class="is-here"' : '');
+  const link = (href, label) => `<a href="${href}"${mark(href)}>${label}</a>`;
+  const inPanel = (href, kind, title, note) => `<a class="nav-panel-link nav-panel-link--${kind}" href="${href}"${here === href ? ' aria-current="page"' : ''}><span class="nav-panel-title">${title}</span><span class="nav-panel-note">${note}</span></a>`;
+  const inProducts = ['/products/', '/coming-soon/', '/discontinued/', '/a-z/'].some(under);
+  const count = (n, one, many, none) => (n ? `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}` : none);
+  return `<nav class="site-nav" id="site-nav" aria-label="Main">
+      <div class="site-nav-links">
+        <a href="/" class="site-nav-home${here === '/' ? ' is-here' : ''}" title="Home"${here === '/' ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9v11h13V9"/><path d="M10 20v-6h4v6"/></svg><span class="site-nav-home-text">Home</span></a>
+        <div class="nav-group${inProducts ? ' is-here' : ''}">
+          <button type="button" class="nav-group-btn" aria-expanded="false" aria-controls="nav-products"><span>Products</span><svg class="nav-group-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+          <div class="nav-panel" id="nav-products">
+            ${inPanel('/products/', 'sale', 'On sale now', count(onSale, 'product you can buy today', 'products you can buy today', 'What you can buy today'))}
+            ${inPanel('/coming-soon/', 'soon', 'Coming soon', count(soon, 'announced and on its way', 'announced and on their way', 'Announced, not out yet'))}
+            ${inPanel('/discontinued/', 'gone', 'Discontinued', count(gone, 'product Apple has retired', 'products Apple has retired', 'Everything Apple has retired'))}
+            ${inPanel('/a-z/', 'all', 'A&ndash;Z', count(all.length, 'product, by name', 'products, by name', 'Every product, by name'))}
+          </div>
+        </div>
+        <span class="nav-label" aria-hidden="true">More</span>
+        ${link('/categories/', 'Next expected')}
+        ${link('/events/', 'Apple Events')}
+        ${link('/earnings/', 'Earnings')}
+        ${link('/facts/', 'Facts')}
+        ${link('/gallery/', 'Gallery')}
+      </div>
+    </nav>`;
+}
+
 function shell({ title, description, siteUrl, path, bodyHtml, supabaseUrl, supabaseAnonKey, noindex, scripts, ogImage, ogType, extraJsonLd }) {
   const bodyClass = path === '/admin/' ? ' class="is-admin"' : '';
   const scriptTags = (scripts || DEFAULT_SCRIPTS).join('\n');
@@ -1442,7 +1480,7 @@ ${extraJsonLd ? `<script type="application/ld+json">${JSON.stringify(extraJsonLd
 <link rel="alternate" type="application/rss+xml" title="Apple Sunset — Recent Refreshes &amp; Discontinuations" href="/feed.xml">
 <link rel="icon" type="image/png" href="/favicon.png">
 <meta name="generated" content="${BUILT_AT}">
-<noscript><style>.site-search{display:inline-flex!important;position:static!important;transform:none!important}.search-toggle,.site-search-close{display:none!important}</style></noscript>
+<noscript><style>.site-search{display:inline-flex!important;position:static!important;transform:none!important}.search-toggle,.site-search-close{display:none!important}.nav-group:focus-within .nav-panel{opacity:1;visibility:visible;transform:none}</style></noscript>
 </head>
 <body${bodyClass}>
 <header class="site-header-bg">
@@ -1455,19 +1493,7 @@ ${extraJsonLd ? `<script type="application/ld+json">${JSON.stringify(extraJsonLd
       <span class="nav-toggle-bars" aria-hidden="true"><span></span><span></span><span></span></span>
       <span class="nav-toggle-text">Menu</span>
     </button>
-    <nav class="site-nav" id="site-nav">
-      <div class="site-nav-links">
-        <a href="/" class="site-nav-home" title="Home"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9v11h13V9"/><path d="M10 20v-6h4v6"/></svg><span class="site-nav-home-text">Home</span></a>
-        <a href="/products/">On sale now</a>
-        <a href="/a-z/">A&ndash;Z</a>
-        <a href="/events/">Apple Events</a>
-        <a href="/categories/">Next expected</a>
-        <a href="/coming-soon/">Coming soon</a>
-        <a href="/discontinued/">Discontinued</a>
-        <a href="/facts/">Facts</a>
-        <a href="/gallery/">Photo Gallery</a>
-      </div>
-    </nav>
+    ${siteNavHtml(path)}
     <form class="site-search" id="site-search" action="/search/" method="get" role="search">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
       <input type="search" name="q" placeholder="Search the site" aria-label="Search the site" autocomplete="off">
@@ -3796,9 +3822,10 @@ function appleLinkHtml(product, field, linkText, goneText, productsBySlug) {
 // the same places; one with nothing to show says so in grey rather than
 // disappearing. A long value (a sentence on why it went, a video's
 // label) drops under its label. Must match detailRowJS() in public/app.js.
-function detailRow(label, valueHtml, noneText) {
+// icon: which small drawing leads the line (SeoKit.detailIcon).
+function detailRow(label, valueHtml, noneText, icon) {
   const long = valueHtml && (/video-label/.test(valueHtml) || (!/<a /.test(valueHtml) && String(valueHtml).replace(/<[^>]*>/g, '').length > 60));
-  return `<div class="detail-row${valueHtml ? '' : ' is-empty'}${long ? ' detail-row--stack' : ''}"><dt>${label}</dt><dd>${valueHtml || `<span class="detail-none">${noneText}</span>`}</dd></div>`;
+  return `<div class="detail-row${valueHtml ? '' : ' is-empty'}${long ? ' detail-row--stack' : ''}${icon ? ` detail-row--${icon}` : ''}">${SeoKit.detailIcon(icon)}<dt>${label}</dt><dd>${valueHtml || `<span class="detail-none">${noneText}</span>`}</dd></div>`;
 }
 // "Obsolete (Apple no longer services it)" as a value with its note on
 // a smaller line under it, so a long value never wraps mid-phrase.
@@ -3812,8 +3839,11 @@ const DETAIL_ICONS = {
   line: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 8h14"/><path d="M14 4l4 4-4 4"/><path d="M20 16H6"/><path d="M10 12l-4 4 4 4"/></svg>',
   links: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg>',
 };
+// The card's lines as a <dl>, or (the Before and after card) whatever
+// HTML it is given. Must match detailCardJS() in public/app.js.
 function detailCard(icon, title, rows) {
-  return `<section class="detail-card"><h2 class="detail-card-title"><span class="detail-card-icon" aria-hidden="true">${DETAIL_ICONS[icon]}</span>${title}</h2><dl class="detail-list">${rows.filter(Boolean).join('')}</dl></section>`;
+  const inner = Array.isArray(rows) ? `<dl class="detail-list detail-list--${icon}">${rows.filter(Boolean).join('')}</dl>` : rows;
+  return `<section class="detail-card detail-card--${icon}"><h2 class="detail-card-title"><span class="detail-card-icon" aria-hidden="true">${DETAIL_ICONS[icon]}</span>${title}</h2>${inner}</section>`;
 }
 
 function heroCycle(product, status, sortedDates, allProducts) {
@@ -4005,18 +4035,7 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
     : `<div class="product-video product-video--embed${video.vertical ? ' product-video--vertical' : ''}"><iframe src="${escapeHtml(video.src)}" title="${escapeHtml(product.name)} video on ${video.host}" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>`;
 
   const successor = product.replaced_by && productsBySlug ? productsBySlug[product.replaced_by] : null;
-  const replacedByHtml = successor
-    ? `<a href="/products/${successor.slug}/">${escapeHtml(successor.name)}</a>`
-    : product.replaced_by
-    ? readableSlugFallback(product.replaced_by)
-    : '';
-
   const predecessor = product.previous_model && productsBySlug ? productsBySlug[product.previous_model] : null;
-  const previousModelHtml = predecessor
-    ? `<a href="/products/${predecessor.slug}/">${escapeHtml(predecessor.name)}</a>`
-    : product.previous_model && product.previous_model !== '__new__'
-    ? readableSlugFallback(product.previous_model)
-    : '';
 
   const daysInfo = status ? badgeDaysInfo(product, status) : null;
 
@@ -4074,8 +4093,8 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
   ].filter(Boolean).slice(0, 6)
     .join('\n');
 
-  // The details, as three cards: what it is (with Apple's own pages),
-  // what came before and after it, and where to read and watch more.
+  // The details, as three cards: what came before and after it (across
+  // the top), what it is, and where to read and watch more.
   // The same lines in the same order on every product (see detailRow).
   // Must match public/app.js.
   const endOfLine = isEndOfLine(product, allProducts);
@@ -4085,25 +4104,37 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
     : video.kind === 'link' ? `<a href="${escapeHtml(video.src)}" target="_blank" rel="noopener">Watch on ${escapeHtml(video.host)}&nbsp;&#8599;</a>${videoLabel}`
     : video.kind === 'embed' ? `<a href="${escapeHtml(FactsKit.videoPlain(String(product.video_url).trim()))}" target="_blank" rel="noopener">View on ${escapeHtml(video.host)}&nbsp;&#8599;</a>`
     : 'Playing at the top of this page';
+  // Before and after, as three stops on a line: the model it replaced,
+  // this one, and what replaced it (or that it is still current, or
+  // that the line ended with it).
+  const lineStop = (linked, raw) => linked
+    ? { href: `/products/${linked.slug}/`, name: escapeHtml(linked.name), icon: productIcon(linked, 48) }
+    : { name: readableSlugFallback(raw), icon: categoryIcon(product.category, 48) };
+  const lineage = SeoKit.lineageHtml({
+    before: predecessor || (product.previous_model && product.previous_model !== '__new__')
+      ? lineStop(predecessor, product.previous_model)
+      : sortedDates.length && releaseType(product) === 'First of the line' ? { mark: 'first', name: 'None: first of the line' } : { mark: 'unknown', name: 'Not recorded' },
+    now: { name: escapeHtml(product.name), icon: productIcon(product, 48) },
+    after: successor || product.replaced_by
+      ? lineStop(successor, product.replaced_by)
+      : endOfLine ? { mark: 'end', name: 'Nothing: end of the line' } : product.discontinued ? { mark: 'unknown', name: 'Not recorded' } : { mark: 'current', name: isOnSaleNow(product) ? 'Still current' : 'Nothing newer' },
+  });
   const specs = [
+    detailCard('line', 'Before and after', lineage),
     detailCard('about', 'About', [
-      detailRow('Family', categoryPill(product.category), 'Not recorded'),
-      detailRow('Status', `<span class="detail-status detail-status--${product.discontinued ? 'gone' : 'current'}">${product.discontinued ? 'Discontinued' : 'Current'}</span>`),
-      detailRow('Release type', sortedDates.length ? releaseType(product) : '', 'Not recorded'),
-      detailRow('Apple support', detailNote(product.discontinued ? appleSupportStatus(product) : 'Supported (current product)'), 'Not recorded'),
-      detailRow('Apple\u2019s page', appleLinkHtml(product, 'apple_url', 'apple.com', 'No longer on Apple\u2019s website', productsBySlug), 'No link recorded'),
-      detailRow('Specifications', appleLinkHtml(product, 'specs_url', 'Apple\u2019s spec sheet', 'No longer on Apple\u2019s website', productsBySlug), 'No link recorded'),
-      daysInfo && daysInfo.days >= 0 ? detailRow('Days counted from', detailNote(`${plural(daysInfo.days, 'day', 'days')} (${product.days_basis === 'launch' ? 'first release' : 'latest release'})`)) : '',
-      product.discontinued ? '' : detailRow('Waiting for a refresh', `<span class="wait-count-value">${product.waiting_count || 0}</span> <span class="wait-count-word">${(product.waiting_count || 0) === 1 ? 'person' : 'people'}</span>`),
-    ]),
-    detailCard('line', 'Before and after', [
-      detailRow('Previous model', previousModelHtml, sortedDates.length && releaseType(product) === 'First of the line' ? 'None: first of the line' : 'Not recorded'),
-      detailRow('Replaced by', replacedByHtml, endOfLine ? 'Nothing: end of the line' : product.discontinued ? 'Not recorded' : 'Still current'),
+      detailRow('Family', categoryPill(product.category), 'Not recorded', 'family'),
+      detailRow('Status', `<span class="detail-status detail-status--${product.discontinued ? 'gone' : 'current'}">${product.discontinued ? 'Discontinued' : 'Current'}</span>`, '', 'status'),
+      detailRow('Release type', sortedDates.length ? releaseType(product) : '', 'Not recorded', 'type'),
+      detailRow('Apple support', detailNote(product.discontinued ? appleSupportStatus(product) : 'Supported (current product)'), 'Not recorded', 'support'),
+      daysInfo && daysInfo.days >= 0 ? detailRow('Days counted from', detailNote(`${plural(daysInfo.days, 'day', 'days')} (${product.days_basis === 'launch' ? 'first release' : 'latest release'})`), '', 'days') : '',
+      product.discontinued ? '' : detailRow('Waiting for a refresh', `<span class="wait-count-value">${product.waiting_count || 0}</span> <span class="wait-count-word">${(product.waiting_count || 0) === 1 ? 'person' : 'people'}</span>`, '', 'waiting'),
     ]),
     detailCard('links', 'Links', [
-      detailRow('Press release', pressRow ? pressRow.html : '', 'None'),
-      detailRow('Video', videoRow, 'No video yet'),
-      detailRow('More information', product.external_link ? `<a href="${product.external_link}" target="_blank" rel="noopener">${escapeHtml(externalLinkLabel(product))}&nbsp;&#8599;</a>` : '', 'Nothing added yet'),
+      detailRow('Apple\u2019s page', appleLinkHtml(product, 'apple_url', 'apple.com', 'No longer on Apple\u2019s website', productsBySlug), 'No link recorded', 'apple'),
+      detailRow('Specifications', appleLinkHtml(product, 'specs_url', 'Apple\u2019s spec sheet', 'No longer on Apple\u2019s website', productsBySlug), 'No link recorded', 'specs'),
+      detailRow('Press release', pressRow ? pressRow.html : '', 'None', 'press'),
+      detailRow('Video', videoRow, 'No video yet', 'video'),
+      detailRow('More information', product.external_link ? `<a href="${product.external_link}" target="_blank" rel="noopener">${escapeHtml(externalLinkLabel(product))}&nbsp;&#8599;</a>` : '', 'Nothing added yet', 'more'),
     ]),
   ].join('\n');
 
@@ -4273,6 +4304,7 @@ function productSeoFacts(product, status, productsBySlug, known) {
     endOfLine: !!known.endOfLine,
     categoryHref: product.category ? `/categories/${slugify(product.category)}/` : '',
     lineCount: (product.line_history || sorted).length,
+    lineDates: (product.line_history || sorted).slice().sort(),
     hasTimeline: !!known.hasTimeline,
     specsUrl: link(product.specs_url, product.specs_url_unavailable),
     appleUrl: link(product.apple_url, product.apple_url_unavailable),
