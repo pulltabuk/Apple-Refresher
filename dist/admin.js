@@ -8666,6 +8666,7 @@
     return [
       { key: 'home', label: 'Homepage', path: '/' },
       { key: 'products', label: 'All products page', path: '/products/' },
+      { key: 'a-z', label: 'A to Z page', path: '/a-z/' },
       { key: 'categories', label: 'Browse by category page', path: '/categories/' },
       { key: 'discontinued', label: 'Discontinued page', path: '/discontinued/' },
       { key: 'coming-soon', label: 'Coming soon page', path: '/coming-soon/' },

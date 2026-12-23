@@ -1454,6 +1454,7 @@ ${extraJsonLd ? `<script type="application/ld+json">${JSON.stringify(extraJsonLd
       <div class="site-nav-links">
         <a href="/" class="site-nav-home" title="Home"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9v11h13V9"/><path d="M10 20v-6h4v6"/></svg><span class="site-nav-home-text">Home</span></a>
         <a href="/products/">All products</a>
+        <a href="/a-z/">A&ndash;Z</a>
         <a href="/events/">Apple Events</a>
         <a href="/categories/">Categories</a>
         <a href="/coming-soon/">Coming soon</a>
@@ -2951,28 +2952,7 @@ ${pageIntroHtml(pageContent, siteUrl, 'footer')}`;
   });
 }
 
-// Product lines: the All products page shows nine or so lines (iPhone,
-// Mac, iPod...) and a line's families only once it is picked, rather
-// than every family at once. A family joins the first line whose rule
-// its name matches; anything else lands in "Other". Keep in step with
-// PRODUCT_LINES_JS and productLineJS() in public/app.js.
-const PRODUCT_LINES = [
-  { name: 'iPhone', icon: 'iPhone', test: /^iphone/i },
-  { name: 'iPad', icon: 'iPad', test: /^ipad/i },
-  { name: 'Mac', icon: 'Mac', test: /^(imac|emac|mac( |$)|macbook|powerbook|ibook|power mac|xserve)/i },
-  { name: 'Watch', icon: 'Apple Watch', test: /^apple watch/i },
-  { name: 'AirPods', icon: 'AirPods', test: /^airpods/i },
-  { name: 'iPod', icon: 'iPod', test: /^ipod/i },
-  { name: 'TV & Home', icon: 'Apple TV', test: /^(apple tv|homepod|apple home|siri remote|airport|time capsule)/i },
-  { name: 'Classic', icon: 'Classic', test: /^(apple (1|i{1,3}(e|c|gs|\+| plus)?)( |$)|lisa|macintosh|newton|pippin|performa|quadra|centris)/i },
-  { name: 'Other', icon: 'More', test: null },
-];
-function productLine(family) {
-  const name = String(family || '').trim();
-  const hit = PRODUCT_LINES.find((l) => l.test && l.test.test(name));
-  return hit ? hit.name : 'Other';
-}
-// The little drawings on the line chips: the built-in family shapes, so
+// The little drawings on the search page: the built-in family shapes, so
 // the row reads as one set (families' own uploaded icons vary in style).
 const LINE_ICON_EXTRA = {
   Classic: '<rect x="11" y="6" width="18" height="24" rx="2.5"/><rect x="14.5" y="9.5" width="11" height="9" rx="1.5"/><path d="M21 23.5h4.5"/><path d="M13 34h14"/>',
@@ -2983,14 +2963,84 @@ function lineIcon(key) {
   return `<svg viewBox="0 0 40 40" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shape}</svg>`;
 }
 
+// A search field drawn to be noticed: a magnifying glass on orange, and
+// a sunset-coloured edge. inputHtml is the field itself.
+function searchBoxHtml(inputHtml, extraClass) {
+  return `<div class="search-box${extraClass ? ' ' + extraClass : ''}"><span class="search-box-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg></span>${inputHtml}</div>`;
+}
+
+// The dividing line on the A to Z page: a setting sun between two rules.
+const SUNSET_DIVIDER = `<div class="az-divider" aria-hidden="true"><span></span><svg viewBox="0 0 96 48" width="96" height="48"><defs><linearGradient id="az-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6a823"/><stop offset="0.55" stop-color="#dd5a14"/><stop offset="1" stop-color="#7a2a3c"/></linearGradient><clipPath id="az-horizon"><rect width="96" height="46"/></clipPath></defs><g clip-path="url(#az-horizon)"><circle cx="48" cy="46" r="38" fill="url(#az-sun)"/><g fill="#fff"><rect y="21" width="96" height="1.6"/><rect y="27.5" width="96" height="2.2"/><rect y="34" width="96" height="2.8"/><rect y="40.6" width="96" height="3.2"/></g></g></svg><span></span></div>`;
+
+// Names in dictionary order, with the numbers in them read as numbers
+// (iPhone 4 before iPhone 11).
+const azOrder = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }).compare;
+
+// Every category, then every product, as thin alphabetical lists on one
+// page, with a search over both (app.js). Rebuilt whenever a product is
+// saved, so it has no live redraw of its own.
+function azPage({ items, pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
+  const products = items.map((i) => i.product).sort((a, b) => azOrder(a.name, b.name));
+  const families = {};
+  products.forEach((p) => { if (p.category) (families[p.category] = families[p.category] || []).push(p); });
+  const letters = {};
+  products.forEach((p) => {
+    const first = String(p.name).trim().charAt(0).toUpperCase();
+    const key = /[A-Z]/.test(first) ? first : '#';
+    (letters[key] = letters[key] || []).push(p);
+  });
+  const keys = Object.keys(letters).sort();
+  const productRow = (p) => {
+    const year = String(launchDate(p) || '').slice(0, 4);
+    return `<li data-search="${escapeHtml([p.name, p.category, year].filter(Boolean).join(' '))}"><a href="/products/${p.slug}/"><span class="az-name">${escapeHtml(p.name)}${p.discontinued ? '' : '<span class="sr-only"> (on sale now)</span>'}</span>${p.discontinued ? '' : '<span class="az-dot" title="On sale now"></span>'}${year ? `<span class="az-year">${year}</span>` : ''}</a></li>`;
+  };
+  const body = `
+${pageEyebrow('The full index')}
+<h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Products A to Z'))}</h1>
+${pageStandardLine(pageContent, '<p class="page-intro">Every category and every product on the site, on one page, in alphabetical order.</p>')}
+${pageIntroHtml(pageContent, siteUrl, 'intro')}
+<div class="az-search" role="search">
+  ${searchBoxHtml('<input type="search" id="az-search" class="search-input" placeholder="Find a category or product…" aria-label="Find a category or product" autocomplete="off">', 'search-box--large')}
+  <p class="az-count" id="az-count" role="status">${products.length} products in ${Object.keys(families).length} categories</p>
+</div>
+<p class="page-intro" id="az-none" hidden>Nothing matches that. Try fewer letters.</p>
+<section class="az-section" data-az-section aria-labelledby="az-categories">
+  <h2 class="tone-h" id="az-categories">Categories</h2>
+  <ul class="az-list az-list--categories">
+    ${Object.keys(families).sort(azOrder).map((c) => `<li data-search="${escapeHtml(c)}"><a href="/categories/${slugify(c)}/"><span class="az-icon">${categoryIcon(c, 18)}</span><span class="az-name">${escapeHtml(c)}</span><span class="az-year">${families[c].length}</span></a></li>`).join('\n    ')}
+  </ul>
+</section>
+${SUNSET_DIVIDER}
+<section class="az-section" data-az-section aria-labelledby="az-products">
+  <div class="az-head">
+    <h2 class="tone-h" id="az-products">All <span class="tone-2">products.</span></h2>
+    <p class="az-key"><span class="az-dot"></span> On sale now</p>
+    <nav class="az-letters" aria-label="Jump to a letter">${keys.map((k) => `<a href="#az-${k === '#' ? 'other' : k.toLowerCase()}">${k}</a>`).join('')}</nav>
+  </div>
+  ${keys.map((k) => `<div class="az-group" data-az-group id="az-${k === '#' ? 'other' : k.toLowerCase()}">
+    <h3 class="az-letter">${k}</h3>
+    <ul class="az-list">
+      ${letters[k].map(productRow).join('\n      ')}
+    </ul>
+  </div>`).join('\n  ')}
+</section>
+${pageIntroHtml(pageContent, siteUrl, 'footer')}`;
+  return shell({
+    title: 'Apple Sunset: Every Apple Product, A to Z',
+    description: `All ${products.length} Apple products on the site in ${Object.keys(families).length} categories, current and discontinued, in one alphabetical list you can search.`,
+    siteUrl,
+    path: '/a-z/',
+    bodyHtml: body,
+    supabaseUrl,
+    supabaseAnonKey,
+  });
+}
+
 function allProductsPage({ items, pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
-  const categories = [...new Set(items.map((i) => i.product.category))].sort((a, b) => a.localeCompare(b));
-  const categoryCounts = categories.map((c) => items.filter((i) => i.product.category === c).length);
   const statusCounts = STATUS_VALUES.map((v) => items.filter((i) => {
     const s = i.product.discontinued ? 'discontinued' : 'current';
     return s === v;
   }).length);
-  const lines = PRODUCT_LINES.map((l) => ({ ...l, count: items.filter((i) => productLine(i.product.category) === l.name).length })).filter((l) => l.count);
   const body = items.length
     ? `
 ${pageEyebrow('Current and discontinued')}
@@ -2998,25 +3048,16 @@ ${pageEyebrow('Current and discontinued')}
 ${pageStandardLine(pageContent, `<p class="page-intro">Everything on the site, current and discontinued, in one searchable place.</p>`)}
 ${pageIntroHtml(pageContent, siteUrl, 'intro')}
 <div class="browse-panel">
-  <div class="line-bar" data-line-bar role="group" aria-label="Product line">
-    <button type="button" class="line-chip active" data-line="all" aria-pressed="true"><span class="line-chip-name">All</span><span class="line-chip-count">${items.length}</span></button>
-    ${lines.map((l) => `<button type="button" class="line-chip" data-line="${escapeHtml(l.name)}" aria-pressed="false"><span class="line-chip-icon">${lineIcon(l.icon)}</span><span class="line-chip-name">${escapeHtml(l.name)}</span><span class="line-chip-count">${l.count}</span></button>`).join('\n    ')}
-  </div>
-  <div class="family-row" data-family-row hidden>
-    <div class="filter-bar" data-filter-key="category" role="group" aria-label="Family">
-      <button type="button" class="filter-btn active" data-filter-value="all"><span data-family-all-label>All</span> <span class="filter-btn-count">${items.length}</span></button>
-      ${categories.map((c, i) => `<button type="button" class="filter-btn" data-filter-value="${escapeHtml(c)}" data-line="${escapeHtml(productLine(c))}">${escapeHtml(c)} <span class="filter-btn-count">${categoryCounts[i]}</span></button>`).join('\n      ')}
-    </div>
-  </div>
   <div class="browse-tools">
+    ${searchBoxHtml('<input type="search" id="search-input" class="search-input" placeholder="Search all products…" aria-label="Search all products" autocomplete="off">')}
     <div class="filter-bar browse-seg" data-filter-key="status" data-plain-counts role="group" aria-label="Show">
       <button type="button" class="filter-btn active" data-filter-value="all">All <span class="filter-btn-count">${items.length}</span></button>
       ${STATUS_VALUES.map((v, i) => `<button type="button" class="filter-btn" data-filter-value="${v}">${STATUS_LABELS[i]} <span class="filter-btn-count">${statusCounts[i]}</span></button>`).join('\n      ')}
     </div>
-    <input type="search" id="search-input" class="search-input" placeholder="Search products…" aria-label="Search products">
     ${sortSelect(PRODUCT_SORT_OPTIONS)}
   </div>
 </div>
+<p class="browse-index-link">Know the name? <a href="/a-z/">See every category and product on one page, A to Z <span aria-hidden="true">&rarr;</span></a></p>
 <h2 id="sort-heading" class="sort-heading">Coming soon first, then the longest waits, discontinued last</h2>
 <p id="no-results" class="page-intro" style="display:none;">No products match your search.</p>
 <div class="card-grid product-list" id="grid" data-mode="all">
@@ -5643,6 +5684,7 @@ module.exports = {
   setCustomCategoryIcons,
   homePage,
   allProductsPage,
+  azPage,
   discontinuedPage,
   comingSoonPage,
   categoriesIndexPage,

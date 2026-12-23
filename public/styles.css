@@ -2662,16 +2662,16 @@ body.is-admin .site-search { display: none; }
 @media (min-width: 861px) {
   .site-header { flex-wrap: nowrap; column-gap: 1.25rem; }
   .site-nav { flex: 0 1 auto; min-width: 0; flex-direction: column; flex-wrap: nowrap; align-items: flex-start; row-gap: 18px; }
-  .site-nav-links { display: flex; flex-wrap: wrap; column-gap: 1.6rem; row-gap: 0.5rem; }
+  .site-nav-links { display: flex; flex-wrap: wrap; column-gap: 1.2rem; row-gap: 0.5rem; }
   .site-nav-links a { margin-left: 0; }
   .site-search { margin-left: 0; width: 330px; max-width: 100%; box-sizing: border-box; }
   .site-search input { width: auto; flex: 1 1 auto; min-width: 0; }
   .site-search-dropdown { left: 0; right: auto; }
 }
-/* Seven links: a little closer together on narrower laptops, so they
+/* Eight links: a little closer together on narrower laptops, so they
    stay on one line. */
 @media (min-width: 861px) and (max-width: 1080px) {
-  .site-nav-links { column-gap: 0.95rem; }
+  .site-nav-links { column-gap: 0.7rem; }
   .site-nav-links a { font-size: 14px; }
 }
 
@@ -5158,9 +5158,8 @@ button.x-sched-tool { width: 34px; padding: 0; font-size: 18px; line-height: 1; 
 .callout-head .jump-pill { margin-left: 0; }
 @media (prefers-reduced-motion: reduce) { .jump-pill:hover { transform: none; } }
 
-/* All products: one card to browse by. A row of product lines (iPhone,
-   Mac, iPod...), the picked line's families underneath, then one row
-   for show / search / sort. Forty-odd family pills at once was a wall. */
+/* All products: one card to browse by. Search, then what to show and the
+   order. (Categories have their own page, and the A to Z.) */
 .browse-panel {
   margin: 1rem 0 1.25rem;
   padding: 14px 16px;
@@ -5169,72 +5168,9 @@ button.x-sched-tool { width: 34px; padding: 0; font-size: 18px; line-height: 1; 
   border-radius: 18px;
   box-shadow: 0 6px 20px rgba(20, 33, 61, 0.06);
 }
-.line-bar { display: flex; flex-wrap: wrap; gap: 6px; }
-.line-chip {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 36px;
-  padding: 4px 11px 4px 4px;
-  border: 1.5px solid var(--border);
-  border-radius: 999px;
-  background: #fff;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-  -webkit-tap-highlight-color: transparent;
-}
-.line-chip[hidden] { display: none; }
-.line-chip[data-line="all"] { padding: 4px 15px; }
-.line-chip-icon {
-  display: grid;
-  place-items: center;
-  width: 25px;
-  height: 25px;
-  border-radius: 50%;
-  background: var(--accent-bg);
-  color: var(--accent-dark);
-}
-/* The numbers ride along on phones, where the row is swiped; on a
-   computer the ten chips only fit one row without them, and the count
-   for the picked line shows in the row underneath. */
-.line-chip-count { display: none; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
-.line-chip:hover { border-color: var(--accent); }
-.line-chip.active { background: var(--navy); border-color: var(--navy); color: #fff; }
-.line-chip.active .line-chip-count { color: rgba(255, 255, 255, 0.72); }
-.line-chip.active .line-chip-icon { background: rgba(255, 255, 255, 0.16); color: #fff; }
-.line-chip:focus-visible,
 .browse-panel .filter-btn:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 2px; }
 
-.family-row { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
-.family-row[hidden] { display: none; }
-.family-row .filter-bar { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; }
-.family-row .filter-btn {
-  flex: none;
-  padding: 5px 10px;
-  border: 1px solid var(--border);
-  background: #faf8f3;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text);
-  white-space: nowrap;
-}
-.family-row .filter-btn[hidden] { display: none; }
-.family-row .filter-btn .filter-btn-count { color: var(--text-secondary); font-weight: 500; opacity: 1; }
-.family-row .filter-btn:hover { background: var(--accent-bg); border-color: var(--accent); color: var(--accent-dark); }
-.family-row .filter-btn:hover .filter-btn-count { color: var(--accent-dark); }
-/* One look for whatever is chosen, on all three rows: filled navy. */
-.family-row .filter-btn.active,
-.family-row .filter-btn.active:hover { background: var(--navy); border-color: var(--navy); color: #fff; }
-.family-row .filter-btn.active .filter-btn-count,
-.family-row .filter-btn.active:hover .filter-btn-count { color: rgba(255, 255, 255, 0.78); }
-
-.browse-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.browse-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .browse-seg.filter-bar {
   display: inline-flex;
   flex-wrap: nowrap;
@@ -5258,62 +5194,18 @@ button.x-sched-tool { width: 34px; padding: 0; font-size: 18px; line-height: 1; 
 .browse-seg .filter-btn.active,
 .browse-seg .filter-btn.active:hover { background: var(--navy); color: #fff; box-shadow: 0 1px 4px rgba(20, 33, 61, 0.25); }
 .browse-seg .filter-btn.active .filter-btn-count { color: rgba(255, 255, 255, 0.78); opacity: 1; }
-.browse-tools .search-input {
-  flex: 1 1 220px;
-  max-width: none;
-  padding: 9px 15px;
-  border: 1.5px solid var(--border);
-  border-radius: 999px;
-}
 .browse-tools .sort-select { border: 1.5px solid var(--border); border-radius: 999px; padding: 9px 14px; }
-.browse-tools .search-input:focus,
 .browse-tools .sort-select:focus { border-color: var(--accent); outline: none; }
 
 @media (max-width: 700px) {
   .browse-panel { padding: 12px; border-radius: 16px; }
-  /* Lines and families each stay on one row you swipe along, fading at
-     the right edge to show there is more. */
-  .line-bar,
-  .family-row .filter-bar {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    margin: 0 -12px;
-    padding: 0 30px 0 12px;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent);
-    mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent);
-  }
-  .line-bar::-webkit-scrollbar,
-  .family-row .filter-bar::-webkit-scrollbar { display: none; }
-  .line-bar { gap: 8px; }
-  .line-chip { gap: 7px; min-height: 44px; padding: 4px 13px 4px 5px; }
-  .line-chip[data-line="all"] { padding: 4px 16px; }
-  .line-chip-icon { width: 30px; height: 30px; }
-  .line-chip-count { display: inline; }
-  .family-row { margin-top: 10px; padding-top: 10px; }
-  .family-row .filter-bar { gap: 6px; }
-  .family-row .filter-btn { min-height: 40px; padding: 6px 13px; font-size: 13px; }
-  .browse-tools { gap: 8px; margin-top: 10px; }
+  .browse-tools { gap: 10px; }
+  .browse-tools .search-box { flex: 0 0 100%; }
   .browse-seg.filter-bar { display: flex; width: 100%; box-sizing: border-box; }
   .browse-seg .filter-btn { flex: 1 1 auto; justify-content: center; min-height: 40px; padding: 7px 8px; }
-  .browse-tools .search-input { flex: 1 1 0; width: auto; min-width: 0; }
-  .browse-tools .sort-select-wrap { flex: 0 0 40%; width: auto; min-width: 0; }
+  .browse-tools .sort-select-wrap { flex: 0 0 100%; width: auto; min-width: 0; }
   .browse-tools .sort-select { width: 100%; min-width: 0; }
 }
-/* A tablet (touch, wider than a phone): the lines are one swiped row too. */
-@media (min-width: 701px) and (hover: none) {
-  .line-bar {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-right: 30px;
-    scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent);
-    mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent);
-  }
-  .line-bar::-webkit-scrollbar { display: none; }
-}
-
 /* Header search: a magnifying glass in the bar; pressing it opens the
    field. On a computer the field opens over the right-hand end of the
    links; on a phone it opens as its own row under the bar, beside the
@@ -5424,8 +5316,8 @@ body.is-admin .search-toggle { display: none; }
 @media (min-width: 861px) and (max-width: 960px) {
   .site-header { column-gap: 0.9rem; }
   .site-logo-img { width: 96px; height: 96px; }
-  .site-nav-links { column-gap: 0.7rem; }
-  .site-nav-links a { font-size: 13.5px; }
+  .site-nav-links { column-gap: 0.6rem; }
+  .site-nav-links a { font-size: 12.5px; }
 }
 
 /* Admin: "This product replaces" and "Replaced by" as a search box over
@@ -6776,3 +6668,97 @@ details.banner-slot[open] .banner-slot-toggle { transform: rotate(-135deg); marg
 
 /* An album's story: the two ways to ask Claude, side by side. */
 .admin-ask-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* A search field drawn to be noticed (All products, A to Z): a sunset
+   edge, a magnifying glass on orange, and a glow while typing. */
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 300px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 4px 16px 4px 5px;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: linear-gradient(#fff, #fff) padding-box, linear-gradient(90deg, #f0922e, var(--accent) 45%, #7a2a3c) border-box;
+  box-shadow: 0 4px 14px rgba(194, 84, 12, 0.16);
+  transition: box-shadow 0.15s ease;
+}
+.search-box:hover { box-shadow: 0 5px 18px rgba(194, 84, 12, 0.24); }
+.search-box:focus-within { box-shadow: 0 0 0 4px rgba(194, 84, 12, 0.18), 0 5px 18px rgba(194, 84, 12, 0.2); }
+.search-box-icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: #fff; }
+.search-box .search-input,
+.search-box .search-input:focus {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  background: none;
+  font-size: 16px;
+  font-weight: 500;
+}
+.search-box .search-input::placeholder { color: var(--text-secondary); opacity: 1; }
+.search-box--large { padding: 6px 20px 6px 7px; gap: 14px; }
+.search-box--large .search-box-icon { width: 44px; height: 44px; }
+.search-box--large .search-input, .search-box--large .search-input:focus { min-height: 44px; font-size: 18px; }
+.browse-index-link { margin: 0 0 1.25rem; font-size: 14px; color: var(--text-secondary); }
+.browse-index-link a { color: var(--accent-dark); font-weight: 700; text-decoration: none; }
+.browse-index-link a:hover { text-decoration: underline; }
+
+/* The A to Z page: thin rows in columns, read down each column. */
+.az-search { margin: 1.25rem 0 1.5rem; }
+.az-count { margin: 10px 0 0 6px; font-size: 13px; color: var(--text-secondary); }
+.az-section[hidden], .az-group[hidden], .az-divider[hidden], .az-letters[hidden], .az-list li[hidden] { display: none; }
+.az-section h2 { margin: 0 0 10px; }
+.az-list { list-style: none; margin: 0; padding: 0; columns: 4; column-gap: 22px; }
+.az-list li { break-inside: avoid; margin: 0; }
+.az-list a {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 6px;
+  border-bottom: 1px solid #efede7;
+  border-radius: 4px 4px 0 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--text);
+  text-decoration: none;
+}
+.az-list a:hover, .az-list a:focus-visible { background: var(--accent-bg); color: var(--accent-dark); }
+.az-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.az-year { flex: none; font-size: 11.5px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.az-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #3d7a1e; vertical-align: 1px; }
+.az-list .az-dot { flex: none; align-self: flex-start; margin-top: 6px; }
+.az-list--categories a { align-items: center; font-weight: 700; padding: 5px 6px; }
+.az-icon { flex: none; display: grid; place-items: center; width: 20px; height: 20px; color: var(--accent-dark); }
+.az-icon svg, .az-icon img { width: 18px; height: 18px; }
+.az-divider { display: flex; align-items: flex-end; gap: 14px; margin: 26px 0 22px; }
+.az-divider span { flex: 1; height: 3px; border-radius: 3px; background: linear-gradient(90deg, transparent, #f0922e 55%, #7a2a3c); }
+.az-divider span:last-child { transform: scaleX(-1); }
+.az-divider svg { flex: none; display: block; margin-bottom: 1px; }
+.az-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-bottom: 12px; }
+.az-head h2 { margin: 0; }
+.az-key { margin: 0; font-size: 13px; color: var(--text-secondary); }
+.az-key .az-dot { margin: 0 3px 0 0; }
+.az-letters { display: flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
+.az-letters a { display: grid; place-items: center; min-width: 32px; height: 32px; border-radius: 8px; background: #f1efe9; color: var(--navy); font-size: 14px; font-weight: 800; text-decoration: none; }
+.az-letters a:hover, .az-letters a:focus-visible { background: var(--accent); color: #fff; }
+.az-group { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 4px; padding: 8px 0 12px; scroll-margin-top: 12px; }
+.az-letter { margin: 0; font-size: 26px; font-weight: 900; line-height: 1; color: var(--accent); }
+@media (max-width: 960px) { .az-list { columns: 3; } }
+@media (max-width: 700px) {
+  .az-list { columns: 2; column-gap: 14px; }
+  .az-list a { padding: 6px 2px; gap: 6px; }
+  .az-list--categories a { padding: 7px 2px; }
+  .az-group { grid-template-columns: minmax(0, 1fr); }
+  .az-letter { padding: 4px 2px; border-bottom: 2px solid var(--accent); }
+  .az-letters { margin-left: 0; width: 100%; }
+  .az-letters a { flex: 1; min-width: 36px; height: 40px; }
+  .search-box--large .search-input, .search-box--large .search-input:focus { font-size: 16px; }
+}
