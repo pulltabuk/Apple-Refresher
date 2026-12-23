@@ -306,6 +306,8 @@
       nextHtml = s.out
         ? 'It has already been replaced: the ' + productLink(s) + came + '. The ' + esc(n) + ' is still on sale alongside it.'
         : 'Its successor, the ' + productLink(s) + ', is due ' + onDate(s.due) + '.';
+    } else if (c.status.hasCycle && !c.status.canForecast) {
+      next = 'Apple has not announced one, and with only two releases on record, ' + days(c.status.avgCycleDays) + ' apart, it is too early to tell.';
     } else if (c.status.hasCycle && c.status.avgCycleDays > 0) {
       const due = new Date(new Date(c.status.lastRefresh).getTime() + c.status.avgCycleDays * DAY);
       const when = MONTHS[due.getUTCMonth()] + ' ' + due.getUTCFullYear();
@@ -318,7 +320,7 @@
     add('When is the next ' + n + ' coming out?', next, nextHtml);
     const count = Number(c.lineCount) || 0;
     const history = count >= 2 && c.status.hasCycle
-      ? num(count) + ' releases are on record for this line, about ' + days(c.status.avgCycleDays) + ' apart on average.'
+      ? num(count) + ' releases are on record for this line, ' + (c.status.canForecast ? 'about ' + days(c.status.avgCycleDays) + ' apart on average.' : days(c.status.avgCycleDays) + ' apart.')
       : 'One release is on record so far, so there is no cycle to measure yet.';
     add(n + ' refresh cycle history', history,
       esc(history) + (c.hasTimeline ? ' <a href="#release-history">See the full timeline&nbsp;&darr;</a>' : '') + (familyLink ? ' More in the ' + familyLink + '.' : ''), false);

@@ -1144,14 +1144,19 @@ function categoryStatsSentence(category, items) {
 
   if (past.length < 2) return '';
   const sinceLast = toDays(past[past.length - 1], today);
-  const parts = [`Across the ${past.length} release dates recorded here (several products often launch on the same day), Apple has updated ${cat} ${cadence(avg)}.`];
+  const early = past.length < 3;
+  const parts = [early
+    ? `Two ${cat} release dates are recorded here, ${plural(avg, 'day', 'days')} apart.`
+    : `Across the ${past.length} release dates recorded here (several products often launch on the same day), Apple has updated ${cat} ${cadence(avg)}.`];
   // Name the release this counts from, so the number reads as the
   // family's, not one product's.
   const lastDate = past[past.length - 1];
   const lastNames = items.filter((i) => (i.product.refresh_history || []).indexOf(lastDate) !== -1).map((i) => i.product.name).sort((a, b) => a.localeCompare(b));
   const who = lastNames.length > 2 ? `the ${lastNames[0]} and others` : lastNames.length ? `the ${lastNames.join(' and the ')}` : '';
   const latest = `The latest ${cat} release${who ? `, ${escapeHtml(who)},` : ''} was ${plural(sinceLast, 'day', 'days')} ago`;
-  if (sinceLast > avg * 1.25) {
+  if (early) {
+    parts.push(`${latest}. It is too early to tell when the next is due.`);
+  } else if (sinceLast > avg * 1.25) {
     parts.push(`${latest}, well past the usual gap.`);
   } else if (sinceLast > avg) {
     parts.push(`${latest}, a little beyond the usual gap.`);
@@ -1969,7 +1974,7 @@ function featuredCardHtml(product, statusInfo, productsBySlug, role, turn) {
   const predecessor = product.previous_model && productsBySlug ? productsBySlug[product.previous_model] : null;
   // Once the predicted date has gone by, saying "expected" is wrong: it
   // was expected, and the product is overdue.
-  const expectedDate = statusInfo && statusInfo.hasCycle && !product.discontinued
+  const expectedDate = statusInfo && statusInfo.canForecast && !product.discontinued
     ? new Date(new Date(statusInfo.lastRefresh).getTime() + statusInfo.avgCycleDays * 86400000)
     : null;
   const expectedPassed = expectedDate ? expectedDate.getTime() < Date.now() : false;
@@ -3452,8 +3457,9 @@ function categoryRowHtml({ category, items }) {
   let next;
   if (upcoming) {
     next = { kind: 'coming', value: formatDate(upcoming), caption: 'date announced' };
-  } else if (!cad) {
-    next = past.length === 1 ? { kind: 'early', value: 'Only one release', caption: 'so far' } : { kind: 'early', value: 'Too early', caption: 'to tell' };
+  } else if (!cad || cad.releases < 3) {
+    // One gap is not a pattern: a date needs three releases behind it.
+    next = { kind: 'early', value: 'Too early to tell', caption: `${plural(past.length, 'release', 'releases')} on record` };
   } else {
     const due = new Date(lastDate).getTime() + cad.avg * 86400000;
     const why = `Based on ${cad.releases} release dates, about every ${plural(cad.avg, 'day', 'days')}`;
@@ -3501,7 +3507,7 @@ ${pageIntroHtml(pageContent, siteUrl, 'intro')}
 </div>
 <p id="category-no-results" class="page-intro category-no-results" hidden>No line still being made matches that. It may have ended: <a href="/a-z/" data-az-link>search every product</a>.</p>
 <div class="category-list" id="category-list">${rows.map((r) => r.html).join('\n')}</div>
-<p class="category-list-note">Each estimate is the line&rsquo;s latest release plus its average gap between releases. Once Apple announces a date, that shows instead. Lines that have ended are on the <a href="/a-z/">A to Z</a>.</p>
+<p class="category-list-note">Each estimate is the line&rsquo;s latest release plus its average gap between releases, given only once a line has had at least three. Once Apple announces a date, that shows instead. Lines that have ended are on the <a href="/a-z/">A to Z</a>.</p>
 ${pageIntroHtml(pageContent, siteUrl, 'footer')}`;
   return shell({
     title: 'Apple Sunset: When Is the Next Apple Release Expected?',
@@ -4078,6 +4084,7 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
       : !product.discontinued && cycle && cycle.single ? `About every ${plural(cycle.days, 'day', 'days')}<span class="key-fact-note">across ${escapeHtml(cycle.family || 'the family')}</span>` : null, 'cycle'),
     (() => {
       if (!status || !status.hasCycle || product.discontinued) return '';
+      if (!status.canForecast) return keyFact('Next expected', 'Too early to tell<span class="key-fact-note">two releases on record</span>', 'expected');
       const due = new Date(new Date(status.lastRefresh).getTime() + status.avgCycleDays * 86400000);
       const label = due.getTime() < Date.now() ? 'Was expected' : 'Next expected';
       return keyFact(label, due.toLocaleDateString('en-GB', { year: 'numeric', month: 'short' }), 'expected');

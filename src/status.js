@@ -77,7 +77,11 @@ function computeStatus(product, today = new Date()) {
   // state one or predict a date.
   const hasCycle = history.length >= 2;
 
-  return { daysSince, avgCycleDays, ratio, status, lastRefresh, hasCycle };
+  // Two releases give one gap: enough to state, too little to predict
+  // the next date from. Three is the least any page forecasts with.
+  const canForecast = history.length >= 3;
+
+  return { daysSince, avgCycleDays, ratio, status, lastRefresh, hasCycle, canForecast };
 }
 
 module.exports = { computeStatus, lineHistory, withLineHistory, CATEGORY_DEFAULT_CYCLE_DAYS };
