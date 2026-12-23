@@ -5806,8 +5806,11 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
 .promo-verdict--overdue { color: #ff9d8a; }
 .promo-ad { padding: 1px 6px; border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 4px; font-size: 10px; letter-spacing: 0.06em; color: rgba(255, 255, 255, 0.85); }
 .promo-host { font-weight: 600; letter-spacing: 0.02em; text-transform: none; color: rgba(255, 255, 255, 0.6); }
-.promo-title { font-size: 23px; font-weight: 900; line-height: 1.1; letter-spacing: -0.02em; color: #fff; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
-.promo-line { font-size: 14px; font-weight: 500; line-height: 1.3; color: rgba(255, 255, 255, 0.8); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
+/* The words are never cut short: a long title or line runs on to the
+   next line, and the banner grows to hold it. */
+.promo-title, .promo-line { display: block; overflow-wrap: anywhere; }
+.promo-title { font-size: 23px; font-weight: 900; line-height: 1.1; letter-spacing: -0.02em; color: #fff; text-wrap: balance; }
+.promo-line { font-size: 14px; font-weight: 500; line-height: 1.35; color: rgba(255, 255, 255, 0.8); text-wrap: pretty; }
 .promo-facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 1px; }
 .promo-fact { padding: 3px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.09); border: 1px solid rgba(255, 255, 255, 0.14); font-size: 12.5px; font-weight: 600; line-height: 1.3; color: rgba(255, 255, 255, 0.84); white-space: nowrap; }
 .promo-fact b { font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; }
@@ -5853,8 +5856,8 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
   .promo-slide { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "art body" "cta cta"; align-items: start; gap: 12px 12px; min-height: 0; padding: 12px 12px 12px; }
   .promo-art { grid-area: art; width: 92px; aspect-ratio: 1; }
   .promo-body { grid-area: body; gap: 4px; }
-  .promo-title { font-size: 18px; -webkit-line-clamp: 2; }
-  .promo-line { font-size: 13.5px; -webkit-line-clamp: 2; }
+  .promo-title { font-size: 18px; }
+  .promo-line { font-size: 13.5px; }
   .promo-fact { font-size: 12px; padding: 2px 8px; }
   .promo-fact:nth-child(n+3) { display: inline-block; }
   .promo-cta { grid-area: cta; justify-self: start; margin-bottom: 0; }
@@ -6582,7 +6585,7 @@ details.banner-slot[open] .banner-slot-toggle { transform: rotate(-135deg); marg
   .promo .promo-body { display: contents; }
   .promo .promo-art { grid-area: art; align-self: center; width: 64px; aspect-ratio: 1; border-radius: 12px; }
   .promo .promo-eyebrow { grid-area: eyebrow; align-self: end; margin-bottom: 5px; }
-  .promo .promo-title { grid-area: title; align-self: start; font-size: 19px; line-height: 1.15; -webkit-line-clamp: 2; }
+  .promo .promo-title { grid-area: title; align-self: start; font-size: 19px; line-height: 1.15; }
   .promo .promo-facts { grid-area: facts; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
   .promo .promo-fact { flex: 1 1 auto; padding: 6px 10px; font-size: 12.5px; text-align: center; white-space: nowrap; }
   .promo .promo-fact:nth-child(n+3) { display: none; }

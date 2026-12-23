@@ -4340,16 +4340,18 @@
     }
     if (newest && days <= 120) add((sameDay ? 'Among Apple\u2019s newest releases' : 'Apple\u2019s newest release') + ': out for just ' + dayWord(days) + '.');
     if (avg > 0) {
+      // A date is only predicted from three releases or more, as elsewhere.
+      const forecast = line.length >= 3;
       const ratio = days / avg;
       const pct = Math.max(1, Math.round(ratio * 100));
       const due = monthOf(new Date(last).getTime() + avg * DAY);
       if (ratio < 0.5) {
         add('Only ' + dayWord(days) + ' old. Apple usually waits about ' + num(avg) + ' days before updating it.');
         add('Just ' + pct + '% through its usual refresh cycle, so a new one isn\u2019t due for a while.');
-        add('Going by its usual cycle, the next update isn\u2019t expected until around ' + due + '.');
+        if (forecast) add('Going by its usual cycle, the next update isn\u2019t expected until around ' + due + '.');
       } else if (ratio < 1) {
         add(pct + '% through its usual ' + num(avg) + '-day cycle: still a sound time to buy.');
-        add('Going by its usual cycle, the next update is expected around ' + due + '.');
+        if (forecast) add('Going by its usual cycle, the next update is expected around ' + due + '.');
         if (exact) add('Released ' + date(last) + '. Apple usually updates it about every ' + num(avg) + ' days.');
       } else {
         add(ratio < 1.15
