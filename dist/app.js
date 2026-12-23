@@ -146,9 +146,10 @@
     var first = releases[0] || null;
     var when = date || first;
     var startsLine = product.is_new_launch || product.previous_model === '__new__';
-    if (when && (when === product.original_launch_date || (startsLine && when === first))) return 'First of the line';
+    var replaced = !!product.previous_model && product.previous_model !== '__new__';
+    if (when && ((when === product.original_launch_date && !replaced) || (startsLine && when === first))) return 'First of the line';
     if (when && first && when !== first) return 'Refresh of an existing model';
-    return product.previous_model && product.previous_model !== '__new__' ? 'Successor model' : 'New model';
+    return replaced ? 'Successor model' : 'New model';
   }
 
   function launchDateJS(product) {
@@ -1837,19 +1838,20 @@
       launch: launch, latest: latest, endOfLine: endOfLine, announced: newestInfo.announced, hasTimeline: timelinePoints.length > 0
     })) : null;
     lastProductSeoJS = seo;
+    var todayIso = new Date().toISOString().slice(0, 10);
     var lineStop = function (linked, raw) {
       return linked
-        ? { href: '/products/' + linked.slug + '/', name: escapeHtmlJS(linked.name), icon: productIconJS(linked, 48) }
+        ? { href: '/products/' + linked.slug + '/', name: escapeHtmlJS(linked.name), icon: productIconJS(linked, 48), note: window.SeoKit.stopDate(linked.original_launch_date || launchDateJS(linked), todayIso) }
         : { name: readableSlugFallbackJS(raw), icon: categoryIconJS(product.category, 48) };
     };
     var lineage = window.SeoKit && window.SeoKit.lineageHtml ? window.SeoKit.lineageHtml({
       before: predecessor || (product.previous_model && product.previous_model !== '__new__')
         ? lineStop(predecessor, product.previous_model)
         : sortedDates.length && releaseTypeJS(product) === 'First of the line' ? { mark: 'first', name: 'None: first of the line' } : { mark: 'unknown', name: 'Not recorded' },
-      now: { name: escapeHtmlJS(product.name), icon: productIconJS(product, 48) },
-      after: Object.assign({ extra: product.discontinued ? '' : window.SeoKit.waitLine(product.waiting_count) }, successor || product.replaced_by
+      now: { name: escapeHtmlJS(product.name), icon: productIconJS(product, 48), note: window.SeoKit.stopDate(launch, todayIso) },
+      after: successor || product.replaced_by
         ? lineStop(successor, product.replaced_by)
-        : endOfLine ? { mark: 'end', name: 'Nothing: end of the line' } : product.discontinued ? { mark: 'unknown', name: 'Not recorded' } : seo && seo.nextStop ? { mark: 'next', name: escapeHtmlJS(seo.nextStop.name), note: escapeHtmlJS(seo.nextStop.note) } : { mark: 'current', name: isOnSaleNowJS(product) ? 'Still current' : 'Nothing newer' })
+        : endOfLine ? { mark: 'end', name: 'Nothing: end of the line' } : product.discontinued ? { mark: 'unknown', name: 'Not recorded' } : seo && seo.nextStop ? { mark: 'next', name: escapeHtmlJS(seo.nextStop.name), note: escapeHtmlJS(seo.nextStop.note) } : { mark: 'current', name: isOnSaleNowJS(product) ? 'Still current' : 'Nothing newer' }
     }) : '';
     var specs = [
       detailCardJS('line', 'Before and after', lineage),
@@ -1857,8 +1859,7 @@
         detailRowJS('Family', pillJS(product.category), 'Not recorded', 'family'),
         detailRowJS('Status', '<span class="detail-status detail-status--' + (product.discontinued ? 'gone' : 'current') + '">' + (product.discontinued ? 'Discontinued' : 'Current') + '</span>', '', 'status'),
         detailRowJS('Release type', sortedDates.length ? releaseTypeJS(product) : '', 'Not recorded', 'type'),
-        detailRowJS('Apple support', detailNoteJS(product.discontinued ? appleSupportStatusJS(product) : 'Supported (current product)'), 'Not recorded', 'support'),
-        daysInfo && daysInfo.days >= 0 ? detailRowJS('Days counted from', detailNoteJS(pluralJS(daysInfo.days, 'day', 'days') + ' (' + (product.days_basis === 'launch' ? 'first release' : 'latest release') + ')'), '', 'days') : ''
+        detailRowJS('Apple support', detailNoteJS(product.discontinued ? appleSupportStatusJS(product) : 'Supported (current product)'), 'Not recorded', 'support')
       ]),
       detailCardJS('links', 'Links', [
         detailRowJS('Apple\u2019s page', appleLinkHtmlJS(product, 'apple_url', 'apple.com', 'No longer on Apple\u2019s website', productsBySlug), 'No link recorded', 'apple'),
@@ -1908,7 +1909,6 @@
       (product.rumor_note ? '<div class="callout"><div class="callout-head"><h2 class="callout-label tone-h">' + twoToneJS('Notes') + '</h2>' + (releaseHistorySection ? '<a class="jump-pill" href="#release-history">Release history <span aria-hidden="true">&darr;</span></a>' : '') + '</div><div class="callout-body' + (String(product.rumor_note || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().length > 700 ? ' callout-body--cols' : '') + '">' + sanitizeRichTextJS(product.rumor_note) + '</div></div>' : '') +
       (seo ? seo.qaHtml : '') +
       '<div class="detail-cards">' + specs + '</div>' +
-      (product.discontinued ? '' : '<button class="wait-btn wait-btn--large" data-product-id="' + product.id + '" data-slug="' + product.slug + '" data-count="' + (product.waiting_count || 0) + '">Are you looking forward to a new ' + escapeHtmlJS(product.category) + '?</button>') +
       // Must stay in step with productPage() in src/templates.js: more in
       // the family first, then its release history.
       relatedProductsHtmlJS(product, productsBySlug, !!releaseHistorySection && !product.rumor_note) +
@@ -2052,69 +2052,6 @@
     });
   }
   wireSkies(document);
-
-  // --- Waiting button: works whether rendered at build time or injected live.
-
-  function votedKey(slug) { return 'waited_' + slug; }
-  function votedCountKey(slug) { return 'waited_count_' + slug; }
-
-  function wireWaitButtons(buttons) {
-    buttons.forEach(function (btn) {
-      var slug = btn.getAttribute('data-slug');
-      var baseCount = parseInt(btn.getAttribute('data-count'), 10) || 0;
-      // The product page's own button sits under the details, outside
-      // .product-info, so look for the count across the whole page.
-      var container = btn.closest('.product-info') || btn.closest('.product-page');
-      var countEl = container ? container.querySelector('.wait-count-value') : null;
-
-      function showVoted(count) {
-        if (countEl) {
-          countEl.textContent = count;
-          // The word goes with the number: "1 person", "2 people". (It
-          // used to stay as the page was built, so 1 becoming 2 read
-          // "2 person".)
-          var word = count === 1 ? 'person' : 'people';
-          var wordEl = container.querySelector('.wait-count-word');
-          if (wordEl) wordEl.textContent = word;
-          else if (countEl.nextSibling && countEl.nextSibling.nodeType === 3) countEl.nextSibling.textContent = ' ' + word;
-        }
-        // The count stays out of sight until enough people are waiting
-        // (SeoKit.WAIT_SHOWN_FROM). Someone who has just joined still
-        // gets told it worked.
-        var line = container ? container.querySelector('.lineage-wait') : null;
-        if (line) {
-          line.hidden = false;
-          if (count < ((window.SeoKit && window.SeoKit.WAIT_SHOWN_FROM) || 5)) { line.textContent = 'You\u2019re waiting for the next one'; line.classList.add('lineage-wait--mine'); }
-        }
-        btn.style.display = 'none';
-      }
-
-      if (localStorage.getItem(votedKey(slug))) {
-        var storedCount = parseInt(localStorage.getItem(votedCountKey(slug)), 10);
-        showVoted(isNaN(storedCount) ? baseCount : storedCount);
-      }
-
-      btn.addEventListener('click', function () {
-        if (localStorage.getItem(votedKey(slug))) return;
-        var newCount = baseCount + 1;
-        showVoted(newCount);
-        localStorage.setItem(votedKey(slug), '1');
-        localStorage.setItem(votedCountKey(slug), String(newCount));
-        var productId = btn.getAttribute('data-product-id');
-        if (window.SUPABASE_URL && window.SUPABASE_ANON_KEY) {
-          fetch(window.SUPABASE_URL + '/rest/v1/rpc/increment_waiting', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              apikey: window.SUPABASE_ANON_KEY,
-              Authorization: 'Bearer ' + window.SUPABASE_ANON_KEY,
-            },
-            body: JSON.stringify({ product_id_input: productId }),
-          }).catch(function () {});
-        }
-      });
-    });
-  }
 
   // --- Filters. Each .filter-bar carries data-filter-key (category,
   // status, decade); cards carry a matching data-* attribute. Any number
@@ -2951,7 +2888,6 @@
 
   revealAdminEditLinks(document.querySelectorAll('.admin-edit-link'));
   wireTweetButtons(document.querySelectorAll('.tweet-btn'));
-  wireWaitButtons(document.querySelectorAll('.wait-btn'));
 
   // --- Live refresh: homepage hero (3 random cards, one featured) and
   // the gallery strip (the ten newest albums).
@@ -4144,7 +4080,6 @@
         if (!product) return;
         var status = product.discontinued ? null : computeStatusJS(product);
         productPageEl.innerHTML = productBodyHtmlJS(product, status, bySlug, galleryPhotos);
-        wireWaitButtons(productPageEl.querySelectorAll('.wait-btn'));
         wireSkies(productPageEl);
         alignKeyFacts();
         revealAdminEditLinks(productPageEl.querySelectorAll('.admin-edit-link'));

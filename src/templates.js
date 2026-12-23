@@ -315,7 +315,7 @@ function releaseDates(product) {
 // line's launch, whether it is the product's first release, and whether
 // the product replaced another. Must match releaseTypeJS() in
 // public/app.js.
-//   the launch of a line               -> "First of the line"
+//   the launch of a line (nothing before it) -> "First of the line"
 //   a later release of the same product -> "Refresh of an existing model"
 //   a first release that replaced one   -> "Successor model"
 //   a first release that replaced none  -> "New model"
@@ -324,9 +324,12 @@ function releaseType(product, date) {
   const first = releases[0] || null;
   const when = date || first;
   const startsLine = product.is_new_launch || product.previous_model === '__new__';
-  if (when && (when === product.original_launch_date || (startsLine && when === first))) return 'First of the line';
+  // A product that replaced another did not start its line, even though
+  // its first release is on record as its original launch date.
+  const replaced = !!product.previous_model && product.previous_model !== '__new__';
+  if (when && ((when === product.original_launch_date && !replaced) || (startsLine && when === first))) return 'First of the line';
   if (when && first && when !== first) return 'Refresh of an existing model';
-  return product.previous_model && product.previous_model !== '__new__' ? 'Successor model' : 'New model';
+  return replaced ? 'Successor model' : 'New model';
 }
 
 function launchDate(product) {
@@ -4110,17 +4113,18 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
   const seo = SeoKit.product(productSeoFacts(product, status, productsBySlug, {
     launch, latest, endOfLine, announced: newestInfo.announced, hasTimeline: timelinePoints.length > 0,
   }));
+  const todayIso = new Date().toISOString().slice(0, 10);
   const lineStop = (linked, raw) => linked
-    ? { href: `/products/${linked.slug}/`, name: escapeHtml(linked.name), icon: productIcon(linked, 48) }
+    ? { href: `/products/${linked.slug}/`, name: escapeHtml(linked.name), icon: productIcon(linked, 48), note: SeoKit.stopDate(linked.original_launch_date || launchDate(linked), todayIso) }
     : { name: readableSlugFallback(raw), icon: categoryIcon(product.category, 48) };
   const lineage = SeoKit.lineageHtml({
     before: predecessor || (product.previous_model && product.previous_model !== '__new__')
       ? lineStop(predecessor, product.previous_model)
       : sortedDates.length && releaseType(product) === 'First of the line' ? { mark: 'first', name: 'None: first of the line' } : { mark: 'unknown', name: 'Not recorded' },
-    now: { name: escapeHtml(product.name), icon: productIcon(product, 48) },
-    after: Object.assign({ extra: product.discontinued ? '' : SeoKit.waitLine(product.waiting_count) }, successor || product.replaced_by
+    now: { name: escapeHtml(product.name), icon: productIcon(product, 48), note: SeoKit.stopDate(launch, todayIso) },
+    after: successor || product.replaced_by
       ? lineStop(successor, product.replaced_by)
-      : endOfLine ? { mark: 'end', name: 'Nothing: end of the line' } : product.discontinued ? { mark: 'unknown', name: 'Not recorded' } : seo.nextStop ? { mark: 'next', name: escapeHtml(seo.nextStop.name), note: escapeHtml(seo.nextStop.note) } : { mark: 'current', name: isOnSaleNow(product) ? 'Still current' : 'Nothing newer' }),
+      : endOfLine ? { mark: 'end', name: 'Nothing: end of the line' } : product.discontinued ? { mark: 'unknown', name: 'Not recorded' } : seo.nextStop ? { mark: 'next', name: escapeHtml(seo.nextStop.name), note: escapeHtml(seo.nextStop.note) } : { mark: 'current', name: isOnSaleNow(product) ? 'Still current' : 'Nothing newer' },
   });
   const specs = [
     detailCard('line', 'Before and after', lineage),
@@ -4129,7 +4133,6 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
       detailRow('Status', `<span class="detail-status detail-status--${product.discontinued ? 'gone' : 'current'}">${product.discontinued ? 'Discontinued' : 'Current'}</span>`, '', 'status'),
       detailRow('Release type', sortedDates.length ? releaseType(product) : '', 'Not recorded', 'type'),
       detailRow('Apple support', detailNote(product.discontinued ? appleSupportStatus(product) : 'Supported (current product)'), 'Not recorded', 'support'),
-      daysInfo && daysInfo.days >= 0 ? detailRow('Days counted from', detailNote(`${plural(daysInfo.days, 'day', 'days')} (${product.days_basis === 'launch' ? 'first release' : 'latest release'})`), '', 'days') : '',
     ]),
     detailCard('links', 'Links', [
       detailRow('Apple\u2019s page', appleLinkHtml(product, 'apple_url', 'apple.com', 'No longer on Apple\u2019s website', productsBySlug), 'No link recorded', 'apple'),
@@ -4196,9 +4199,6 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
     ${specs}
   </div>
 
-  ${product.discontinued ? '' : `<button class="wait-btn wait-btn--large" data-product-id="${product.id}" data-slug="${product.slug}" data-count="${product.waiting_count || 0}">
-    Are you looking forward to a new ${escapeHtml(product.category)}?
-  </button>`}
 
 
   ${relatedProductsHtml(product, productsBySlug, statusBySlug, !!releaseHistorySection && !product.rumor_note)}

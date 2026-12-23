@@ -462,16 +462,38 @@
   // Before, this model, after: three stops on one line. Each stop is
   // { name (already safe HTML), icon (HTML), href } for a product, or
   // { mark, name, note } when there is none (mark: first, end, current,
-  // next, unknown). extra: HTML to stand under the stop (how many people
-  // are waiting for what comes next).
+  // next, unknown). note: a small line under the name.
   function lineageHtml(stops) {
-    const stop = (which, label, given) => {
-      const g = given || { mark: 'unknown', name: 'Not recorded' };
+    const given = (g) => g || { mark: 'unknown', name: 'Not recorded' };
+    const before = given(stops.before);
+    const now = given(stops.now);
+    const after = given(stops.after);
+    const stop = (which, label, g) => {
       const inner = '<span class="lineage-icon">' + (g.mark ? LINE_MARKS[g.mark] || LINE_MARKS.unknown : g.icon || '') + '</span><span class="lineage-name">' + g.name + '</span>' + (g.note ? '<span class="lineage-note">' + g.note + '</span>' : '');
       return '<li class="lineage-stop lineage-stop--' + which + (g.mark ? ' is-empty lineage-stop--' + g.mark : '') + '"><span class="lineage-when">' + label + '</span>' +
-        (g.href ? '<a class="lineage-node" href="' + esc(g.href) + '">' + inner + '</a>' : '<span class="lineage-node">' + inner + '</span>') + (g.extra || '') + '</li>';
+        (g.href ? '<a class="lineage-node" href="' + esc(g.href) + '">' + inner + '</a>' : '<span class="lineage-node">' + inner + '</span>') + '</li>';
     };
-    return '<ol class="lineage">' + stop('before', 'Before', stops.before) + stop('now', 'This model', stops.now) + stop('after', 'After', stops.after) + '</ol>';
+    // The line through the three is the sun's path: up from the horizon
+    // at the model before, over this one, down to the one after. A stretch to or
+    // from nothing is dotted; one towards a model still to come, dotted
+    // in the sunrise colour.
+    const leg = (g) => (!g.mark ? 'solid' : g.mark === 'next' ? 'next' : 'none');
+    const a = leg(before);
+    const z = leg(after);
+    return '<div class="lineage">' +
+      '<svg class="lineage-arc" viewBox="0 0 600 120" preserveAspectRatio="none" aria-hidden="true" focusable="false">' +
+      '<defs><linearGradient id="lineage-ink" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="600" y2="0"><stop offset="0" stop-color="#f6c08a" stop-opacity="0"/><stop offset="0.17" stop-color="#f6b26b"/><stop offset="0.5" stop-color="#e2632f"/><stop offset="0.83" stop-color="#f29a3d"/><stop offset="1" stop-color="#f6c08a" stop-opacity="0"/></linearGradient>' +
+      '<linearGradient id="lineage-land" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="600" y2="0"><stop offset="0" stop-color="#14213d" stop-opacity="0"/><stop offset="0.07" stop-color="#14213d" stop-opacity="0.3"/><stop offset="0.27" stop-color="#14213d" stop-opacity="0.3"/><stop offset="0.36" stop-color="#14213d" stop-opacity="0"/><stop offset="0.64" stop-color="#14213d" stop-opacity="0"/><stop offset="0.73" stop-color="#14213d" stop-opacity="0.3"/><stop offset="0.93" stop-color="#14213d" stop-opacity="0.3"/><stop offset="1" stop-color="#14213d" stop-opacity="0"/></linearGradient></defs>' +
+      '<path class="lineage-land" d="M0 112L600 112.01"/>' +
+      '<path class="lineage-far" d="M0 112L100 80"/><path class="lineage-leg lineage-leg--' + a + '" d="M100 80Q200 48 300 48"/>' +
+      '<path class="lineage-leg lineage-leg--' + z + '" d="M300 48Q400 48 500 80"/><path class="lineage-far" d="M500 80L600 112"/></svg>' +
+      '<span class="lineage-chev lineage-chev--a lineage-chev--' + a + '" aria-hidden="true"></span><span class="lineage-chev lineage-chev--z lineage-chev--' + z + '" aria-hidden="true"></span>' +
+      '<ol class="lineage-stops">' + stop('before', 'Before', before) + stop('now', 'This model', now) + stop('after', 'After', after) + '</ol></div>';
+  }
+  // The line under a product at one of the stops: when it came out.
+  function stopDate(date, today) {
+    if (!date || isNaN(asTime(date))) return '';
+    return (today && String(date).slice(0, 10) > today ? 'Due ' : '') + monthYear(date);
   }
 
   // --- Question headings and their answers ------------------------------
@@ -488,6 +510,26 @@
     const add = (q, text, html, question, look) => { if (text) list.push(Object.assign({ q, text, html: html || esc(text), question: question !== false }, look || {})); };
     const seed = p.slug || n;
     const familyLink = c.categoryHref ? '<a href="' + esc(c.categoryHref) + '">' + esc(p.category) + ' release history</a>' : '';
+    // What is on the product's record, as a small table. Model
+    // identifiers and OS history are not kept, so they are never stated.
+    const addSpecs = (priceLabel) => {
+      const rows = [];
+      const links = [];
+      if (p.category) rows.push(['Family', p.category, c.categoryHref ? '<a href="' + esc(c.categoryHref) + '">' + esc(p.category) + '</a>' : '']);
+      if (p.chip) rows.push(['Chip', p.chip]);
+      if (priceText(p.price)) rows.push([priceLabel, 'from ' + priceText(p.price)]);
+      if (c.specsUrl) links.push(['Apple\u2019s technical specifications', c.specsUrl]);
+      if (c.appleUrl) links.push(['Apple\u2019s page for it', c.appleUrl]);
+      if (c.pressUrl) links.push(['Press release', c.pressUrl]);
+      if (!rows.length && !links.length) return;
+      const text = rows.map((r) => r[0] + ': ' + r[1]).join('. ') + (rows.length ? '.' : '') +
+        (links.length ? ' Full specifications: ' + links.map((l) => l[0]).join(', ') + '.' : '');
+      const html = '<ul class="qa-list">' +
+        rows.map((r) => '<li><span>' + esc(r[0]) + '</span> ' + (r[2] || esc(r[1])) + '</li>').join('') +
+        links.map((l) => '<li><a href="' + esc(l[1]) + '" target="_blank" rel="noopener">' + esc(l[0]) + '&nbsp;&#8599;</a></li>').join('') +
+        '</ul><p class="qa-note">Apple Sunset records dates, prices and what came before and after. Model identifiers and OS versions are not on record for this product.</p>';
+      add('Key specs, model identifiers & OS history', text.trim(), html, false, { scene: { type: 'noon' } });
+    };
     if (kind === 'discontinued') {
       const from = c.launch;
       const to = p.discontinued_date;
@@ -507,26 +549,7 @@
           ', from ' + dateText(from) + ' to ' + dateText(to) + '.', '', true,
           { scene: { type: 'night', moon: true, seed: seed + 'sold' }, big: exact ? days(Math.round((asTime(to) - asTime(from)) / DAY)) : 'About ' + span, small: exact ? span + ' on sale' : 'on sale' });
       }
-      // Only what is on the product's record. Model identifiers and OS
-      // history are not kept, so they are never stated.
-      const rows = [];
-      const links = [];
-      if (p.category) rows.push(['Family', p.category, c.categoryHref ? '<a href="' + esc(c.categoryHref) + '">' + esc(p.category) + '</a>' : '']);
-      if (p.chip) rows.push(['Chip', p.chip]);
-      if (priceText(p.price)) rows.push(['Launch price', 'from ' + priceText(p.price)]);
-      if (c.specsUrl) links.push(['Apple\u2019s technical specifications', c.specsUrl]);
-      if (c.appleUrl) links.push(['Apple\u2019s page for it', c.appleUrl]);
-      if (c.pressUrl) links.push(['Press release', c.pressUrl]);
-      if (rows.length || links.length) {
-        const text = rows.map((r) => r[0] + ': ' + r[1]).join('. ') + (rows.length ? '.' : '') +
-          (links.length ? ' Full specifications: ' + links.map((l) => l[0]).join(', ') + '.' : '');
-        const html = '<ul class="qa-list">' +
-          rows.map((r) => '<li><span>' + esc(r[0]) + '</span> ' + (r[2] || esc(r[1])) + '</li>').join('') +
-          links.map((l) => '<li><a href="' + esc(l[1]) + '" target="_blank" rel="noopener">' + esc(l[0]) + '&nbsp;&#8599;</a></li>').join('') +
-          '</ul><p class="qa-note">Apple Sunset records dates, prices and what came before and after. Model identifiers and OS versions are not on record for this product.</p>';
-        add('Key specs, model identifiers & OS history', text.trim(), html, false,
-          { scene: { type: 'noon' } });
-      }
+      addSpecs('Launch price');
       if (c.successor || c.endOfLine || c.predecessor) {
         const s = c.successor;
         const lead = s
@@ -545,6 +568,7 @@
               : { scene: { type: 'night', moon: true, seed: seed + 'before' }, big: c.predecessor.name, small: 'came before it' });
         }
       }
+      addSpecs('Price');
       return list;
     }
     if (kind === 'upcoming') {
@@ -600,6 +624,7 @@
       nextLook = { scene: { type: 'arc', t: 0.12, open: true, seed, left: 'Released', right: 'Next: unknown' }, big: 'No cycle yet', small: 'one release so far' };
     }
     add('When is the next ' + n + ' coming out?', next, nextHtml, true, nextLook);
+    addSpecs('Price');
     const count = Number(c.lineCount) || 0;
     const history = count >= 2 && c.status.hasCycle
       ? num(count) + ' releases are on record for this line, ' + (c.status.canForecast ? 'about ' + days(c.status.avgCycleDays) + ' apart on average.' : days(c.status.avgCycleDays) + ' apart.')
@@ -676,7 +701,7 @@
       const when = SHORT_MONTHS[due.getUTCMonth()] + ' ' + due.getUTCFullYear();
       return st.daysSince > st.avgCycleDays
         ? { name: 'Overdue a refresh', note: 'Was due around ' + when }
-        : { name: 'Expected around ' + when, note: 'Going by its usual cycle' };
+        : { name: 'Due around ' + when, note: 'By its usual cycle' };
     }
     return { name: 'No successor yet', note: 'One release so far' };
   }
@@ -737,15 +762,7 @@
     };
   }
 
-  // How many people must be waiting before the number is shown: a page
-  // saying "0 people" looks unvisited.
-  const WAIT_SHOWN_FROM = 5;
-  function waitLine(count) {
-    const n = Number(count) || 0;
-    return '<span class="lineage-wait"' + (n < WAIT_SHOWN_FROM ? ' hidden' : '') + '><span class="wait-count-value">' + n + '</span> <span class="wait-count-word">' + (n === 1 ? 'person' : 'people') + '</span> waiting</span>';
-  }
-
-  const SeoKit = { waitLine, WAIT_SHOWN_FROM, product, category, qaHtml, verdictPanel, dateText, onDate, priceText, spanText, detailIcon, lineageHtml };
+  const SeoKit = { stopDate, product, category, qaHtml, verdictPanel, dateText, onDate, priceText, spanText, detailIcon, lineageHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = SeoKit;
   if (typeof window !== 'undefined') window.SeoKit = SeoKit;
 })();
