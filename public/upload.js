@@ -701,7 +701,10 @@
     renderTags();
   }
 
+  const askStoryHint = $('up-ask-story-note').textContent;
   function setFormMode() {
+    $('up-ask-story-note').textContent = askStoryHint;
+    $('up-ask-story-note').classList.remove('up-hint--error');
     const editing = !!editingId;
     $('up-editing').hidden = !editing;
     $('up-remove-card').hidden = !editing;
@@ -1488,6 +1491,31 @@
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(prompt).catch(() => {});
     note.textContent = 'Opening Claude. The request is also copied: if it opens empty, paste it in. When Claude replies, copy the fact you like into "Add your own fact" below.';
     window.open('https://claude.ai/new?q=' + encodeURIComponent(prompt), '_blank', 'noopener');
+  });
+
+  // --- An album's story, researched the same free way: Claude opens with
+  // the album's details filled in; the line you like is pasted into Story.
+  $('up-ask-story').addEventListener('click', () => {
+    const note = $('up-ask-story-note');
+    const album = {
+      title: $('up-title').value.trim(),
+      location: $('up-location').value.trim(),
+      country: $('up-country').value.trim(),
+      date: parseTypedDate(dateInput.value),
+      tags: selectedTags.slice(),
+      story: $('up-story').value.trim(),
+    };
+    if (!album.title) {
+      note.textContent = 'Give the album a title first, so Claude knows what it is about.';
+      note.classList.add('up-hint--error');
+      $('up-title').focus();
+      return;
+    }
+    note.classList.remove('up-hint--error');
+    const prompt = window.FactsKit.albumStoryPrompt(album, gallerySets.filter((s) => s.id !== editingId).map((s) => s.story));
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(prompt).catch(() => {});
+    note.textContent = 'Opening Claude. The request is also copied: if it opens empty, paste it in. Add a photo or two there for a line about what they show, then copy the one you like into Story above.';
+    window.open(window.FactsKit.claudeResearchUrl(prompt), '_blank', 'noopener');
   });
 
   $('up-own-fact').addEventListener('input', () => tweetCount($('up-own-fact'), $('up-own-fact-count')));

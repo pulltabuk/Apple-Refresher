@@ -4760,6 +4760,8 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
         <label>Caption (optional)<input type="text" id="gallery-caption" placeholder="e.g. iPhone 17 Pro in Cosmic Orange" autocomplete="off"></label>
         <label>Story (optional)<textarea id="gallery-story" rows="3" maxlength="300" placeholder="e.g. Taken at a very busy Apple Store in Cardiff the day after the iPhone Duo launch."></textarea></label>
         <p class="admin-hint">A few lines of context, shown in full on the album&rsquo;s page and in Google results. Gallery tiles show its first sentence or two, never cut off mid-sentence. Up to 300 characters.</p>
+        <button type="button" id="gallery-ask-story" class="admin-btn admin-btn--small admin-btn--primary">Ask Claude for a line or two</button>
+        <p class="admin-hint" id="gallery-ask-story-note" role="status">Finds something surprising about the place or product, checked against two sources. Fill in the caption and location first.</p>
 
         ${datePrecisionFieldHtml('gallery_date_taken', 'Date taken')}
 
@@ -5521,6 +5523,8 @@ ${supabaseUrl ? `<link rel="preconnect" href="${escapeHtml(supabaseUrl)}" crosso
       <div class="up-card">
         <label>Title<input type="text" id="up-title" placeholder="e.g. iPhone 17 Pro in Cosmic Orange" autocomplete="off" enterkeyhint="next"></label>
         <label>Story <span class="up-optional">optional</span><textarea id="up-story" rows="3" maxlength="300" placeholder="e.g. Taken at a very busy Apple Store in Cardiff the day after the iPhone Duo launch."></textarea></label>
+        <button type="button" id="up-ask-story" class="gallery-action gallery-action--block">Ask Claude for a line or two</button>
+        <p class="up-hint" id="up-ask-story-note" aria-live="polite">Finds something surprising about the place or product, checked against two sources. Fill in the title and place first.</p>
         <label>Date taken
           <input type="text" id="up-date" placeholder="e.g. 15 Oct 2024, or Oct 2024" autocomplete="off" spellcheck="false" enterkeyhint="next">
         </label>
