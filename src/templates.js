@@ -873,7 +873,7 @@ function notFoundPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
   <h1 class="tone-h">${twoTone('That page has gone')}</h1>
   <p class="page-intro">The product may have been renamed or merged into another line. These will get you back on track.</p>
   <p class="not-found-links">
-    <a class="intro-cta" href="/products/">All products</a>
+    <a class="intro-cta" href="/a-z/">All products</a>
     <a class="intro-cta intro-cta--ghost" href="/categories/">Browse by category</a>
     <a class="intro-cta intro-cta--ghost" href="/">Home</a>
   </p>
@@ -1166,12 +1166,12 @@ function productStatusKey(product) {
   return 'current';
 }
 
-// Which group a product sits in on the All products page: coming soon (a
-// release still ahead, as its row says), on sale, or discontinued. Keep
-// in step with productGroupJS() in public/app.js.
-function productGroup(product, statusInfo) {
-  if (product.discontinued) return 'discontinued';
-  return statusInfo && badgeDaysInfo(product, statusInfo).days < 0 ? 'coming' : 'current';
+// Out now and still sold: not discontinued, and its first release date
+// has come. Keep in step with isOnSaleNowJS() in public/app.js.
+function isOnSaleNow(product) {
+  if (product.discontinued) return false;
+  const launch = launchDate(product);
+  return !launch || launch <= new Date().toISOString().slice(0, 10);
 }
 
 function formatPrice(price) {
@@ -1318,7 +1318,7 @@ function contactPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
 function contactThanksPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
   const body = `<h1 class="tone-h">${twoTone('Thanks, that has been sent')}</h1>
   <p class="page-intro">We read everything that comes in. If your note needs a reply, we will get back to you by email.</p>
-  <p><a class="intro-cta" href="/products/">Back to all products</a></p>`;
+  <p><a class="intro-cta" href="/a-z/">See all products</a></p>`;
   return shell({
     title: 'Apple Sunset: Thanks',
     description: 'Your message has been sent.',
@@ -1355,7 +1355,7 @@ function searchPage({ pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
   ${pageIntroHtml(pageContent, siteUrl, 'intro')}
   <p class="page-intro" id="search-page-summary" role="status" aria-live="polite"></p>
   <div id="search-page-results"></div>
-  <noscript><p class="page-intro">Search needs JavaScript. You can browse <a href="/products/">all products</a> or the <a href="/categories/">categories</a> instead.</p></noscript>
+  <noscript><p class="page-intro">Search needs JavaScript. You can browse <a href="/a-z/">all products</a> or the <a href="/categories/">categories</a> instead.</p></noscript>
   ${pageIntroHtml(pageContent, siteUrl, 'footer')}`;
   return shell({
     title: 'Search \u00b7 Apple Sunset',
@@ -1453,7 +1453,7 @@ ${extraJsonLd ? `<script type="application/ld+json">${JSON.stringify(extraJsonLd
     <nav class="site-nav" id="site-nav">
       <div class="site-nav-links">
         <a href="/" class="site-nav-home" title="Home"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9v11h13V9"/><path d="M10 20v-6h4v6"/></svg><span class="site-nav-home-text">Home</span></a>
-        <a href="/products/">All products</a>
+        <a href="/products/">On sale now</a>
         <a href="/a-z/">A&ndash;Z</a>
         <a href="/events/">Apple Events</a>
         <a href="/categories/">Categories</a>
@@ -1463,9 +1463,9 @@ ${extraJsonLd ? `<script type="application/ld+json">${JSON.stringify(extraJsonLd
         <a href="/gallery/">Photo Gallery</a>
       </div>
     </nav>
-    <form class="site-search" id="site-search" action="/products/" method="get" role="search">
+    <form class="site-search" id="site-search" action="/search/" method="get" role="search">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-      <input type="search" name="search" placeholder="Search the site" aria-label="Search the site" autocomplete="off">
+      <input type="search" name="q" placeholder="Search the site" aria-label="Search the site" autocomplete="off">
       <button type="button" class="site-search-close" aria-label="Close search">&times;</button>
     </form>
   </div>
@@ -1512,12 +1512,12 @@ function cardHtml(product, statusInfo) {
   // (the homepage's "+2" beside Apple's last release).
   const todayIso = new Date().toISOString().slice(0, 10);
   const lastRelease = product.discontinued ? '' : ((product.refresh_history || []).filter((d) => d <= todayIso && d !== product.discontinued_date).sort().pop() || '');
-  return `<article class="card${status === 'discontinued' ? ' card--discontinued' : ''}" data-released="${escapeHtml(lastRelease)}" data-category="${escapeHtml(product.category)}" data-status="${status}" data-group="${productGroup(product, statusInfo)}" data-days="${days}" data-wait="${days !== '' ? statusInfo.ratio.toFixed(3) : ''}" data-launch="${launchTs}" data-discontinued="${discTs}" data-lifespan="${lifespanDays}" data-decade="${decade}">
+  return `<article class="card${status === 'discontinued' ? ' card--discontinued' : ''}" data-released="${escapeHtml(lastRelease)}" data-category="${escapeHtml(product.category)}" data-status="${status}" data-days="${days}" data-wait="${days !== '' ? statusInfo.ratio.toFixed(3) : ''}" data-launch="${launchTs}" data-discontinued="${discTs}" data-lifespan="${lifespanDays}" data-decade="${decade}">
   ${productRowInner(product, statusInfo)}
 </article>`;
 }
 
-// A product as a row in the All products and Discontinued lists: icon,
+// A product as a row in the Currently on sale and Discontinued lists: icon,
 // name, family and dates, how far through its usual wait it is, and the
 // one number that matters on the right. Keep in step with
 // productRowInnerJS() in public/app.js.
@@ -1535,7 +1535,7 @@ function productRowInner(product, statusInfo) {
     if (launch) meta.push(`Released ${formatDate(launch)}`);
     const year = product.discontinued_date ? String(product.discontinued_date).slice(0, 4) : '';
     // The year, big, on the Discontinued page; in lists that mix in
-    // current products (More in, All products), the plain date instead,
+    // current products (More in, Currently on sale), the plain date instead,
     // so it never reads like a current product's day count (styles.css).
     figure = year
       ? `<span class="prow-num">${year}</span> <span class="prow-unit">discontinued${datePrecision(product.discontinued_date) === 'year' ? '' : ` ${escapeHtml(formatDate(product.discontinued_date).replace(/ \d{4}$/, ''))}`}</span><span class="prow-ended">${escapeHtml(formatDate(product.discontinued_date))}</span>`
@@ -2796,7 +2796,7 @@ ${nextHtml}
 function siteStats(products) {
   const list = products || [];
   const today = new Date().toISOString().slice(0, 10);
-  const onSale = list.filter((p) => !p.discontinued);
+  const onSale = list.filter(isOnSaleNow);
   let latest = null;
   onSale.forEach((p) => {
     (p.refresh_history || []).forEach((d) => {
@@ -2813,7 +2813,7 @@ function siteStats(products) {
   return {
     total: list.length,
     onSale: onSale.length,
-    discontinued: list.length - onSale.length,
+    discontinued: list.filter((p) => p.discontinued).length,
     latest,
     latestDays: latest ? Math.round((new Date(today) - new Date(latest.date)) / 86400000) : null,
   };
@@ -2827,7 +2827,7 @@ function liveBarLatestHtml(latest, days) {
   const others = latest.others || [];
   const name = `${escapeHtml(latest.name)}${others.length ? ` <span class="live-bar-more" title="${escapeHtml('Also: ' + others.join(', '))}">+${others.length}</span>` : ''}`;
   // One product: its page. Several released together ("+2"): the
-  // All products list showing just those (app.js, ?released=). (It used
+  // on sale list showing just those (app.js, ?released=). (It used
   // to go to the first of them only.)
   const href = others.length && latest.date ? `/products/?released=${escapeHtml(latest.date)}` : `/products/${escapeHtml(latest.slug)}/`;
   const lead = days === 0
@@ -2840,9 +2840,9 @@ function siteStatsHtml(s) {
   return `<nav class="live-tile" id="site-stats" aria-label="Apple Sunset at a glance">
     <span class="live-tile-sun" aria-hidden="true"></span>
     <p class="live-tile-head"><span class="site-stats-dot" aria-hidden="true"></span>Live tracker</p>
-    <a class="live-tile-total" href="/products/"><strong data-count>${s.total}</strong> <span>Apple products tracked</span></a>
+    <a class="live-tile-total" href="/a-z/"><strong data-count>${s.total}</strong> <span>Apple products tracked</span></a>
     <div class="live-tile-pair">
-      <a href="/products/?show=current"><strong data-count>${s.onSale}</strong> <span>on sale now</span></a>
+      <a href="/products/"><strong data-count>${s.onSale}</strong> <span>on sale now</span></a>
       <a href="/discontinued/"><strong data-count>${s.discontinued}</strong> <span>discontinued</span></a>
     </div>
     ${s.latest ? liveBarLatestHtml(s.latest, s.latestDays) : ''}
@@ -2992,7 +2992,7 @@ function azPage({ items, pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
   const keys = Object.keys(letters).sort();
   const productRow = (p) => {
     const year = String(launchDate(p) || '').slice(0, 4);
-    return `<li data-search="${escapeHtml([p.name, p.category, year].filter(Boolean).join(' '))}"><a href="/products/${p.slug}/"><span class="az-name">${escapeHtml(p.name)}${p.discontinued ? '' : '<span class="sr-only"> (on sale now)</span>'}</span>${p.discontinued ? '' : '<span class="az-dot" title="On sale now"></span>'}${year ? `<span class="az-year">${year}</span>` : ''}</a></li>`;
+    return `<li data-search="${escapeHtml([p.name, p.category, year].filter(Boolean).join(' '))}"><a href="/products/${p.slug}/"><span class="az-name">${escapeHtml(p.name)}${isOnSaleNow(p) ? '<span class="sr-only"> (on sale now)</span>' : ''}</span>${isOnSaleNow(p) ? '<span class="az-dot" title="On sale now"></span>' : p.discontinued ? '' : '<span class="az-soon">Soon</span>'}${year ? `<span class="az-year">${year}</span>` : ''}</a></li>`;
   };
   const body = `
 ${pageEyebrow('The full index')}
@@ -3036,41 +3036,36 @@ ${pageIntroHtml(pageContent, siteUrl, 'footer')}`;
   });
 }
 
-function allProductsPage({ items, pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
-  const statusCounts = STATUS_VALUES.map((v) => items.filter((i) => {
-    const s = i.product.discontinued ? 'discontinued' : 'current';
-    return s === v;
-  }).length);
+// What Apple sells today. (What is still to come is on Coming soon, and
+// everything there has ever been on the A to Z.) The A to Z link carries
+// whatever has been typed in the search (app.js).
+function onSalePage({ items, pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
+  const head = `
+${pageEyebrow('Available today')}
+<h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Currently on sale'))}</h1>`;
   const body = items.length
-    ? `
-${pageEyebrow('Current and discontinued')}
-<h1 class="tone-h">${twoTone(pageHeading(pageContent, 'All products'))}</h1>
-${pageStandardLine(pageContent, `<p class="page-intro">Everything on the site, current and discontinued, in one searchable place.</p>`)}
+    ? `${head}
+${pageStandardLine(pageContent, '<p class="page-intro">The products Apple sells today, and how long each has gone without an update.</p>')}
 ${pageIntroHtml(pageContent, siteUrl, 'intro')}
 <div class="browse-panel">
   <div class="browse-tools">
-    ${searchBoxHtml('<input type="search" id="search-input" class="search-input" placeholder="Search all products…" aria-label="Search all products" autocomplete="off">')}
-    <div class="filter-bar browse-seg" data-filter-key="status" data-plain-counts role="group" aria-label="Show">
-      <button type="button" class="filter-btn active" data-filter-value="all">All <span class="filter-btn-count">${items.length}</span></button>
-      ${STATUS_VALUES.map((v, i) => `<button type="button" class="filter-btn" data-filter-value="${v}">${STATUS_LABELS[i]} <span class="filter-btn-count">${statusCounts[i]}</span></button>`).join('\n      ')}
-    </div>
+    ${searchBoxHtml('<input type="search" id="search-input" class="search-input" placeholder="Search what’s on sale…" aria-label="Search products on sale" autocomplete="off">')}
     ${sortSelect(PRODUCT_SORT_OPTIONS)}
   </div>
 </div>
-<p class="browse-index-link">Know the name? <a href="/a-z/">See every category and product on one page, A to Z <span aria-hidden="true">&rarr;</span></a></p>
-<h2 id="sort-heading" class="sort-heading">Coming soon first, then the longest waits, discontinued last</h2>
-<p id="no-results" class="page-intro" style="display:none;">No products match your search.</p>
-<div class="card-grid product-list" id="grid" data-mode="all">
+<p class="browse-index-link">Looking for something older? <a href="/a-z/" data-az-link>Search every product, A to Z <span aria-hidden="true">&rarr;</span></a></p>
+<h2 id="sort-heading" class="sort-heading">Longest since a refresh first</h2>
+<p id="no-results" class="page-intro" style="display:none;">Nothing on sale matches that. It may be discontinued: <a href="/a-z/" data-az-link>search every product</a>.</p>
+<div class="card-grid product-list" id="grid" data-mode="onsale">
   ${items.map((i) => cardHtml(i.product, i.status)).join('\n')}
 </div>
-<div id="pagination" class="pagination"></div>`
-    : `
-${pageEyebrow('Current and discontinued')}
-<h1 class="tone-h">${twoTone(pageHeading(pageContent, 'All products'))}</h1>
+<div id="pagination" class="pagination"></div>
+${pageIntroHtml(pageContent, siteUrl, 'footer')}`
+    : `${head}
 ${emptyState('products')}`;
   return shell({
-    title: 'Apple Sunset: All Apple Products',
-    description: 'Every Apple product on the site, current and discontinued, searchable and sortable.',
+    title: 'Apple Sunset: Apple Products Currently on Sale',
+    description: `Apple products on sale today${items.length ? ` (${items.length} of them)` : ''}, with how long it has been since each was last updated.`,
     siteUrl,
     path: '/products/',
     bodyHtml: body,
@@ -4325,7 +4320,7 @@ function aboutGuideHtml(c) {
   const stat = (href, num, label, sub) => `<a class="about-stat" href="${href}"><span class="about-stat-num">${num}</span><span class="about-stat-label">${label}</span>${sub ? `<span class="about-stat-sub">${sub}</span>` : ''}</a>`;
   const stats = [
     c.families ? stat('/categories/', c.families, c.families === 1 ? 'product family' : 'product families') : '',
-    c.releases ? stat('/products/', c.releases, c.releases === 1 ? 'release recorded' : 'releases recorded', c.since ? `going back to ${c.since}` : '') : '',
+    c.releases ? stat('/a-z/', c.releases, c.releases === 1 ? 'release recorded' : 'releases recorded', c.since ? `going back to ${c.since}` : '') : '',
     c.discontinued ? stat('/discontinued/', c.discontinued, c.discontinued === 1 ? 'discontinued product archived' : 'discontinued products archived') : '',
     c.events ? stat('/events/', c.events, c.events === 1 ? 'Apple Event' : 'Apple Events', 'and what each announced') : '',
     c.photos ? stat('/gallery/', c.photos, c.photos === 1 ? 'gallery photo' : 'gallery photos') : '',
@@ -5654,7 +5649,7 @@ ${supabaseUrl ? `<link rel="preconnect" href="${escapeHtml(supabaseUrl)}" crosso
 }
 
 module.exports = {
-  productGroup,
+  isOnSaleNow,
   aboutCounts,
   earningsPage,
   nextEarnings,
@@ -5683,7 +5678,7 @@ module.exports = {
   factPage,
   setCustomCategoryIcons,
   homePage,
-  allProductsPage,
+  onSalePage,
   azPage,
   discontinuedPage,
   comingSoonPage,
