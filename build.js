@@ -352,6 +352,13 @@ function withModelsDiscontinued(p) {
 async function main() {
   // A successor's cycle counts the models it replaced (src/status.js).
   const products = withLineHistory((await loadProducts()).map(withModelsDiscontinued));
+  // Start from an empty folder. dist is also kept in the repository (a
+  // build from the sample data), and a page left there that this build
+  // doesn't write again, such as a sample product that isn't a real one,
+  // would otherwise be published as it stands. Everything the site
+  // serves is written below, so nothing is lost by clearing it.
+  fs.rmSync(DIST, { recursive: true, force: true });
+  fs.mkdirSync(DIST, { recursive: true });
   // Links typed into notes and descriptions are checked against these.
   setLinkProducts(products);
   const aboutContent = await loadSiteContent();
@@ -752,7 +759,13 @@ ${sitemapUrls.map((u) => `  <url><loc>${SITE_URL}${u.path}</loc>${u.lastmod ? `<
   const redirectLines = redirects
     .filter((r) => r.from_slug && r.to_path && !livePaths.has('/products/' + r.from_slug + '/'))
     .map((r) => `/products/${r.from_slug}/* ${r.to_path} 301!`);
-  const allRedirectLines = hostRedirect.concat(redirectLines, eventSlugRedirects, gallerySlugRedirects);
+  // Family pages that only ever existed in the sample data but were
+  // published for a while: sent to the list of families, unless a real
+  // family now has the address.
+  const retiredLines = ['/categories/mac/', '/categories/other/']
+    .filter((from) => !livePaths.has(from))
+    .map((from) => `${from}* /categories/ 301!`);
+  const allRedirectLines = hostRedirect.concat(redirectLines, retiredLines, eventSlugRedirects, gallerySlugRedirects);
   fs.writeFileSync(path.join(DIST, '_redirects'), allRedirectLines.join('\n') + '\n');
   console.log(`Wrote ${allRedirectLines.length} redirect${allRedirectLines.length === 1 ? '' : 's'} (canonical host: ${canonicalHost}).`);
 
