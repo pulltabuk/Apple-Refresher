@@ -6773,3 +6773,6 @@ details.banner-slot[open] .banner-slot-toggle { transform: rotate(-135deg); marg
 @media (max-width: 700px) {
   .hx-featured .hero-stack-cards .card--featured .card-featured-count-number.card-featured-count-number--dates { font-size: 14.5px; line-height: 15px; letter-spacing: -0.01em; white-space: normal; }
 }
+
+/* An album's story: the two ways to ask Claude, side by side. */
+.admin-ask-row { display: flex; flex-wrap: wrap; gap: 8px; }

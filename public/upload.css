@@ -361,3 +361,7 @@ body {
 .up-from-back { animation: up-from-back 0.2s ease-out; }
 @keyframes up-from-back { from { transform: translateX(-22px); opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .up-from-back { animation: none; } }
+
+/* An album's story: the two ways to ask Claude, side by side. */
+.up-ask-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(146px, 1fr)); gap: 8px; }
+.up-ask-row .gallery-action { width: 100%; padding-left: 6px; padding-right: 6px; font-size: 15px; white-space: nowrap; }
