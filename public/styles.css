@@ -6623,8 +6623,10 @@ details.banner-slot[open] .banner-slot-toggle { transform: rotate(-135deg); marg
 
 /* Timeline names link to the product's page: same ink as plain names,
    no underline; the name turns burnt orange on hover. */
-.tl-entry-link { color: inherit; text-decoration: none; transition: color 0.15s ease; }
-.tl-entry-link:hover, .tl-entry-link:focus-visible { color: var(--accent); text-decoration: none; }
+/* The same soft orange bar as the rows of the A to Z page. Drawn as a
+   shadow round the words, so nothing on the line moves. */
+.tl-entry-link { color: inherit; text-decoration: none; border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease; }
+.tl-entry-link:hover, .tl-entry-link:focus-visible { color: var(--accent-dark); background: var(--accent-bg); box-shadow: 5px 0 0 var(--accent-bg), -5px 0 0 var(--accent-bg); text-decoration: none; }
 
 /* Banner on phones: a tidy stack. Picture beside the label and name,
    the figures as even pills across, two even buttons, and the dots
