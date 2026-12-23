@@ -4118,9 +4118,9 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
       ? lineStop(predecessor, product.previous_model)
       : sortedDates.length && releaseType(product) === 'First of the line' ? { mark: 'first', name: 'None: first of the line' } : { mark: 'unknown', name: 'Not recorded' },
     now: { name: escapeHtml(product.name), icon: productIcon(product, 48) },
-    after: successor || product.replaced_by
+    after: Object.assign({ extra: product.discontinued ? '' : SeoKit.waitLine(product.waiting_count) }, successor || product.replaced_by
       ? lineStop(successor, product.replaced_by)
-      : endOfLine ? { mark: 'end', name: 'Nothing: end of the line' } : product.discontinued ? { mark: 'unknown', name: 'Not recorded' } : seo.nextStop ? { mark: 'next', name: escapeHtml(seo.nextStop.name), note: escapeHtml(seo.nextStop.note) } : { mark: 'current', name: isOnSaleNow(product) ? 'Still current' : 'Nothing newer' },
+      : endOfLine ? { mark: 'end', name: 'Nothing: end of the line' } : product.discontinued ? { mark: 'unknown', name: 'Not recorded' } : seo.nextStop ? { mark: 'next', name: escapeHtml(seo.nextStop.name), note: escapeHtml(seo.nextStop.note) } : { mark: 'current', name: isOnSaleNow(product) ? 'Still current' : 'Nothing newer' }),
   });
   const specs = [
     detailCard('line', 'Before and after', lineage),
@@ -4130,7 +4130,6 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
       detailRow('Release type', sortedDates.length ? releaseType(product) : '', 'Not recorded', 'type'),
       detailRow('Apple support', detailNote(product.discontinued ? appleSupportStatus(product) : 'Supported (current product)'), 'Not recorded', 'support'),
       daysInfo && daysInfo.days >= 0 ? detailRow('Days counted from', detailNote(`${plural(daysInfo.days, 'day', 'days')} (${product.days_basis === 'launch' ? 'first release' : 'latest release'})`), '', 'days') : '',
-      product.discontinued ? '' : detailRow('Waiting for a refresh', `<span class="wait-count-value">${product.waiting_count || 0}</span> <span class="wait-count-word">${(product.waiting_count || 0) === 1 ? 'person' : 'people'}</span>`, '', 'waiting'),
     ]),
     detailCard('links', 'Links', [
       detailRow('Apple\u2019s page', appleLinkHtml(product, 'apple_url', 'apple.com', 'No longer on Apple\u2019s website', productsBySlug), 'No link recorded', 'apple'),

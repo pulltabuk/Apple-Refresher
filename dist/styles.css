@@ -5027,8 +5027,6 @@ button.x-sched-tool { width: 34px; padding: 0; font-size: 18px; line-height: 1; 
 .detail-list--about .detail-row--status:has(.detail-status--current) { border-color: #c4dfae; background: #eff7e7; }
 .detail-list--about .detail-row--status:has(.detail-status--current) .detail-ico, .detail-list--about .detail-row--status:has(.detail-status--current) dt { color: #2c6a10; }
 .detail-list--about .detail-row--status dd { font-size: 18px; font-weight: 800; }
-.detail-list--about .wait-count-value { font-size: 24px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; color: var(--navy); }
-.detail-list--about .wait-count-word { font-weight: 600; color: var(--text-secondary); }
 @media (prefers-reduced-motion: no-preference) {
   .detail-status--current::before { animation: detail-live 2.4s ease-out infinite; }
 }
@@ -5077,6 +5075,11 @@ a.lineage-node:hover .lineage-name { text-decoration-thickness: 2.5px; }
 .lineage-stop.is-empty .lineage-name { font-weight: 600; color: #6f6b63; }
 .lineage-stop--current .lineage-icon { border-style: solid; border-color: #c4dfae; background: #f3f9ed; }
 .lineage-stop--current .lineage-name { color: #2c6a10; }
+/* How many people are waiting for what comes next, under the After stop. */
+.lineage-wait { display: inline-flex; align-items: center; gap: 4px; padding: 4px 11px; border-radius: 999px; background: var(--accent-bg); color: #7a3206; font-size: 12.5px; font-weight: 700; line-height: 1.3; }
+.lineage-wait[hidden] { display: none; }
+.lineage-wait .wait-count-value { font-weight: 800; }
+.lineage-wait--mine { background: #e6f2dc; color: #2c6a10; }
 /* Nothing has replaced it yet: the stop says when something might. */
 .lineage-note { margin-top: -6px; font-size: 12.5px; font-weight: 500; line-height: 1.35; color: var(--text-secondary); text-wrap: balance; }
 .lineage-stop.is-empty.lineage-stop--next .lineage-icon { border-color: #eeb489; background: #fff8f0; }
