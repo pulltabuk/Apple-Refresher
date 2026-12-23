@@ -2325,14 +2325,49 @@
     ].join('\n');
   }
 
-  // A request for a photo album's story: a line or two of context about
-  // the place or thing in the photos ("Did you know?"), checked the same
-  // way as a fact. Shared by the phone app and the admin panel. album:
-  // { title, location, country, date, tags, story }; otherStories: the
-  // stories of the other albums, so the same fact isn't used twice.
+  // What a request to Claude says about a photo album, one line each.
+  // album: { title, location, country, date, tags }.
+  function albumLines(a) {
+    const line = (label, v) => (String(v || '').trim() ? '- ' + label + ': ' + String(v).trim() : '');
+    return [
+      line('Title', a.title),
+      line('Place', [a.location, a.country].map((x) => String(x || '').trim()).filter(Boolean).join(', ')),
+      line('Taken', a.date ? longDate(a.date) : ''),
+      line('Tags', (a.tags || []).join(', ')),
+    ].filter(Boolean);
+  }
+
+  // A request to write up the owner's own rough words as an album's story
+  // (album.story holds them). Their point, not a new one.
+  function albumRewordPrompt(album) {
+    const a = album || {};
+    return [
+      'I run Apple Sunset (applesunset.com), a site about Apple products and their history. I\u2019m adding an album of my own photos to its gallery. Below are my rough words for the line or two shown with them. Please write them up properly.',
+      '',
+      'My rough words:',
+      '"' + String(a.story || '').trim() + '"',
+      '',
+      'The album:',
+    ].concat(albumLines(a), [
+      '',
+      'If I attach any of the photos, look at them first and use a detail or two you can actually see.',
+      '',
+      'Please:',
+      '1. Keep my point and my meaning. Tidy the spelling, grammar and flow; don\u2019t turn it into something else.',
+      '2. Don\u2019t invent anything: no details I haven\u2019t given you, or that you can\u2019t see in my photos. If you want to add a fact, search the web and check it against two reliable sources first, and tell me which part you added.',
+      '3. Write it as one to three plain sentences in British English, under 280 characters, warm but not gushing. It can speak to the reader ("Look at how..."). Only use "I" if my rough words do.',
+      '',
+      'Reply with 3 versions, each on its own line so I can copy it: one close to my words, one shorter, and one with a bit more character.',
+    ]).join('\n');
+  }
+
+  // A request for a photo album's story from nothing: a line or two of
+  // context about the place or thing in the photos ("Did you know?"),
+  // checked the same way as a fact. Shared, like the one above, by the
+  // phone app and the admin panel. otherStories: the stories of the other
+  // albums, so the same fact isn't used twice.
   function albumStoryPrompt(album, otherStories) {
     const a = album || {};
-    const line = (label, v) => (String(v || '').trim() ? '- ' + label + ': ' + String(v).trim() : '');
     const others = (otherStories || []).map((t) => String(t || '').trim()).filter(Boolean).slice(0, 10)
       // Kept short, so the link that opens Claude stays a sensible length.
       .map((t) => '- ' + (t.length > 140 ? t.slice(0, 140).replace(/\s+\S*$/, '') + '\u2026' : t)).join('\n');
@@ -2340,11 +2375,7 @@
       'I run Apple Sunset (applesunset.com), a site about Apple products and their history. I\u2019m adding an album of my own photos to its gallery and need a line or two of context to show with them.',
       '',
       'The album:',
-      line('Title', a.title),
-      line('Place', [a.location, a.country].map((x) => String(x || '').trim()).filter(Boolean).join(', ')),
-      line('Taken', a.date ? longDate(a.date) : ''),
-      line('Tags', (a.tags || []).join(', ')),
-      line('What I have written so far', a.story),
+    ].concat(albumLines(a), [
       '',
       'If I attach any of the photos, look at them first and choose something that can be seen in them.',
       '',
@@ -2358,7 +2389,7 @@
       '',
       'Reply with, for each: the text on its own line so I can copy it, then its sources as links, then how confident you are and why.',
       others ? '\nMy other albums say:\n' + others : '',
-    ].filter((l, i, all) => l !== '' || all[i - 1] !== '').join('\n');
+    ]).filter((l, i, all) => l !== '' || all[i - 1] !== '').join('\n');
   }
 
   // A request to find a product's video. Apple's own comes first; other
@@ -4515,6 +4546,7 @@
     leadSentences,
     claudeResearchPrompt,
     albumStoryPrompt,
+    albumRewordPrompt,
     claudeResearchUrl,
     productVideoPrompt,
     numbersAsFigures,

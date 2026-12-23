@@ -701,9 +701,9 @@
     renderTags();
   }
 
-  const askStoryHint = $('up-ask-story-note').textContent;
+  const askStoryHint = $('up-ask-story-note').innerHTML;
   function setFormMode() {
-    $('up-ask-story-note').textContent = askStoryHint;
+    $('up-ask-story-note').innerHTML = askStoryHint;
     $('up-ask-story-note').classList.remove('up-hint--error');
     const editing = !!editingId;
     $('up-editing').hidden = !editing;
@@ -1493,9 +1493,11 @@
     window.open('https://claude.ai/new?q=' + encodeURIComponent(prompt), '_blank', 'noopener');
   });
 
-  // --- An album's story, researched the same free way: Claude opens with
-  // the album's details filled in; the line you like is pasted into Story.
-  $('up-ask-story').addEventListener('click', () => {
+  // --- An album's story, the same free way: Claude opens with the album's
+  // details filled in, either to write up the rough words in Story
+  // (reword) or to find something from nothing. The line you like is
+  // pasted into Story.
+  function askAlbumStory(reword) {
     const note = $('up-ask-story-note');
     const album = {
       title: $('up-title').value.trim(),
@@ -1511,12 +1513,22 @@
       $('up-title').focus();
       return;
     }
+    if (reword && !album.story) {
+      note.textContent = 'Type a few rough words in Story first, or tap Start from scratch.';
+      note.classList.add('up-hint--error');
+      $('up-story').focus();
+      return;
+    }
     note.classList.remove('up-hint--error');
-    const prompt = window.FactsKit.albumStoryPrompt(album, gallerySets.filter((s) => s.id !== editingId).map((s) => s.story));
+    const prompt = reword
+      ? window.FactsKit.albumRewordPrompt(album)
+      : window.FactsKit.albumStoryPrompt(album, gallerySets.filter((s) => s.id !== editingId).map((s) => s.story));
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(prompt).catch(() => {});
-    note.textContent = 'Opening Claude. The request is also copied: if it opens empty, paste it in. Add a photo or two there for a line about what they show, then copy the one you like into Story above.';
+    note.textContent = 'Opening Claude. The request is also copied: if it opens empty, paste it in. Add a photo or two there so Claude can see what they show, then copy the one you like into Story above' + (reword ? ', in place of your notes.' : '.');
     window.open(window.FactsKit.claudeResearchUrl(prompt), '_blank', 'noopener');
-  });
+  }
+  $('up-reword-story').addEventListener('click', () => askAlbumStory(true));
+  $('up-ask-story').addEventListener('click', () => askAlbumStory(false));
 
   $('up-own-fact').addEventListener('input', () => tweetCount($('up-own-fact'), $('up-own-fact-count')));
   $('up-own-fact-x').addEventListener('click', () => {
