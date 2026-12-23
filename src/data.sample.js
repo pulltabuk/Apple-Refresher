@@ -12,7 +12,6 @@ const products = [
     refresh_history: ['2023-09-22', '2024-09-20', '2025-09-19'],
     rumor_note: 'Next model expected around September 2026, no major design change rumoured.',
     featured: true,
-    waiting_count: 128,
     discontinued: false,
   },
   {
@@ -26,7 +25,6 @@ const products = [
     refresh_history: ['2023-10-30', '2026-08-15'],
     rumor_note: 'Just refreshed, next update not expected for a while.',
     featured: false,
-    waiting_count: 12,
     discontinued: false,
   },
   {
@@ -40,7 +38,6 @@ const products = [
     refresh_history: ['2024-05-15', '2026-03-12'],
     rumor_note: 'No new model expected before spring 2027.',
     featured: false,
-    waiting_count: 34,
     discontinued: false,
   },
   {
@@ -54,7 +51,6 @@ const products = [
     refresh_history: ['2023-06-05', '2024-03-04', '2025-03-04'],
     rumor_note: 'Refreshed 13 and 15-inch models rumoured for early 2027 with the M6 chip.',
     featured: false,
-    waiting_count: 261,
     discontinued: false,
     previous_model: 'macbook-12-inch',
     days_basis: 'launch',
@@ -70,7 +66,6 @@ const products = [
     refresh_history: ['2023-09-22', '2024-09-20', '2025-09-19'],
     rumor_note: 'Expected around September 2026, based on the yearly pattern.',
     featured: false,
-    waiting_count: 87,
     discontinued: false,
   },
   {
@@ -84,7 +79,6 @@ const products = [
     refresh_history: ['2020-12-15', '2024-12-10'],
     rumor_note: 'No refresh rumoured yet.',
     featured: false,
-    waiting_count: 45,
     discontinued: false,
   },
   {
@@ -98,7 +92,6 @@ const products = [
     refresh_history: ['2019-05-28'],
     rumor_note: null,
     featured: false,
-    waiting_count: 6,
     discontinued: true,
     discontinued_date: '2022-05-10',
     replaced_by: 'iphone-17-pro',
@@ -115,7 +108,6 @@ const products = [
     refresh_history: ['2018-02-09'],
     rumor_note: null,
     featured: false,
-    waiting_count: 3,
     discontinued: true,
     discontinued_date: '2021-03-12',
     replaced_by: null,
@@ -132,7 +124,6 @@ const products = [
     refresh_history: ['2015', '2016-04', '2017-06-05'],
     rumor_note: null,
     featured: false,
-    waiting_count: 2,
     discontinued: true,
     discontinued_date: '2019-07-09',
     replaced_by: 'macbook-air',
@@ -150,7 +141,7 @@ const products = [
       '2024-09-20': { name: 'AirPods 4', announced: '2024-09-09' },
     },
     original_launch_date: '2016-12-13',
-    featured: false, waiting_count: 40, discontinued: false,
+    featured: false, discontinued: false,
   },
   {
     id: 'sample-airpods-pro', slug: 'airpods-pro', name: 'AirPods Pro', category: 'AirPods', price: '$249',
@@ -162,7 +153,7 @@ const products = [
     specs_url: 'https://support.apple.com/en-gb/111851',
     press_release_url: 'https://www.apple.com/newsroom/2025/09/airpods-pro-3/',
     external_link: 'https://en.wikipedia.org/wiki/AirPods_Pro',
-    featured: false, waiting_count: 22, discontinued: false,
+    featured: false, discontinued: false,
   },
 ];
 

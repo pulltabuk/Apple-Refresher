@@ -1061,31 +1061,6 @@ label.admin-btn { cursor: pointer; color: #fff; }
 .card--discontinued { opacity: 0.85; }
 
 
-/* Buttons */
-.wait-btn {
-  display: inline-block;
-  align-self: flex-start;
-  margin-top: auto;
-  font-size: 13px;
-  font-weight: 600;
-  border: 1.5px solid var(--accent);
-  background: transparent;
-  color: var(--accent);
-  border-radius: 999px;
-  padding: 9px 16px;
-  cursor: pointer;
-  text-align: center;
-  text-transform: uppercase;
-}
-.wait-btn:hover { background: var(--accent-bg); }
-.wait-btn.voted { background: var(--accent); color: #fff; border-color: var(--accent); }
-.wait-btn.voted:hover { background: var(--accent-dark); }
-.wait-btn--large { padding: 11px 18px; margin-top: 1.5rem; }
-
-@media (max-width: 480px) {
-  .wait-btn { font-size: 13px; padding: 10px 14px; }
-}
-
 /* Filter bar */
 .filters-with-everything { display: flex; align-items: center; gap: 16px; margin-top: 1.25rem; }
 .filter-bars-stack { display: flex; flex-direction: column; gap: 0.85rem; }
@@ -1525,7 +1500,6 @@ label.admin-btn { cursor: pointer; color: #fff; }
 .days-hero--overdue { background: var(--overdue-bg); color: var(--overdue-text); }
 .days-hero--discontinued { background: var(--discontinued-bg); color: var(--discontinued-text); }
 .days-hero--discontinued .days-hero-caption { color: inherit; opacity: 0.85; }
-.spec-row dd .wait-count-value { font-weight: 700; }
 
 .admin-hint { font-size: 13px; color: var(--text-secondary); margin: 4px 0 0; line-height: 1.5; }
 
@@ -5051,41 +5025,46 @@ button.x-sched-tool { width: 34px; padding: 0; font-size: 18px; line-height: 1; 
 .detail-list--links .detail-row--stack { grid-template-rows: auto auto; }
 .detail-list--links .video-label { position: relative; }
 
-/* Before and after: three stops on one line. */
-.lineage { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
-.lineage-stop { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; padding: 0 8px; text-align: center; }
-.lineage-when { font-size: 11px; font-weight: 800; letter-spacing: 0.09em; line-height: 1.3; text-transform: uppercase; color: var(--text-secondary); }
-.lineage-node { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; max-width: 100%; color: var(--text); }
-.lineage-icon { position: relative; z-index: 1; display: grid; place-items: center; width: 76px; height: 76px; border: 1px solid #e3ded2; border-radius: 50%; background: #fff; box-shadow: 0 6px 14px -10px rgba(20, 33, 61, 0.5); transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease; }
-.lineage-icon img, .lineage-icon svg { display: block; width: 48px; height: 48px; }
+/* Before and after: three stops on the sun's path. The model before is
+   on the way up, this one at the top, the one after on the way down.
+   --k scales the whole drawing for a phone. */
+.lineage { --k: 1; --tilt: 7deg; position: relative; padding-bottom: 2px; }
+.lineage::before { content: ""; position: absolute; left: 50%; top: calc(24px + 48px * var(--k)); width: calc(300px * var(--k)); height: calc(300px * var(--k)); transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 196, 120, 0.42), rgba(255, 196, 120, 0.14) 55%, rgba(255, 196, 120, 0)); pointer-events: none; }
+.lineage-arc { position: absolute; left: 0; top: 24px; width: 100%; height: calc(120px * var(--k)); overflow: visible; pointer-events: none; }
+.lineage-arc path { fill: none; stroke: url(#lineage-ink); stroke-width: 4; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.lineage-arc .lineage-far { stroke-width: 2.5; stroke-dasharray: 1 8; opacity: 0.8; }
+.lineage-arc .lineage-land { stroke: url(#lineage-land); stroke-width: 2; }
+.lineage-arc .lineage-leg--next { stroke-dasharray: 2 9; }
+.lineage-arc .lineage-leg--none { stroke: #cfc9bc; stroke-width: 2.5; stroke-dasharray: 2 9; }
+/* A small arrowhead half-way along each stretch. */
+.lineage-chev { position: absolute; top: calc(24px + 56px * var(--k)); width: 11px; height: 11px; margin: -6px 0 0 -6px; border-top: 3.5px solid #ee8a45; border-right: 3.5px solid #ee8a45; border-radius: 2px; background: none; pointer-events: none; }
+.lineage-chev--a { left: 33.333%; transform: rotate(calc(45deg - var(--tilt))); }
+.lineage-chev--z { left: 66.667%; transform: rotate(calc(45deg + var(--tilt))); border-color: #ec7436; }
+.lineage-chev--none { border-color: #cfc9bc; border-width: 3px; }
+.lineage-stops { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; margin: 0; padding: 0; list-style: none; }
+.lineage-stop { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: calc(44px * var(--k)) 8px 0; text-align: center; }
+.lineage-stop--now { padding-top: 0; }
+.lineage-when { height: 14px; margin-bottom: 10px; font-size: 11px; font-weight: 800; letter-spacing: 0.09em; line-height: 14px; text-transform: uppercase; white-space: nowrap; color: var(--text-secondary); }
+.lineage-node { display: flex; flex-direction: column; align-items: center; min-width: 0; max-width: 100%; color: var(--text); }
+.lineage-icon { position: relative; display: grid; place-items: center; width: calc(72px * var(--k)); height: calc(72px * var(--k)); margin-bottom: 10px; border: 1px solid #e3ded2; border-radius: 50%; background: #fff; box-shadow: 0 8px 16px -10px rgba(20, 33, 61, 0.55); transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease; }
+.lineage-icon img, .lineage-icon svg { display: block; width: calc(44px * var(--k)); height: calc(44px * var(--k)); }
 .lineage-name { font-size: 15px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; text-wrap: balance; }
+.lineage-note { margin-top: 3px; font-size: 12.5px; font-weight: 600; line-height: 1.35; color: var(--text-secondary); text-wrap: balance; }
 a.lineage-node .lineage-name { color: var(--accent-dark); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
-a.lineage-node:hover .lineage-icon { transform: translateY(-3px) scale(1.04); border-color: #e9b98d; box-shadow: 0 12px 20px -12px rgba(163, 66, 11, 0.7); }
+a.lineage-node:hover .lineage-icon { transform: translateY(-3px) scale(1.05); border-color: #e9b98d; box-shadow: 0 14px 22px -12px rgba(163, 66, 11, 0.75); }
 a.lineage-node:hover .lineage-name { text-decoration-thickness: 2.5px; }
-/* The line itself, drawn from each stop back to the one before it. */
-.lineage-stop + .lineage-stop::before { content: ""; position: absolute; top: 62px; right: calc(50% + 46px); width: calc(100% - 92px); height: 3px; border-radius: 3px; background: linear-gradient(90deg, #f6c08a, #e2632f); }
-.lineage-stop + .lineage-stop::after { content: ""; position: absolute; top: 57.5px; right: calc(50% + 46px); width: 9px; height: 9px; border-top: 3px solid #e2632f; border-right: 3px solid #e2632f; border-radius: 2px; transform: rotate(45deg); }
-.lineage-stop.is-empty + .lineage-stop::before, .lineage-stop + .lineage-stop.is-empty::before { background: repeating-linear-gradient(90deg, #cfc9bc 0 6px, transparent 6px 12px); }
-.lineage-stop.is-empty + .lineage-stop::after, .lineage-stop + .lineage-stop.is-empty::after { border-color: #cfc9bc; }
-/* This model: ringed in the sunset. */
+/* This model: the largest, ringed in the sunset, with rays behind it. */
 .lineage-stop--now .lineage-when { color: var(--accent-dark); }
-.lineage-stop--now .lineage-icon { border: 0; background: linear-gradient(#fff, #fff) padding-box, linear-gradient(160deg, #ffd15c, #f68b2c 45%, #e14f3a 80%, #7a2f5c) border-box; border: 3px solid transparent; box-shadow: 0 10px 22px -12px rgba(226, 99, 47, 0.9); }
-.lineage-stop--now .lineage-name { font-weight: 800; color: var(--navy); }
+.lineage-stop--now .lineage-icon { width: calc(96px * var(--k)); height: calc(96px * var(--k)); border: 4px solid transparent; background: linear-gradient(#fff, #fff) padding-box, linear-gradient(160deg, #ffd15c, #f68b2c 45%, #e14f3a 80%, #7a2f5c) border-box; box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.75), 0 14px 26px -12px rgba(226, 99, 47, 0.95); }
+.lineage-stop--now .lineage-icon img, .lineage-stop--now .lineage-icon svg { width: calc(56px * var(--k)); height: calc(56px * var(--k)); }
+.lineage-stop--now .lineage-name { font-size: 17px; font-weight: 800; color: var(--navy); }
 .lineage-stop.is-empty .lineage-icon { border-style: dashed; border-color: #cfc9bc; background: #fbfaf7; box-shadow: none; }
 .lineage-stop.is-empty .lineage-name { font-weight: 600; color: #6f6b63; }
 .lineage-stop--current .lineage-icon { border-style: solid; border-color: #c4dfae; background: #f3f9ed; }
 .lineage-stop--current .lineage-name { color: #2c6a10; }
-/* How many people are waiting for what comes next, under the After stop. */
-.lineage-wait { display: inline-flex; align-items: center; gap: 4px; padding: 4px 11px; border-radius: 999px; background: var(--accent-bg); color: #7a3206; font-size: 12.5px; font-weight: 700; line-height: 1.3; }
-.lineage-wait[hidden] { display: none; }
-.lineage-wait .wait-count-value { font-weight: 800; }
-.lineage-wait--mine { background: #e6f2dc; color: #2c6a10; }
 /* Nothing has replaced it yet: the stop says when something might. */
-.lineage-note { margin-top: -6px; font-size: 12.5px; font-weight: 500; line-height: 1.35; color: var(--text-secondary); text-wrap: balance; }
 .lineage-stop.is-empty.lineage-stop--next .lineage-icon { border-color: #eeb489; background: #fff8f0; }
 .lineage-stop.is-empty.lineage-stop--next .lineage-name { font-weight: 700; color: var(--navy); }
-.lineage-stop + .lineage-stop.is-empty.lineage-stop--next::before { background: repeating-linear-gradient(90deg, #eba972 0 6px, transparent 6px 12px); }
-.lineage-stop + .lineage-stop.is-empty.lineage-stop--next::after { border-color: #eba972; }
 @media (prefers-reduced-motion: no-preference) {
   .line-mark-rays { animation: qs-twinkle 2.8s ease-in-out infinite; }
 }
@@ -5096,13 +5075,16 @@ a.lineage-node:hover .lineage-name { text-decoration-thickness: 2.5px; }
 @keyframes line-mark-ring { 0% { transform: scale(0.6); opacity: 1; } 75%, 100% { transform: scale(1.25); opacity: 0; } }
 @media (max-width: 560px) {
   .detail-card { padding: 18px 14px 14px; }
-  .lineage-stop { padding: 0 4px; gap: 8px; }
-  .lineage-icon { width: 60px; height: 60px; }
-  .lineage-icon img, .lineage-icon svg { width: 38px; height: 38px; }
+  .lineage { --k: 0.74; --tilt: 13deg; }
+  .lineage-stop { padding-left: 3px; padding-right: 3px; }
+  .lineage-icon { margin-bottom: 8px; }
   .lineage-name { font-size: 13px; }
+  .lineage-stop--now .lineage-name { font-size: 14px; }
+  .lineage-note { font-size: 11.5px; }
   .lineage-when { font-size: 10px; }
-  .lineage-stop + .lineage-stop::before { top: 51px; right: calc(50% + 37px); width: calc(100% - 74px); }
-  .lineage-stop + .lineage-stop::after { top: 46.5px; right: calc(50% + 37px); width: 8px; height: 8px; }
+  /* No room between the circles for arrowheads on a phone. */
+  .lineage-chev { display: none; }
+  .lineage-stop--now .lineage-icon { border-width: 3px; box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.75), 0 12px 20px -12px rgba(226, 99, 47, 0.95); }
   .detail-list--about .detail-row { padding: 10px 12px; min-height: 72px; }
   .detail-list--about .detail-row dd { font-size: 15px; }
 }
@@ -6882,9 +6864,11 @@ details.banner-slot[open] .banner-slot-toggle { transform: rotate(-135deg); marg
   .site-nav-links > a, .nav-group-btn { position: relative; display: inline-flex; align-items: center; min-height: 38px; padding: 0 13px; border-radius: 999px; font-size: 15px; font-weight: 600; line-height: 1; white-space: nowrap; transition: background 0.15s ease; }
   .site-nav .site-nav-links > a:hover, .nav-group-btn:hover, .nav-group.is-open .nav-group-btn { background: rgba(255, 255, 255, 0.17); text-decoration: none; opacity: 1; }
   .site-nav .site-nav-links > a.site-nav-home { padding: 0 9px; }
-  /* Where you are: a darker pill, and the sun coming up under it. */
-  .site-nav-links > a[aria-current], .site-nav-links > a.is-here, .nav-group.is-here .nav-group-btn { background: rgba(60, 16, 6, 0.34); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28); }
-  .site-nav-links > a[aria-current]::after, .site-nav-links > a.is-here::after, .nav-group.is-here .nav-group-btn::after { content: ""; position: absolute; left: 50%; bottom: -9px; width: 14px; height: 7px; margin-left: -7px; border-radius: 14px 14px 0 0; background: linear-gradient(180deg, #ffd869, #f68b2c); }
+  /* Where you are: the sun going down over a short horizon, above the
+     words. */
+  .site-nav-links > a[aria-current], .site-nav-links > a.is-here, .nav-group.is-here .nav-group-btn { font-weight: 800; }
+  .site-nav-links > a[aria-current]::before, .site-nav-links > a.is-here::before, .nav-group.is-here .nav-group-btn::before { content: ""; position: absolute; left: 50%; top: -13px; width: 18px; height: 9px; margin-left: -9px; border-radius: 18px 18px 0 0; background: linear-gradient(180deg, #ffe07a, #ff9d3d); box-shadow: 0 -2px 8px rgba(255, 214, 110, 0.55); }
+  .site-nav-links > a[aria-current]::after, .site-nav-links > a.is-here::after, .nav-group.is-here .nav-group-btn::after { content: ""; position: absolute; left: 50%; top: -4px; width: 34px; height: 2px; margin-left: -17px; border-radius: 2px; background: #ffe7b8; }
   .nav-group { position: relative; display: inline-flex; }
   .nav-group.is-open .nav-group-chevron { transform: rotate(180deg); }
   .nav-panel { position: absolute; top: 100%; left: -8px; z-index: 70; width: 318px; margin-top: 12px; padding: 8px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 1px rgba(20, 33, 61, 0.08), 0 26px 50px -18px rgba(20, 33, 61, 0.55); opacity: 0; visibility: hidden; transform: translateY(-6px); transition: opacity 0.16s ease, transform 0.16s ease, visibility 0s 0.16s; }
