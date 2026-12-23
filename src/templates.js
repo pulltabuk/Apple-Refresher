@@ -5300,6 +5300,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
     scripts: [
       '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>',
       `<script src="${assetUrl('facts-kit.js')}" defer></script>`,
+      `<script src="${assetUrl('banner-lines.js')}" defer></script>`,
       `<script src="${assetUrl('admin.js')}" defer></script>`,
     ],
   });

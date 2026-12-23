@@ -5977,9 +5977,13 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
 .banner-suggest-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .banner-suggest-label { font-size: 11.5px; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; color: var(--accent-dark); }
 .banner-suggest-count { font-size: 12px; font-weight: 600; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-.banner-suggest-text { font-size: 15.5px; font-weight: 600; line-height: 1.4; color: var(--text); }
-.banner-suggest-text::before { content: "\201C"; }
-.banner-suggest-text::after { content: "\201D"; }
+.banner-suggest .banner-suggest-hint { margin-top: -4px; }
+.banner-suggest-list { display: flex; flex-direction: column; gap: 6px; }
+.banner-suggest-line { appearance: none; width: 100%; margin: 0; padding: 10px 12px; border: 1px solid var(--tile-line); border-radius: 10px; background: var(--bg, #fff); font: inherit; font-size: 15px; font-weight: 600; line-height: 1.35; text-align: left; color: var(--text); cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease; }
+.banner-suggest-line:hover { border-color: var(--accent); }
+.banner-suggest-line:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.banner-suggest-line[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent-dark); }
+.banner-suggest-line[aria-pressed="true"]::before { content: "\2713\00a0\00a0"; }
 .banner-suggest-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .banner-suggest-back { display: none; appearance: none; padding: 0; border: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 700; color: var(--accent-dark); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .banner-suggest.is-off { padding: 0; border: 0; background: none; }

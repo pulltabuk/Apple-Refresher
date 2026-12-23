@@ -4320,55 +4320,44 @@
     }
     const line = Array.from(dates).sort();
     const avg = line.length >= 2 ? Math.round((new Date(line[line.length - 1]) - new Date(line[0])) / (line.length - 1) / DAY) : 0;
-    // Apple's newest release of all, while it is still new.
-    let newest = true;
-    let sameDay = 0;
-    (products || []).forEach((p) => {
-      const theirs = (p.refresh_history || []).filter((d) => d && d <= today);
-      if (theirs.some((d) => d > last)) newest = false;
-      if (p.slug !== product.slug && theirs.indexOf(last) !== -1) sameDay += 1;
-    });
     // Still sold, though the model that replaces it is already out: say
     // so, and say nothing about a refresh being due.
     const next = product.replaced_by && bySlug[product.replaced_by];
     const superseded = !!next && (next.refresh_history || []).some((d) => d && d <= today);
     if (superseded) {
       add('Still on sale alongside the newer ' + next.name + '.');
-      if (exact) add('Released ' + date(last) + ', and still in Apple\u2019s line-up ' + dayWord(days) + ' on.');
       if (price && exact) add('Launched ' + date(last) + ' from ' + price + '.');
       return out;
     }
-    if (newest && days <= 120) add((sameDay ? 'Among Apple\u2019s newest releases' : 'Apple\u2019s newest release') + ': out for just ' + dayWord(days) + '.');
-    if (avg > 0) {
-      // A date is only predicted from three releases or more, as elsewhere.
-      const forecast = line.length >= 3;
-      const ratio = days / avg;
-      const pct = Math.max(1, Math.round(ratio * 100));
-      const due = monthOf(new Date(last).getTime() + avg * DAY);
-      if (ratio < 0.5) {
-        add('Only ' + dayWord(days) + ' old. Apple usually waits about ' + num(avg) + ' days before updating it.');
-        add('Just ' + pct + '% through its usual refresh cycle, so a new one isn\u2019t due for a while.');
-        if (forecast) add('Going by its usual cycle, the next update isn\u2019t expected until around ' + due + '.');
-      } else if (ratio < 1) {
-        add(pct + '% through its usual ' + num(avg) + '-day cycle: still a sound time to buy.');
-        if (forecast) add('Going by its usual cycle, the next update is expected around ' + due + '.');
-        if (exact) add('Released ' + date(last) + '. Apple usually updates it about every ' + num(avg) + ' days.');
-      } else {
-        add(ratio < 1.15
-          ? dayWord(days) + ' since its last update: right at the end of its usual cycle. A refresh could be close.'
-          : dayWord(days) + ' since its last update, ' + ratio.toFixed(1) + '\u00d7 its usual wait. A refresh could be close.');
-        add(dayWord(days - avg) + ' past its usual update cycle: worth knowing before you buy.');
-        add('Apple usually updates it about every ' + num(avg) + ' days. It has now been ' + num(days) + '.');
-      }
-    } else if (days < 183) {
-      if (exact) add('Brand new from Apple: released ' + date(last) + ', ' + dayWord(days) + ' ago.');
-      add('The first of its kind from Apple, and only ' + dayWord(days) + ' old.');
-    } else {
-      add('On sale since ' + date(last) + ', with no replacement announced.');
-      add('The first of its kind: ' + dayWord(days) + ' on sale and counting.');
+    // Three releases or more give a cycle worth quoting, as elsewhere.
+    if (avg > 0 && line.length >= 3) {
+      const dueAt = new Date(last).getTime() + avg * DAY;
+      const halves = Math.round(avg / 182.6);
+      const years = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][Math.floor(halves / 2)] || Math.floor(halves / 2);
+      const every = avg < 600 ? Math.round(avg / 30.44) + ' months' : years + (halves % 2 ? ' and a half' : '') + ' years';
+      if (dueAt > now) {
+        add('Going by its usual cycle, the next update ' + (days / avg < 0.5 ? 'isn\u2019t expected until around ' : 'is expected around ') + monthOf(dueAt) + '.');
+        add('New in ' + monthOf(new Date(last).getTime()) + '. Apple usually waits about ' + every + ' before the next.');
+      } else add('Apple usually updates it about every ' + every + '. The last was ' + monthOf(new Date(last).getTime()) + '.');
     }
     if (price && exact) add('Launched ' + date(last) + ' from ' + price + '.');
     return out;
+  }
+  // Sentences from a product's own "Did you know?" and notes that read
+  // well on their own under its name: for a product with no lines written
+  // for it (public/banner-lines.js). Those leaning on the sentence before
+  // ("It also...") or giving launch arrangements are left out.
+  function bannerNoteLines(product) {
+    const plain = (html) => String(html || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;|&rsquo;/g, '\u2019').replace(/\s+/g, ' ').replace(/ ([.,])/g, '$1').trim();
+    const leans = /^(it|its|they|their|these|those|this|that|he|she|and|but|so|also|which|both|each|every|inside|elsewhere|alongside|instead|however|then|there|here|apart|earlier|other|others|read|check|compare|see|one flag|no related|tell me)\b/i;
+    const dull = /\b(announced|pre-?orders?|orders opened|released to shops|reached customers|slug|press release|replaced by)\b|https?:|[[\]]/i;
+    const out = [];
+    [product && product.did_you_know, product && product.rumor_note].forEach((html) => {
+      plain(html).split(/(?<=[.!?])\s+(?=[A-Z\u2018\u201C"'])/).forEach((t) => {
+        if (t.length >= 25 && t.length <= 110 && /[.!?]$/.test(t) && !leans.test(t) && !dull.test(t) && out.indexOf(t) === -1) out.push(t);
+      });
+    });
+    return out.slice(0, 5);
   }
   // The product a slide follows. Slides are for what is on sale now, so
   // one matched to a model that has been discontinued (when it was set
@@ -4390,7 +4379,10 @@
   function bannerLineFor(slide, product, bySlug, products, nowMs) {
     const line = String(slide.line || '').trim().slice(0, 110);
     const saved = slide.slug ? bySlug[slide.slug] || null : null;
-    if (line && saved && saved !== product && bannerLines(saved, products, nowMs).indexOf(line) !== -1) return '';
+    // Chosen from the suggestions for a named product: only for that one.
+    if (line && slide.lineFor && slide.lineFor !== (product ? product.slug : '')) return '';
+    // Saved before that was noted: told by the tracker's own wording.
+    if (line && saved && saved !== product && (/^(Going by its usual cycle|New in [A-Z][a-z]+ \d{4}\. Apple usually|Apple usually updates it)/.test(line) || bannerLines(saved, products, nowMs).indexOf(line) !== -1)) return '';
     return line;
   }
   // Each saved slide, ready to draw.
@@ -4475,6 +4467,7 @@
     bannerSlides,
     bannerFacts,
     bannerLines,
+    bannerNoteLines,
     bannerProduct,
     bannerLineFor,
     bannerViews,
