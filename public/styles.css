@@ -2662,16 +2662,16 @@ body.is-admin .site-search { display: none; }
 @media (min-width: 861px) {
   .site-header { flex-wrap: nowrap; column-gap: 1.25rem; }
   .site-nav { flex: 0 1 auto; min-width: 0; flex-direction: column; flex-wrap: nowrap; align-items: flex-start; row-gap: 18px; }
-  .site-nav-links { display: flex; flex-wrap: wrap; column-gap: 1.2rem; row-gap: 0.5rem; }
+  .site-nav-links { display: flex; flex-wrap: wrap; column-gap: 1.6rem; row-gap: 0.5rem; }
   .site-nav-links a { margin-left: 0; }
   .site-search { margin-left: 0; width: 330px; max-width: 100%; box-sizing: border-box; }
   .site-search input { width: auto; flex: 1 1 auto; min-width: 0; }
   .site-search-dropdown { left: 0; right: auto; }
 }
-/* Eight links: a little closer together on narrower laptops, so they
+/* Seven links: a little closer together on narrower laptops, so they
    stay on one line. */
 @media (min-width: 861px) and (max-width: 1080px) {
-  .site-nav-links { column-gap: 0.7rem; }
+  .site-nav-links { column-gap: 0.95rem; }
   .site-nav-links a { font-size: 14px; }
 }
 
@@ -5316,8 +5316,8 @@ body.is-admin .search-toggle { display: none; }
 @media (min-width: 861px) and (max-width: 960px) {
   .site-header { column-gap: 0.9rem; }
   .site-logo-img { width: 96px; height: 96px; }
-  .site-nav-links { column-gap: 0.6rem; }
-  .site-nav-links a { font-size: 12.5px; }
+  .site-nav-links { column-gap: 0.7rem; }
+  .site-nav-links a { font-size: 13.5px; }
 }
 
 /* Admin: "This product replaces" and "Replaced by" as a search box over
@@ -6744,6 +6744,8 @@ details.banner-slot[open] .banner-slot-toggle { transform: rotate(-135deg); marg
 .az-divider svg { flex: none; display: block; margin-bottom: 1px; }
 .az-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-bottom: 12px; }
 .az-head h2 { margin: 0; }
+.az-more { font-size: 14px; font-weight: 700; color: var(--accent-dark); text-decoration: none; }
+.az-more:hover { text-decoration: underline; }
 .az-key { margin: 0; font-size: 13px; color: var(--text-secondary); }
 .az-key .az-dot { margin: 0 3px 0 0; }
 .az-letters { display: flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }

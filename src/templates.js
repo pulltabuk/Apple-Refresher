@@ -1456,7 +1456,6 @@ ${extraJsonLd ? `<script type="application/ld+json">${JSON.stringify(extraJsonLd
         <a href="/products/">All products</a>
         <a href="/a-z/">A&ndash;Z</a>
         <a href="/events/">Apple Events</a>
-        <a href="/categories/">Categories</a>
         <a href="/coming-soon/">Coming soon</a>
         <a href="/discontinued/">Discontinued</a>
         <a href="/facts/">Facts</a>
@@ -3005,7 +3004,10 @@ ${pageIntroHtml(pageContent, siteUrl, 'intro')}
 </div>
 <p class="page-intro" id="az-none" hidden>Nothing matches that. Try fewer letters.</p>
 <section class="az-section" data-az-section aria-labelledby="az-categories">
-  <h2 class="tone-h" id="az-categories">Categories</h2>
+  <div class="az-head">
+    <h2 class="tone-h" id="az-categories">Categories</h2>
+    <a class="az-more" href="/categories/">When each is next expected <span aria-hidden="true">&rarr;</span></a>
+  </div>
   <ul class="az-list az-list--categories">
     ${Object.keys(families).sort(azOrder).map((c) => `<li data-search="${escapeHtml(c)}"><a href="/categories/${slugify(c)}/"><span class="az-icon">${categoryIcon(c, 18)}</span><span class="az-name">${escapeHtml(c)}</span><span class="az-year">${families[c].length}</span></a></li>`).join('\n    ')}
   </ul>
