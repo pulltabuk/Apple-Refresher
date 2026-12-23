@@ -7424,7 +7424,9 @@
     galleryFormView.style.display = 'none';
   }
 
+  const askStoryHint = document.getElementById('gallery-ask-story-note').textContent;
   function showGalleryForm() {
+    document.getElementById('gallery-ask-story-note').textContent = askStoryHint;
     galleryListView.style.display = 'none';
     galleryFormView.style.display = 'block';
     window.scrollTo(0, 0);
@@ -7771,6 +7773,30 @@
   document.getElementById('new-photo-btn').addEventListener('click', startNewGalleryPhoto);
 
   document.getElementById('gallery-back-to-list-btn').addEventListener('click', showGalleryList);
+
+  // An album's story, researched by Claude (same as the phone app): opens
+  // with the album's details filled in, and the line is pasted into Story.
+  document.getElementById('gallery-ask-story').addEventListener('click', () => {
+    const val = (id) => document.getElementById(id).value.trim();
+    const note = document.getElementById('gallery-ask-story-note');
+    const album = {
+      title: val('gallery-caption'),
+      location: val('gallery-location'),
+      country: val('gallery-country'),
+      date: getDatePrecisionValue('gallery_date_taken'),
+      tags: currentGalleryTags.slice(),
+      story: val('gallery-story'),
+    };
+    if (!album.title) {
+      note.textContent = 'Give the album a caption first, so Claude knows what it is about.';
+      document.getElementById('gallery-caption').focus();
+      return;
+    }
+    const prompt = window.FactsKit.albumStoryPrompt(album, cachedGalleryPhotos.filter((p) => p.id !== editingGalleryId).map((p) => p.story));
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(prompt).catch(() => {});
+    note.textContent = 'Claude opened in a new tab (the request is also copied, in case it opens empty). Add a photo or two there for a line about what they show, then copy the one you like into Story above.';
+    window.open(window.FactsKit.claudeResearchUrl(prompt), '_blank', 'noopener');
+  });
 
   async function deleteGalleryPhoto(id) {
     if (!window.confirm('Delete this photo? This cannot be undone.')) return;

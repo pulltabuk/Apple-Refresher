@@ -2325,6 +2325,42 @@
     ].join('\n');
   }
 
+  // A request for a photo album's story: a line or two of context about
+  // the place or thing in the photos ("Did you know?"), checked the same
+  // way as a fact. Shared by the phone app and the admin panel. album:
+  // { title, location, country, date, tags, story }; otherStories: the
+  // stories of the other albums, so the same fact isn't used twice.
+  function albumStoryPrompt(album, otherStories) {
+    const a = album || {};
+    const line = (label, v) => (String(v || '').trim() ? '- ' + label + ': ' + String(v).trim() : '');
+    const others = (otherStories || []).map((t) => String(t || '').trim()).filter(Boolean).slice(0, 10)
+      // Kept short, so the link that opens Claude stays a sensible length.
+      .map((t) => '- ' + (t.length > 140 ? t.slice(0, 140).replace(/\s+\S*$/, '') + '\u2026' : t)).join('\n');
+    return [
+      'I run Apple Sunset (applesunset.com), a site about Apple products and their history. I\u2019m adding an album of my own photos to its gallery and need a line or two of context to show with them.',
+      '',
+      'The album:',
+      line('Title', a.title),
+      line('Place', [a.location, a.country].map((x) => String(x || '').trim()).filter(Boolean).join(', ')),
+      line('Taken', a.date ? longDate(a.date) : ''),
+      line('Tags', (a.tags || []).join(', ')),
+      line('What I have written so far', a.story),
+      '',
+      'If I attach any of the photos, look at them first and choose something that can be seen in them.',
+      '',
+      'Please:',
+      '1. Search the web and find 3 surprising, specific things about this place or subject: the building and its design, its history, or the products shown. For example, for the Apple Store in Paris: "Those mirrored pyramids over the courtyard are a solar roof, and the store collects rainwater to feed its trees and green walls."',
+      '2. Make sure each is about this exact place or product, not another store or model with a similar name.',
+      '3. Check each against at least two independent, reliable sources (for example Apple Newsroom, the architects, major news outlets). Drop anything you can\u2019t confirm, that sources disagree on, or that relies on rumour. If fewer than 3 hold up, give me fewer.',
+      '4. If something may have changed since the photos were taken, say so.',
+      '5. Write each as one or two plain sentences in British English, under 250 characters, in a friendly, neutral voice (no "I" or "my").',
+      others ? '6. Don\u2019t repeat anything from my other albums (listed below).' : '',
+      '',
+      'Reply with, for each: the text on its own line so I can copy it, then its sources as links, then how confident you are and why.',
+      others ? '\nMy other albums say:\n' + others : '',
+    ].filter((l, i, all) => l !== '' || all[i - 1] !== '').join('\n');
+  }
+
   // A request to find a product's video. Apple's own comes first; other
   // people's may be offered, each plainly marked and with its link.
   function productVideoPrompt(name, year) {
@@ -4478,6 +4514,7 @@
     plainText,
     leadSentences,
     claudeResearchPrompt,
+    albumStoryPrompt,
     claudeResearchUrl,
     productVideoPrompt,
     numbersAsFigures,
