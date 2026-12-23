@@ -5785,6 +5785,10 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
 .promo-slide:focus-visible { outline: 2px solid #ffb469; outline-offset: -4px; border-radius: var(--card-radius); }
 .promo-art { flex: none; display: block; width: 148px; aspect-ratio: 16 / 10; border-radius: 8px; overflow: hidden; background: #fff; box-shadow: 0 10px 22px -10px rgba(0, 0, 0, 0.7); transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1); }
 .promo-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* A picture chosen by hand: all of it, never cut, on its own background
+   colour (set on the plate by bannerHtml in facts-kit.js). */
+.promo-art--whole { box-sizing: border-box; padding: 5px; }
+.promo-art--whole img { object-fit: contain; }
 /* No picture: the logo's striped sun on a dusk plate. */
 .promo-art--blank { position: relative; background: linear-gradient(160deg, #3b2350 0%, #1d1730 100%); }
 .promo-art--blank::before {

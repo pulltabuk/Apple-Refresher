@@ -9023,7 +9023,7 @@
   // product it is matched to. Nothing changes on the site until Save.
   const BANNER_SHOWN = 3;
   const BANNER_LIMIT = 80;
-  const blankBannerSlide = () => ({ url: '', title: '', image: '', slug: '', line: '', cta: '', ad: false, pin: false });
+  const blankBannerSlide = () => ({ url: '', title: '', image: '', plate: '', slug: '', line: '', cta: '', ad: false, pin: false });
   // Kept by the banner itself, so adding or removing one above it loses
   // nothing: which are open, what each one's note says, and which were
   // started for a named product (its link doesn't change the product).
@@ -9116,7 +9116,13 @@
   // with the site's own files, so the banner never leans on another
   // site's server. Drawn on white: product shots with a see-through
   // background would otherwise turn black as a JPEG.
-  function bannerPictureFile(src) {
+  // Resolves to the file and how to show it. plate is a colour when the
+  // picture must be seen whole: the banner then fits it inside the box on
+  // a plate of that colour, rather than filling the box and cutting the
+  // edges off. That is every picture chosen by hand (own), and one from a
+  // link that is too tall for the box. Pictures made for link previews
+  // are wide, with room around the product, and fill the box ('').
+  function bannerPictureFile(src, own) {
     return new Promise((resolve, reject) => {
       const img = new Image();
       img.onload = () => {
@@ -9128,11 +9134,26 @@
         ctx.fillStyle = '#fff';
         ctx.fillRect(0, 0, c.width, c.height);
         ctx.drawImage(img, 0, 0, c.width, c.height);
-        c.toBlob((blob) => (blob ? resolve(new File([blob], 'banner.jpg', { type: 'image/jpeg' })) : reject(new Error('the picture could not be read'))), 'image/jpeg', 0.88);
+        const plate = own || c.width / c.height < 1.55 ? bannerPlate(ctx, c.width, c.height) : '';
+        c.toBlob((blob) => (blob ? resolve({ file: new File([blob], 'banner.jpg', { type: 'image/jpeg' }), plate }) : reject(new Error('the picture could not be read'))), 'image/jpeg', 0.88);
       };
       img.onerror = () => reject(new Error('the picture could not be read'));
       img.src = src;
     });
+  }
+  // The colour of a picture's own background, so the plate behind it
+  // carries on where it stops: its four corners when they agree, else white.
+  function bannerPlate(ctx, w, h) {
+    const size = Math.max(1, Math.min(4, w, h));
+    const corners = [[0, 0], [w - size, 0], [0, h - size], [w - size, h - size]].map(([x, y]) => {
+      const d = ctx.getImageData(x, y, size, size).data;
+      const sum = [0, 0, 0];
+      for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) sum[k] += d[i + k];
+      return sum.map((v) => v / (d.length / 4));
+    });
+    const agree = [0, 1, 2].every((k) => Math.max(...corners.map((c) => c[k])) - Math.min(...corners.map((c) => c[k])) <= 24);
+    if (!agree) return '#ffffff';
+    return '#' + [0, 1, 2].map((k) => Math.round(corners.reduce((t, c) => t + c[k], 0) / 4).toString(16).padStart(2, '0')).join('');
   }
   const fileAsDataUrl = (file) => new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -9367,10 +9388,11 @@
     bannerNote(i, said + 'Fetching the picture\u2026');
     try {
       const pic = await bannerLinkInfo({ image: info.image });
-      const file = await bannerPictureFile('data:' + pic.type + ';base64,' + pic.data);
-      const stored = await uploadFile(file);
+      const made = await bannerPictureFile('data:' + pic.type + ';base64,' + pic.data);
+      const stored = await uploadFile(made.file);
       if (bannerSlides[i] !== s) return;
       s.image = stored;
+      s.plate = made.plate;
       paintBannerPreview(i);
       paintBannerHead(i);
       bannerNote(i, said + 'Picture pulled in.');
@@ -9452,12 +9474,14 @@
       const s = bannerSlides[i];
       bannerNote(i, 'Uploading the picture\u2026');
       try {
-        const stored = await uploadFile(await bannerPictureFile(await fileAsDataUrl(file)));
+        const made = await bannerPictureFile(await fileAsDataUrl(file), true);
+        const stored = await uploadFile(made.file);
         if (bannerSlides[i] !== s) return;
         s.image = stored;
+        s.plate = made.plate;
         paintBannerPreview(i);
         paintBannerHead(i);
-        bannerNote(i, 'Picture added.');
+        bannerNote(i, 'Picture added. The whole of it shows in the banner, as in the preview.');
       } catch (err) {
         bannerNote(i, 'The picture could not be uploaded: ' + (err.message || err), true);
       }
@@ -9469,7 +9493,7 @@
       const i = Number(slot.getAttribute('data-slot'));
       const act = btn.getAttribute('data-act');
       if (act === 'read') readBannerLink(i);
-      if (act === 'nopic') { bannerSlides[i].image = ''; paintBannerPreview(i); paintBannerHead(i); bannerNote(i, 'Picture removed.'); }
+      if (act === 'nopic') { bannerSlides[i].image = ''; bannerSlides[i].plate = ''; paintBannerPreview(i); paintBannerHead(i); bannerNote(i, 'Picture removed.'); }
       if (act === 'remove') {
         const gone = bannerSlides.splice(i, 1)[0];
         if (!bannerSlides.length) { const blank = blankBannerSlide(); bannerOpen.add(blank); bannerSlides.push(blank); }
@@ -9524,7 +9548,7 @@
         const openIt = () => { bannerOpen.add(s); const slot = bannerSlotsEl.querySelector('[data-slot="' + i + '"]'); if (slot) { slot.open = true; if (slot.scrollIntoView) slot.scrollIntoView({ block: 'center' }); } };
         if (!/^https:\/\/\S+$/i.test(url)) { openIt(); setStatus('Banner ' + (i + 1) + ' needs a link starting https://', true); return; }
         if (!title) { openIt(); setStatus('Banner ' + (i + 1) + ' needs a title.', true); return; }
-        slides.push({ url, title, image: s.image || '', slug: s.slug || '', line: String(s.line || '').trim(), cta: String(s.cta || '').trim(), ad: !!s.ad, pin: !!s.pin });
+        slides.push({ url, title, image: s.image || '', plate: (s.image && s.plate) || '', slug: s.slug || '', line: String(s.line || '').trim(), cta: String(s.cta || '').trim(), ad: !!s.ad, pin: !!s.pin });
       }
       if (slides.filter((x) => x.pin).length > BANNER_SHOWN) { setStatus('Only ' + BANNER_SHOWN + ' banners can be pinned, as the home page shows ' + BANNER_SHOWN + ' at a time. Unpin one and save again.', true); return; }
       setStatus('Saving\u2026');
