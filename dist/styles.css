@@ -5077,6 +5077,15 @@ a.lineage-node:hover .lineage-name { text-decoration-thickness: 2.5px; }
 .lineage-stop.is-empty .lineage-name { font-weight: 600; color: #6f6b63; }
 .lineage-stop--current .lineage-icon { border-style: solid; border-color: #c4dfae; background: #f3f9ed; }
 .lineage-stop--current .lineage-name { color: #2c6a10; }
+/* Nothing has replaced it yet: the stop says when something might. */
+.lineage-note { margin-top: -6px; font-size: 12.5px; font-weight: 500; line-height: 1.35; color: var(--text-secondary); text-wrap: balance; }
+.lineage-stop.is-empty.lineage-stop--next .lineage-icon { border-color: #eeb489; background: #fff8f0; }
+.lineage-stop.is-empty.lineage-stop--next .lineage-name { font-weight: 700; color: var(--navy); }
+.lineage-stop + .lineage-stop.is-empty.lineage-stop--next::before { background: repeating-linear-gradient(90deg, #eba972 0 6px, transparent 6px 12px); }
+.lineage-stop + .lineage-stop.is-empty.lineage-stop--next::after { border-color: #eba972; }
+@media (prefers-reduced-motion: no-preference) {
+  .line-mark-rays { animation: qs-twinkle 2.8s ease-in-out infinite; }
+}
 .line-mark-ring { transform-box: fill-box; transform-origin: center; }
 @media (prefers-reduced-motion: no-preference) {
   .line-mark-ring { animation: line-mark-ring 2.4s ease-out infinite; }
@@ -5993,6 +6002,9 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
    rising on a release day, part-way along its arc for a product part-way
    through its cycle, down with the stars out for one that has gone. */
 .qa { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 1.75rem 0; }
+/* The line above the tiles: a horizon, with the sun coming up over the
+   middle of it. */
+.qa::before { content: ""; grid-column: 1 / -1; height: 26px; margin: 4px 0 6px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ffd869'/%3E%3Cstop offset='1' stop-color='%23ee7b33'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M17 23a13 13 0 0 1 26 0z' fill='url(%23g)'/%3E%3Cpath d='M30 2v4M12.500 9l3 3M47.500 9l-3 3' stroke='%23f29a3d' stroke-width='2.200' stroke-linecap='round'/%3E%3C/svg%3E") center bottom 2px / 60px 24px no-repeat, linear-gradient(90deg, rgba(226, 99, 47, 0), #eda05f 16%, #e2632f 50%, #eda05f 84%, rgba(226, 99, 47, 0)) center bottom / 100% 2px no-repeat; }
 .qa-item { position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--card-line); border-radius: var(--card-radius); background: #fff; box-shadow: 0 1px 0 rgba(20, 33, 61, 0.04), 0 14px 30px -22px rgba(20, 33, 61, 0.45); transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease; }
 .qa-item--sky:hover { transform: translateY(-3px); border-color: #e9b98d; box-shadow: 0 1px 0 rgba(20, 33, 61, 0.04), 0 22px 36px -22px rgba(163, 66, 11, 0.55); }
 .qa-item:last-child:nth-child(odd) { grid-column: 1 / -1; }
@@ -6026,7 +6038,8 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
    sun itself turned back the same amount, so its stripes stay level). */
 .qs-orbit { transform: rotate(var(--a, 0deg)); }
 .qs-upright { transform: rotate(calc(var(--a, 0deg) * -1)); }
-.qs-glow, .qs-star { transform-box: fill-box; transform-origin: center; }
+.qs-glow, .qs-wheel, .qs-roll { transform-box: fill-box; transform-origin: center; }
+.qs-post { transform-box: fill-box; transform-origin: 50% 100%; }
 @keyframes qs-orbit { from { transform: rotate(var(--from)); } to { transform: rotate(var(--a)); } }
 @keyframes qs-upright { from { transform: rotate(calc(var(--from) * -1)); } to { transform: rotate(calc(var(--a) * -1)); } }
 @keyframes qs-draw { from { stroke-dasharray: 0 200; } to { stroke-dasharray: var(--len) 200; } }
@@ -6035,10 +6048,15 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
 @keyframes qs-join { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
 @keyframes qs-pop { from { transform: scale(0); opacity: 0; } 70% { transform: scale(1.25); opacity: 1; } to { transform: scale(1); opacity: 1; } }
 @keyframes qs-twinkle { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
+@keyframes qs-ride { from { transform: translateX(var(--ride, -120px)); } to { transform: translateX(0); } }
+@keyframes qs-spin { from { transform: rotate(var(--turn, -720deg)); } to { transform: rotate(0deg); } }
+@keyframes qs-roll { to { transform: rotate(360deg); } }
 @keyframes qs-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
 @media (prefers-reduced-motion: no-preference) {
   .qs-twinkle { animation: qs-twinkle 3.4s ease-in-out infinite; }
   .qa-item:hover .qs-glow { animation: qs-pulse 1.8s ease-in-out infinite; }
+  /* Point at the cycle tile and the wheels turn. */
+  .qa-item:hover .qs-roll { animation: qs-roll 1.1s linear infinite; }
   /* app.js marks the section live, then each tile as seen when it
      scrolls into view: the sun travels to its place, the release stars
      come out in order. Without the script the drawings are simply there. */
@@ -6048,14 +6066,18 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
   .qa--live .qa-item:not(.is-seen) .qs-rise { transform: translateY(var(--drop, 24px)); }
   .qa--live .qa-item:not(.is-seen) .qs-light { opacity: 0; }
   .qa--live .qa-item:not(.is-seen) .qs-join { stroke-dasharray: 100; stroke-dashoffset: 100; }
-  .qa--live .qa-item:not(.is-seen) .qs-star { transform: scale(0); opacity: 0; }
+  .qa--live .qa-item:not(.is-seen) .qs-post { transform: scale(0); opacity: 0; }
+  .qa--live .qa-item:not(.is-seen) .qs-ride { transform: translateX(var(--ride, -120px)); }
+  .qa--live .qa-item:not(.is-seen) .qs-wheel { transform: rotate(var(--turn, -720deg)); }
   .qa--live .qa-item.is-seen:not(.is-still) .qs-orbit { animation: qs-orbit 1.9s cubic-bezier(0.22, 0.75, 0.25, 1) both; }
   .qa--live .qa-item.is-seen:not(.is-still) .qs-upright { animation: qs-upright 1.9s cubic-bezier(0.22, 0.75, 0.25, 1) both; }
   .qa--live .qa-item.is-seen:not(.is-still) .qs-travelled { animation: qs-draw 1.9s cubic-bezier(0.22, 0.75, 0.25, 1) both; }
   .qa--live .qa-item.is-seen:not(.is-still) .qs-rise { animation: qs-rise 1.5s cubic-bezier(0.2, 0.8, 0.25, 1) both; }
   .qa--live .qa-item.is-seen:not(.is-still) .qs-light { animation: qs-fade 0.7s ease 1.2s both; }
-  .qa--live .qa-item.is-seen:not(.is-still) .qs-join { stroke-dasharray: 100; animation: qs-join 1.6s ease-out 0.2s both; }
-  .qa--live .qa-item.is-seen:not(.is-still) .qs-star { animation: qs-pop 0.5s cubic-bezier(0.3, 1.4, 0.5, 1) both; animation-delay: calc(0.2s + var(--i, 0) * 0.12s); }
+  .qa--live .qa-item.is-seen:not(.is-still) .qs-join { stroke-dasharray: 100; animation: qs-join 2.3s cubic-bezier(0.3, 0.7, 0.25, 1) both; }
+  .qa--live .qa-item.is-seen:not(.is-still) .qs-post { animation: qs-pop 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) both; animation-delay: var(--d, 0.2s); }
+  .qa--live .qa-item.is-seen:not(.is-still) .qs-ride { animation: qs-ride 2.3s cubic-bezier(0.3, 0.7, 0.25, 1) both; }
+  .qa--live .qa-item.is-seen:not(.is-still) .qs-wheel { animation: qs-spin 2.3s cubic-bezier(0.3, 0.7, 0.25, 1) both; }
 }
 @media (max-width: 700px) {
   .qa { grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 1.25rem 0; }

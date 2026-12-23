@@ -4107,6 +4107,9 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
   // Before and after, as three stops on a line: the model it replaced,
   // this one, and what replaced it (or that it is still current, or
   // that the line ended with it).
+  const seo = SeoKit.product(productSeoFacts(product, status, productsBySlug, {
+    launch, latest, endOfLine, announced: newestInfo.announced, hasTimeline: timelinePoints.length > 0,
+  }));
   const lineStop = (linked, raw) => linked
     ? { href: `/products/${linked.slug}/`, name: escapeHtml(linked.name), icon: productIcon(linked, 48) }
     : { name: readableSlugFallback(raw), icon: categoryIcon(product.category, 48) };
@@ -4117,7 +4120,7 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
     now: { name: escapeHtml(product.name), icon: productIcon(product, 48) },
     after: successor || product.replaced_by
       ? lineStop(successor, product.replaced_by)
-      : endOfLine ? { mark: 'end', name: 'Nothing: end of the line' } : product.discontinued ? { mark: 'unknown', name: 'Not recorded' } : { mark: 'current', name: isOnSaleNow(product) ? 'Still current' : 'Nothing newer' },
+      : endOfLine ? { mark: 'end', name: 'Nothing: end of the line' } : product.discontinued ? { mark: 'unknown', name: 'Not recorded' } : seo.nextStop ? { mark: 'next', name: escapeHtml(seo.nextStop.name), note: escapeHtml(seo.nextStop.note) } : { mark: 'current', name: isOnSaleNow(product) ? 'Still current' : 'Nothing newer' },
   });
   const specs = [
     detailCard('line', 'Before and after', lineage),
@@ -4152,9 +4155,6 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
   // What the page says to a search engine: title, main heading, the
   // answer under it and the question headings (SeoKit, shared with
   // productBodyHtmlJS() in public/app.js, which must pass the same facts).
-  const seo = SeoKit.product(productSeoFacts(product, status, productsBySlug, {
-    launch, latest, endOfLine, announced: newestInfo.announced, hasTimeline: timelinePoints.length > 0,
-  }));
   const body = `
 <article class="product-page">
   ${breadcrumbsHtml([

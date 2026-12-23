@@ -1831,6 +1831,12 @@
       : video.kind === 'link' ? '<a href="' + escapeHtmlJS(video.src) + '" target="_blank" rel="noopener">Watch on ' + escapeHtmlJS(video.host) + '&nbsp;&#8599;</a>' + videoLabel
       : video.kind === 'embed' ? '<a href="' + escapeHtmlJS(videoPlainJS(String(product.video_url).trim())) + '" target="_blank" rel="noopener">View on ' + escapeHtmlJS(video.host) + '&nbsp;&#8599;</a>'
       : 'Playing at the top of this page';
+    var allProducts = productsBySlug ? Object.keys(productsBySlug).map(function (k) { return productsBySlug[k]; }) : [product];
+    var timelinePoints = categoryTimelinePointsJS(product, allProducts);
+    var seo = window.SeoKit ? window.SeoKit.product(productSeoFactsJS(product, status, productsBySlug, {
+      launch: launch, latest: latest, endOfLine: endOfLine, announced: newestInfo.announced, hasTimeline: timelinePoints.length > 0
+    })) : null;
+    lastProductSeoJS = seo;
     var lineStop = function (linked, raw) {
       return linked
         ? { href: '/products/' + linked.slug + '/', name: escapeHtmlJS(linked.name), icon: productIconJS(linked, 48) }
@@ -1843,7 +1849,7 @@
       now: { name: escapeHtmlJS(product.name), icon: productIconJS(product, 48) },
       after: successor || product.replaced_by
         ? lineStop(successor, product.replaced_by)
-        : endOfLine ? { mark: 'end', name: 'Nothing: end of the line' } : product.discontinued ? { mark: 'unknown', name: 'Not recorded' } : { mark: 'current', name: isOnSaleNowJS(product) ? 'Still current' : 'Nothing newer' }
+        : endOfLine ? { mark: 'end', name: 'Nothing: end of the line' } : product.discontinued ? { mark: 'unknown', name: 'Not recorded' } : seo && seo.nextStop ? { mark: 'next', name: escapeHtmlJS(seo.nextStop.name), note: escapeHtmlJS(seo.nextStop.note) } : { mark: 'current', name: isOnSaleNowJS(product) ? 'Still current' : 'Nothing newer' }
     }) : '';
     var specs = [
       detailCardJS('line', 'Before and after', lineage),
@@ -1864,14 +1870,8 @@
       ])
     ].join('');
 
-    var allProducts = productsBySlug ? Object.keys(productsBySlug).map(function (k) { return productsBySlug[k]; }) : [product];
-    var timelinePoints = categoryTimelinePointsJS(product, allProducts);
     var releaseHistorySection = timelinePoints.length ? '<h2 class="tone-h">' + releaseHistoryHeadingJS(product.timeline_name || product.category) + '</h2>' + verticalTimelineHtmlJS(product, allProducts, product.slug) : '';
     // Must match productPage() in src/templates.js.
-    var seo = window.SeoKit ? window.SeoKit.product(productSeoFactsJS(product, status, productsBySlug, {
-      launch: launch, latest: latest, endOfLine: endOfLine, announced: newestInfo.announced, hasTimeline: timelinePoints.length > 0
-    })) : null;
-    lastProductSeoJS = seo;
 
     return (
       '<nav class="breadcrumbs" aria-label="Breadcrumb"><ol>' +

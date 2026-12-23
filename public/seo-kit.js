@@ -266,7 +266,7 @@
     late: ['#2a2350', '#7a2f5c', '#d2532f'],
     predawn: ['#16213f', '#4a2f63', '#e0763a'],
     night: ['#0f1830', '#1a2146', '#33295a'],
-    starry: ['#0f1830', '#1b2148', '#52305f'],
+    sunset: ['#ffe6b0', '#f9b267', '#e4673f'],
     relay: null,
   };
   function skyDefs(id, sky) {
@@ -311,7 +311,7 @@
     }
     if (scene.type === 'dawn') return scene.sky || 'dawn';
     if (scene.type === 'night') return scene.set ? 'late' : 'night';
-    if (scene.type === 'stars') return 'starry';
+    if (scene.type === 'cycle') return 'sunset';
     return scene.type === 'relay' ? 'relay' : 'day';
   }
   const RELAY_STOPS = [['0', '#e0683d'], ['0.3', '#5b2c5e'], ['0.5', '#17203f'], ['0.72', '#5a3566'], ['1', '#f9b877']];
@@ -378,31 +378,48 @@
       '<g fill="#fff" opacity="0.8"><rect x="60" y="30" width="98" height="8" rx="4"/><rect x="92" y="43" width="66" height="6" rx="3"/><rect x="330" y="52" width="82" height="7" rx="3.5"/><rect x="352" y="64" width="50" height="5" rx="2.5"/></g>' +
       '<g transform="translate(240 34)">' + sunSvg(id, 17, 50) + '</g>' + ground(240);
   }
-  // Every release on record as a star, joined in the order they came.
-  function starsScene(id, scene) {
-    const rand = seeded(scene.seed);
+  // The refresh cycle, as a cycle: someone riding into the sunset, with
+  // a flag at the roadside for each release they have passed. The rider
+  // is at the latest one. app.js sets them riding in from the first,
+  // the wheels turning exactly as far as the road needs.
+  const INK = '#14213d';
+  function wheelSvg(x) {
+    return '<g transform="translate(' + x + ' -8.5)"><g class="qs-wheel"><g class="qs-roll"><circle r="7.6" fill="none" stroke="' + INK + '" stroke-width="1.9"/>' +
+      '<path d="M-7.6 0H7.6M0 -7.6V7.6M-5.4 -5.4L5.4 5.4M-5.4 5.4L5.4 -5.4" stroke="' + INK + '" stroke-width="0.7"/></g></g></g>';
+  }
+  const RIDER = wheelSvg(-13) + wheelSvg(13) +
+    '<g fill="none" stroke="' + INK + '" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M-13 -8.5L-2 -8L-6 -20.5M-13 -8.5L-5.5 -19L8 -20L-2 -8M13 -8.5L7.4 -23.5L11.5 -24.5" stroke-width="1.8"/>' +
+    '<path d="M-9.5 -21.2H-3" stroke-width="2.6"/>' +
+    '<path d="M-6 -24L3 -33.500" stroke-width="5"/>' +
+    '<path d="M3 -33L10.500 -24.800" stroke-width="2.2"/>' +
+    '<path d="M-6 -23L2.500 -17L-1 -8.500M-6 -23L1 -19.500L-3 -12.500" stroke-width="2.6"/>' +
+    '</g><circle cx="6.5" cy="-38" r="3.4" fill="' + INK + '"/>';
+  function cycleScene(id, scene) {
     const dates = (scene.dates || []).filter((d) => !isNaN(asTime(d))).slice(-18);
     const first = dates.length ? asTime(dates[0]) : 0;
     const last = dates.length ? asTime(dates[dates.length - 1]) : 0;
-    const pts = dates.map((d, i) => ({
-      x: dates.length === 1 ? SKY_W / 2 : 52 + (last > first ? (asTime(d) - first) / (last - first) : i / (dates.length - 1)) * (SKY_W - 104),
-      y: 22 + rand() * 40,
-    }));
-    // Stars that fall on top of each other are nudged apart.
-    for (let i = 1; i < pts.length; i++) if (pts[i].x - pts[i - 1].x < 13) pts[i].x = pts[i - 1].x + 13;
-    const reach = pts.length ? pts[pts.length - 1].x : 0;
-    if (reach > SKY_W - 40) pts.forEach((pt) => { pt.x = 52 + (pt.x - 52) * (SKY_W - 92) / (reach - 52); });
-    const path = pts.map((pt, i) => (i ? 'L' : 'M') + r1(pt.x) + ' ' + r1(pt.y)).join(' ');
-    return skyDefs(id, 'starry') + skyBack(id) + starField(rand, 30, 76, 0.75) +
-      (pts.length > 1 ? '<path class="qs-join" d="' + path + '" pathLength="100" fill="none" stroke="#fff" stroke-opacity="0.55" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/>' : '') +
-      pts.map((pt, i) => {
-        const now = i === pts.length - 1;
-        return '<g transform="translate(' + r1(pt.x) + ' ' + r1(pt.y) + ')"><g class="qs-star' + (now ? ' qs-star--now' : '') + '" style="--i:' + i + '">' +
-          (now ? '<circle r="15" fill="url(#' + id + '-glow)"/><path d="M0 -8 L2 -2 L8 0 L2 2 L0 8 L-2 2 L-8 0 L-2 -2 Z" fill="#ffd869"/>' : '<circle r="5" fill="#fff" opacity="0.14"/><circle r="2.5" fill="#fff"/>') + '</g></g>';
-      }).join('') +
-      ground(null);
+    const from = 46;
+    const bike = 388;
+    const posts = dates.slice(0, -1).map((d, i) => from + (last > first ? (asTime(d) - first) / (last - first) : i / (dates.length - 1)) * (bike - from));
+    // Flags that fall on top of each other are nudged apart, and all of
+    // them kept clear of the rider.
+    for (let i = 1; i < posts.length; i++) if (posts[i] - posts[i - 1] < 12) posts[i] = posts[i - 1] + 12;
+    const reach = posts.length ? posts[posts.length - 1] : 0;
+    const limit = bike - 48;
+    if (reach > limit) posts.forEach((x, i) => { posts[i] = from + (x - from) * (limit - from) / (reach - from); });
+    const start = posts.length ? posts[0] : bike - 150;
+    const ride = bike - start;
+    return skyDefs(id, 'sunset') + skyBack(id) +
+      '<g fill="#fff" opacity="0.4"><rect x="70" y="26" width="84" height="6" rx="3"/><rect x="104" y="37" width="52" height="5" rx="2.5"/><rect x="236" y="16" width="58" height="5" rx="2.5"/></g>' +
+      '<g clip-path="url(#' + id + '-above)"><g transform="translate(' + (bike + 3) + ' ' + (HORIZON + 3) + ')">' + sunSvg(id, 45, 104) + '</g></g>' +
+      ground(bike + 3) +
+      '<path class="qs-join" d="M' + r1(start) + ' ' + (HORIZON + 1.2) + 'H' + (bike + 12) + '" pathLength="100" fill="none" stroke="#f68b2c" stroke-width="2.4" stroke-linecap="round"/>' +
+      posts.map((x) => '<g transform="translate(' + r1(x) + ' ' + HORIZON + ')"><g class="qs-post" style="--d:' + r1(0.15 + (ride > 0 ? (x - start) / ride : 0) * 1.15) + 's">' +
+        '<path d="M0 0V-16" stroke="' + INK + '" stroke-width="2" stroke-linecap="round"/><path d="M1 -16.8L9.6 -13.4L1 -10Z" fill="' + INK + '"/></g></g>').join('') +
+      '<g transform="translate(' + bike + ' ' + HORIZON + ')"><g class="qs-ride" style="--ride:' + r1(-ride) + 'px;--turn:' + Math.round(-ride / 69.2 * 360) + 'deg"><g transform="scale(1.45)">' + RIDER + '</g></g></g>';
   }
-  const SCENES = { arc: arcScene, dawn: dawnScene, night: nightScene, relay: relayScene, noon: noonScene, stars: starsScene };
+  const SCENES = { arc: arcScene, dawn: dawnScene, night: nightScene, relay: relayScene, noon: noonScene, cycle: cycleScene };
   function sceneHtml(scene, id) {
     if (!scene || !SCENES[scene.type]) return '';
     return '<div class="qa-sky qa-sky--' + scene.type + '" aria-hidden="true" style="background:' + skyPaint(skyName(scene)) + '">' +
@@ -439,15 +456,17 @@
     first: '<svg viewBox="0 0 48 48" width="48" height="48" fill="none" focusable="false"><path d="M8 31h32" stroke="#14213d" stroke-width="2.4" stroke-linecap="round"/><path d="M14.500 31a9.500 9.500 0 0 1 19 0z" fill="#f68b2c"/><path d="M24 12v5M11.500 17.500l3.300 3.300M36.500 17.500l-3.300 3.300" stroke="#f68b2c" stroke-width="2.400" stroke-linecap="round"/><path d="M17 37h14" stroke="#f68b2c" stroke-width="2.4" stroke-linecap="round" opacity="0.5"/></svg>',
     end: '<svg viewBox="0 0 48 48" width="48" height="48" fill="none" focusable="false"><path d="M15.500 28a8.500 8.500 0 0 1 17 0z" fill="#e14f3a"/><path d="M8 28h32" stroke="#14213d" stroke-width="2.4" stroke-linecap="round"/><path d="M15 34h18M19.500 39.500h9" stroke="#e14f3a" stroke-width="2.400" stroke-linecap="round" opacity="0.6"/><path d="M24 9v7m0 0-3.200-3.200M24 16l3.200-3.200" stroke="#6b6459" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     current: '<svg viewBox="0 0 48 48" width="48" height="48" fill="none" focusable="false"><circle class="line-mark-ring" cx="24" cy="24" r="13" fill="#e6f2dc"/><circle cx="24" cy="24" r="7" fill="#3d8a1a"/></svg>',
+    next: '<svg viewBox="0 0 48 48" width="48" height="48" fill="none" focusable="false"><path d="M8 31h32" stroke="#14213d" stroke-width="2.4" stroke-linecap="round"/><path d="M14.500 31a9.500 9.500 0 0 1 19 0" stroke="#f68b2c" stroke-width="2.600" stroke-linecap="round" stroke-dasharray="0.1 4.870"/><g class="line-mark-rays" stroke="#f68b2c" stroke-width="2.400" stroke-linecap="round"><path d="M24 11.500v4.500M11.500 17.500l3.300 3.300M36.500 17.500l-3.300 3.300"/></g><path d="M17 37h14" stroke="#f68b2c" stroke-width="2.400" stroke-linecap="round" opacity="0.35"/></svg>',
     unknown: '<svg viewBox="0 0 48 48" width="48" height="48" fill="none" focusable="false"><path d="M19.500 19.500a4.700 4.700 0 1 1 6.700 4.300c-1.400.7-2.200 1.600-2.200 3.200" stroke="#98948b" stroke-width="2.600" stroke-linecap="round"/><path d="M24 32.500v.2" stroke="#98948b" stroke-width="3" stroke-linecap="round"/></svg>',
   };
   // Before, this model, after: three stops on one line. Each stop is
   // { name (already safe HTML), icon (HTML), href } for a product, or
-  // { mark, name } when there is none (mark: first, end, current, unknown).
+  // { mark, name, note } when there is none (mark: first, end, current,
+  // next, unknown).
   function lineageHtml(stops) {
     const stop = (which, label, given) => {
       const g = given || { mark: 'unknown', name: 'Not recorded' };
-      const inner = '<span class="lineage-icon">' + (g.mark ? LINE_MARKS[g.mark] || LINE_MARKS.unknown : g.icon || '') + '</span><span class="lineage-name">' + g.name + '</span>';
+      const inner = '<span class="lineage-icon">' + (g.mark ? LINE_MARKS[g.mark] || LINE_MARKS.unknown : g.icon || '') + '</span><span class="lineage-name">' + g.name + '</span>' + (g.note ? '<span class="lineage-note">' + g.note + '</span>' : '');
       return '<li class="lineage-stop lineage-stop--' + which + (g.mark ? ' is-empty lineage-stop--' + g.mark : '') + '"><span class="lineage-when">' + label + '</span>' +
         (g.href ? '<a class="lineage-node" href="' + esc(g.href) + '">' + inner + '</a>' : '<span class="lineage-node">' + inner + '</span>') + '</li>';
     };
@@ -589,7 +608,7 @@
       (() => {
         const dates = (c.lineDates || []).filter((d) => d <= c.today);
         return {
-          scene: { type: 'stars', dates, seed, left: dates.length > 1 ? yearOf(dates[0]) : '', right: dates.length > 1 ? yearOf(dates[dates.length - 1]) : '' },
+          scene: { type: 'cycle', dates, seed, left: dates.length > 1 ? yearOf(dates[0]) : '', right: dates.length > 1 ? yearOf(dates[dates.length - 1]) : '' },
           big: count >= 2 ? num(count) + ' releases' : '1 release',
           small: count >= 2 && c.status.hasCycle ? (c.status.canForecast ? 'about ' : '') + days(c.status.avgCycleDays) + ' apart' : 'no cycle to measure yet',
         };
@@ -644,6 +663,23 @@
   }
 
   // Everything a product page says to a search engine, in one call.
+  // What stands at the "After" stop of a product still on sale with no
+  // successor on record: when the next one is expected, going by its
+  // cycle (the same reasoning as the "When is the next..." answer).
+  function nextStop(c) {
+    if (kindOf(c) !== 'active' || (c.successor && (c.successor.out || c.successor.due))) return null;
+    const st = c.status || {};
+    if (st.hasCycle && !st.canForecast) return { name: 'No successor yet', note: 'Too early to tell when' };
+    if (st.hasCycle && st.avgCycleDays > 0) {
+      const due = new Date(new Date(st.lastRefresh).getTime() + st.avgCycleDays * DAY);
+      const when = SHORT_MONTHS[due.getUTCMonth()] + ' ' + due.getUTCFullYear();
+      return st.daysSince > st.avgCycleDays
+        ? { name: 'Overdue a refresh', note: 'Was due around ' + when }
+        : { name: 'Expected around ' + when, note: 'Going by its usual cycle' };
+    }
+    return { name: 'No successor yet', note: 'One release so far' };
+  }
+
   function product(given) {
     let c = given;
     const end = c.product && c.product.discontinued ? c.product.discontinued_date : '';
@@ -662,6 +698,7 @@
       answerHtml: answer.html,
       qa,
       qaHtml: qaHtml(qa),
+      nextStop: nextStop(c),
     };
   }
 
