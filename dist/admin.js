@@ -9023,7 +9023,7 @@
   // product it is matched to. Nothing changes on the site until Save.
   const BANNER_SHOWN = 3;
   const BANNER_LIMIT = 80;
-  const blankBannerSlide = () => ({ url: '', title: '', image: '', plate: '', slug: '', line: '', cta: '', ad: false, pin: false });
+  const blankBannerSlide = () => ({ url: '', title: '', image: '', plate: '', slug: '', line: '', lineFor: '', cta: '', ad: false, pin: false });
   // Kept by the banner itself, so adding or removing one above it loses
   // nothing: which are open, what each one's note says, and which were
   // started for a named product (its link doesn't change the product).
@@ -9095,7 +9095,7 @@
     const kept = window.FactsKit.bannerLineFor(s, now, bySlug, cachedProducts, Date.now());
     const dropped = String(s.line || '').trim() && !kept;
     s.slug = now ? now.slug : '';
-    if (dropped) s.line = '';
+    if (dropped) { s.line = ''; s.lineFor = ''; }
     return saved.name + ' is no longer on sale, so this banner ' + (now ? 'now follows ' + now.name + ', the model that replaced it' : 'no longer follows a product (nothing on sale replaced it)') +
       (dropped ? ', and the line written about ' + saved.name + ' has been taken off' : '') + '. Press Save banner to keep the change.';
   }
@@ -9177,14 +9177,24 @@
     // A preview is to look at: its links don't leave the page.
     box.querySelectorAll('a').forEach((link) => link.addEventListener('click', (e) => e.preventDefault()));
   }
-  // The suggested line under a slide's own line: written by Apple Sunset
-  // from the matched product's figures (FactsKit.bannerLines), and only
-  // used when approved. Nothing to offer, or the line already in use:
-  // the box stays away.
+  // The lines offered under a slide's own line, for the matched product:
+  // those written for it (public/banner-lines.js), or else ones from its
+  // own notes, then what the tracker can say. A few at a time; tapping
+  // one puts it on the preview, so they can be compared there.
+  const BANNER_LINES_SHOWN = 4;
+  // A line picked for one product comes off when the slide moves to another.
+  function dropStaleBannerLine(s) {
+    if (!s.lineFor || s.lineFor === s.slug) return;
+    s.line = '';
+    s.lineFor = '';
+  }
   function bannerLineOptions(i) {
     const s = bannerSlides[i];
     const product = s && s.slug ? cachedProducts.find((p) => p.slug === s.slug) : null;
-    return product && window.FactsKit && window.FactsKit.bannerLines ? window.FactsKit.bannerLines(product, cachedProducts, Date.now()) : [];
+    const kit = window.FactsKit;
+    if (!product || !kit || !kit.bannerLines) return [];
+    const written = (window.BANNER_LINES || {})[product.slug] || kit.bannerNoteLines(product);
+    return Array.from(new Set(written.concat(kit.bannerLines(product, cachedProducts, Date.now()))));
   }
   function paintBannerSuggest(i) {
     const box = bannerSlotsEl.querySelector('[data-slot="' + i + '"] [data-suggest]');
@@ -9195,17 +9205,15 @@
     if (state.slug !== (s.slug || '')) { state.slug = s.slug || ''; state.at = 0; state.off = false; }
     const lines = bannerLineOptions(i);
     const current = String(s.line || '').trim();
-    if (!lines.length) { box.hidden = true; return; }
+    box.hidden = !lines.length;
+    if (!lines.length) return;
     if (state.at >= lines.length) state.at = 0;
-    // Don't offer the line that is already there.
-    if (lines[state.at] === current && lines.length > 1) state.at = (state.at + 1) % lines.length;
-    const line = lines[state.at];
-    box.hidden = line === current;
     box.classList.toggle('is-off', state.off);
-    box.querySelector('[data-suggest-text]').textContent = line;
-    box.querySelector('[data-act="use-line"]').textContent = current ? 'Use this instead' : 'Use this line';
-    box.querySelector('[data-act="next-line"]').hidden = lines.length < 2;
-    box.querySelector('[data-suggest-count]').textContent = lines.length > 1 ? (state.at + 1) + ' of ' + lines.length : '';
+    box.querySelector('[data-suggest-list]').innerHTML = lines.slice(state.at, state.at + BANNER_LINES_SHOWN).map((line) =>
+      '<button type="button" class="banner-suggest-line" data-act="use-line" aria-pressed="' + (line === current) + '">' + bannerAttr(line) + '</button>').join('');
+    box.querySelector('[data-act="next-line"]').hidden = lines.length <= BANNER_LINES_SHOWN;
+    const last = Math.min(lines.length, state.at + BANNER_LINES_SHOWN);
+    box.querySelector('[data-suggest-count]').textContent = lines.length <= BANNER_LINES_SHOWN ? '' : (last > state.at + 1 ? (state.at + 1) + ' to ' + last : last) + ' of ' + lines.length;
   }
   function bannerNote(i, text, bad) {
     if (bannerSlides[i]) bannerNotes.set(bannerSlides[i], { text: text || '', bad: !!bad });
@@ -9281,13 +9289,13 @@
         '<p class="admin-hint">Only products on sale now are listed. Its tracking facts go on the banner: whether it is a fresh release or due a refresh, days since release and its launch price. The banner also gets a \u201cMore info\u201d button to its Apple Sunset page, and that page shows the banner with its shop button.</p>' +
         '<label>Extra line under the title (optional)<input type="text" data-f="line" maxlength="110" placeholder="A few words under the title" autocomplete="off"></label>' +
         '<div class="banner-suggest" data-suggest hidden>' +
-          '<p class="banner-suggest-head"><span class="banner-suggest-label">Suggested line</span><span class="banner-suggest-count" data-suggest-count></span></p>' +
-          '<p class="banner-suggest-text" data-suggest-text></p>' +
+          '<p class="banner-suggest-head"><span class="banner-suggest-label">Suggested lines</span><span class="banner-suggest-count" data-suggest-count></span></p>' +
+          '<p class="admin-hint banner-suggest-hint">Tap one to try it in the preview above. Phones show the banner without this line.</p>' +
+          '<div class="banner-suggest-list" data-suggest-list></div>' +
           '<p class="banner-suggest-actions">' +
-            '<button type="button" class="admin-btn admin-btn--small admin-btn--primary" data-act="use-line">Use this line</button>' +
-            '<button type="button" class="admin-btn admin-btn--small" data-act="next-line">Show another</button>' +
-            '<button type="button" class="admin-btn admin-btn--small" data-act="no-line">No thanks</button>' +
-            '<button type="button" class="banner-suggest-back" data-act="show-line">Suggest a line for this banner</button>' +
+            '<button type="button" class="admin-btn admin-btn--small" data-act="next-line">Show others</button>' +
+            '<button type="button" class="admin-btn admin-btn--small" data-act="no-line">Hide</button>' +
+            '<button type="button" class="banner-suggest-back" data-act="show-line">Show suggested lines</button>' +
           '</p>' +
         '</div>' +
         '<div class="banner-slot-row">' +
@@ -9360,6 +9368,7 @@
       if (own) {
         s.title = own.name;
         s.slug = own.discontinued ? '' : own.slug;
+        dropStaleBannerLine(s);
         fillBannerSlot(i);
         if (own.discontinued) { bannerNote(i, own.name + ' is discontinued, so the banner carries no tracking facts. The banner is for products on sale now.', true); return; }
         bannerNote(i, 'Matched to ' + own.name + '. Apple Sunset pages have no product photo, so choose a picture or leave the sun emblem.');
@@ -9382,6 +9391,7 @@
     // Started for a named product: the link doesn't change which one.
     const chosen = bannerFor.has(s) && s.slug ? cachedProducts.find((p) => p.slug === s.slug) : null;
     if (match && !chosen) s.slug = match.slug;
+    dropStaleBannerLine(s);
     fillBannerSlot(i);
     const said = (s.title ? 'Title pulled in. ' : 'The page gave no title: type one. ') + (chosen ? 'Kept as the banner for ' + chosen.name + '. ' : match ? 'Matched to ' + match.name + ' (change it below if that is wrong). ' : 'No Apple Sunset product matched: pick one below. ');
     if (!info.image) { bannerNote(i, said + 'The page offers no picture: choose one below.'); return; }
@@ -9455,8 +9465,14 @@
       if (!slot || !key) return;
       const i = Number(slot.getAttribute('data-slot'));
       bannerSlides[i][key] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+      // Words typed by hand are the banner's own, whatever it follows.
+      if (key === 'line') bannerSlides[i].lineFor = '';
       // The product chosen by hand is the one to keep.
-      if (key === 'slug') bannerFor.delete(bannerSlides[i]);
+      if (key === 'slug') {
+        bannerFor.delete(bannerSlides[i]);
+        dropStaleBannerLine(bannerSlides[i]);
+        slot.querySelector('[data-f="line"]').value = bannerSlides[i].line || '';
+      }
       paintBannerPreview(i);
       paintBannerSuggest(i);
       paintBannerHead(i);
@@ -9503,16 +9519,23 @@
         bannerStatusEl.textContent = bannerIsBlank(gone) ? '' : 'Banner removed. Press Save banner to take it off the site.';
         return;
       }
-      // The suggested line: approve it, see another, or turn it down.
+      // The suggested lines: try one, see others, or fold them away.
       const offer = bannerSuggest.get(bannerSlides[i]);
       if (act === 'use-line' && offer) {
-        bannerSlides[i].line = slot.querySelector('[data-suggest-text]').textContent;
+        // Tapped again: taken off.
+        const line = btn.textContent;
+        const on = String(bannerSlides[i].line || '').trim() !== line;
+        bannerSlides[i].line = on ? line : '';
+        bannerSlides[i].lineFor = on ? bannerSlides[i].slug : '';
+        const at = Array.from(slot.querySelectorAll('.banner-suggest-line')).indexOf(btn);
         fillBannerSlot(i);
+        const same = slot.querySelectorAll('.banner-suggest-line')[at];
+        if (same) same.focus({ preventScroll: true });
         bannerLiveWatch += 1;
         bannerStatusEl.textContent = '';
-        bannerNote(i, 'Line added. Press Save banner to put it on the site.');
+        bannerNote(i, on ? 'Line added. Press Save banner to put it on the site.' : 'Line taken off.');
       }
-      if (act === 'next-line' && offer) { offer.at += 1; paintBannerSuggest(i); }
+      if (act === 'next-line' && offer) { offer.at += BANNER_LINES_SHOWN; paintBannerSuggest(i); }
       if (act === 'no-line' && offer) { offer.off = true; paintBannerSuggest(i); }
       if (act === 'show-line' && offer) { offer.off = false; paintBannerSuggest(i); }
     });
@@ -9548,7 +9571,7 @@
         const openIt = () => { bannerOpen.add(s); const slot = bannerSlotsEl.querySelector('[data-slot="' + i + '"]'); if (slot) { slot.open = true; if (slot.scrollIntoView) slot.scrollIntoView({ block: 'center' }); } };
         if (!/^https:\/\/\S+$/i.test(url)) { openIt(); setStatus('Banner ' + (i + 1) + ' needs a link starting https://', true); return; }
         if (!title) { openIt(); setStatus('Banner ' + (i + 1) + ' needs a title.', true); return; }
-        slides.push({ url, title, image: s.image || '', plate: (s.image && s.plate) || '', slug: s.slug || '', line: String(s.line || '').trim(), cta: String(s.cta || '').trim(), ad: !!s.ad, pin: !!s.pin });
+        slides.push({ url, title, image: s.image || '', plate: (s.image && s.plate) || '', slug: s.slug || '', line: String(s.line || '').trim(), lineFor: (String(s.line || '').trim() && s.lineFor) || '', cta: String(s.cta || '').trim(), ad: !!s.ad, pin: !!s.pin });
       }
       if (slides.filter((x) => x.pin).length > BANNER_SHOWN) { setStatus('Only ' + BANNER_SHOWN + ' banners can be pinned, as the home page shows ' + BANNER_SHOWN + ' at a time. Unpin one and save again.', true); return; }
       setStatus('Saving\u2026');
