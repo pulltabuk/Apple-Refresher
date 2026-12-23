@@ -3972,23 +3972,18 @@ function externalLinkLabel(product) {
   return `${wikiArticleTitle(product.external_link) || product.name} on Wikipedia`;
 }
 
-// The advertising banner's slide about this product, as a slim strip on
-// the product's own page: where to buy it. Only a slide that goes to a
-// shop counts (one that links back to this page would be a loop). The
-// figures stay off it, being on the page already, and so does "More
-// info". Never on a discontinued product's page: a slide follows the
-// model on sale (FactsKit.bannerProduct), so it shows on that one's page.
-// It sits above the heading in a box of its own, [data-product-promo],
-// which the browser's redraw of the page keeps (see productBodyHtmlJS in
-// app.js).
+// An advertising banner for some other product, as a slim strip above
+// the heading of every product page, discontinued ones too: one picked
+// from the bank on each visit (FactsKit.bannerOthers), never the page's
+// own product. The figures stay off it, so they can't be read as this
+// page's. It has a box of its own, [data-product-promo], which the
+// browser's redraw of the page keeps (see productBodyHtmlJS in app.js).
 function productPromoHtml(product, banner, productsBySlug, siteUrl) {
   let siteHost = '';
   try { siteHost = new URL(siteUrl).hostname; } catch (e) { /* no site address */ }
-  const views = FactsKit.bannerViews(banner, Object.values(productsBySlug || {}), Date.now(), siteHost)
-    .filter((v) => v.slug === product.slug && !v.own && !product.discontinued)
-    .slice(0, 1)
-    .map((v) => Object.assign({}, v, { more: '', facts: [] }));
-  return `<div class="product-promo" data-product-promo>${FactsKit.bannerHtml(views, { page: true, label: 'Where to buy the ' + product.name })}</div>`;
+  const views = FactsKit.bannerViews(banner, Object.values(productsBySlug || {}), Date.now(), siteHost);
+  const pool = FactsKit.bannerOthers(views, product).map((v) => Object.assign(v, { facts: [] }));
+  return `<div class="product-promo" data-product-promo>${FactsKit.bannerHtml(pool.slice(0, 1), { page: true, pool })}</div>`;
 }
 
 function productPage({ product, status, history, productsBySlug, statusBySlug, galleryPhotos, banner, ogImage, siteUrl, supabaseUrl, supabaseAnonKey }) {
@@ -5262,7 +5257,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
 
   <div id="tab-banner" class="admin-tab-panel" style="display:none;">
     <div class="admin-form banner-admin">
-      <p class="admin-hint banner-admin-intro">A banner for each product you want to advertise: as many as you like. The home page shows three at a time, just above Featured products, picked afresh on each visit (pin one and it is always among them). Each product&rsquo;s own page shows its banner. Paste a link (Apple&rsquo;s page for a product, or a shop) and its title and picture are pulled in; the Apple Sunset product it matches adds the tracking facts. Each banner below looks exactly as it will on the site. Nothing changes on the site until you press Save banner.</p>
+      <p class="admin-hint banner-admin-intro">A banner for each product you want to advertise: as many as you like. The home page shows three at a time, just above Featured products, picked afresh on each visit (pin one and it is always among them). Every product page shows one too, above its title: any banner but that product&rsquo;s own, also picked afresh. Paste a link (Apple&rsquo;s page for a product, or a shop) and its title and picture are pulled in; the Apple Sunset product it matches adds the tracking facts. Each banner below looks exactly as it will on the site. Nothing changes on the site until you press Save banner.</p>
       <div id="banner-cover" class="banner-cover"></div>
       <div id="banner-slots" class="banner-slots"></div>
       <p class="banner-add-row"><button type="button" id="banner-add" class="admin-btn">+ Add a banner</button></p>
