@@ -4407,6 +4407,8 @@
         host: own ? '' : host,
         title: String(s.title).trim().slice(0, 90),
         image: /^https:\/\//i.test(String(s.image || '')) ? s.image : '',
+        // A colour: show the whole picture on a plate of it. None: fill the box.
+        plate: /^#[0-9a-f]{6}$/i.test(String(s.plate || '')) ? s.plate : '',
         line: bannerLineFor(s, product, bySlug, products, nowMs),
         // The button says where it goes ("View at Apple"), not "Shop now":
         // these are plain links, and a sales pitch reads as an affiliate one.
@@ -4441,7 +4443,7 @@
         (v.ad ? '<span class="promo-ad" title="Paid or affiliate link">Ad</span>' : '') +
         (v.host ? '<span class="promo-host">' + escapeHtml(v.host) + '</span>' : '');
       return '<div class="promo-slide' + (i === 0 ? ' is-active' : '') + '" data-promo-slide' + (v.pin ? ' data-promo-pin' : '') + '>' +
-        '<span class="promo-art' + (v.image ? '' : ' promo-art--blank') + '">' + (v.image ? '<img src="' + escapeHtml(v.image) + '" alt="' + escapeHtml(v.title) + '" width="160" height="100"' + (i === 0 ? '' : ' loading="lazy"') + ' decoding="async">' : '') + '</span>' +
+        '<span class="promo-art' + (v.image ? (v.plate ? ' promo-art--whole" style="background:' + v.plate : '') : ' promo-art--blank') + '">' + (v.image ? '<img src="' + escapeHtml(v.image) + '" alt="' + escapeHtml(v.title) + '" width="160" height="100"' + (i === 0 ? '' : ' loading="lazy"') + ' decoding="async">' : '') + '</span>' +
         '<span class="promo-body"><span class="promo-eyebrow">' + eyebrow + '</span>' +
         '<strong class="promo-title">' + escapeHtml(v.title) + '</strong>' +
         (v.line ? '<span class="promo-line">' + escapeHtml(v.line) + '</span>' : '') +
