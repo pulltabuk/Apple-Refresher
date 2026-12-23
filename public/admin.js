@@ -9016,7 +9016,7 @@
   // line, cta, ad, pin }] } and drawn by FactsKit.bannerHtml (the same
   // markup the site uses, so each preview here is the real thing). The
   // home page shows three at a time: the pinned ones, then others
-  // picked afresh on each visit. Product pages show one for another product.
+  // picked afresh on each visit.
   // A banner's title and picture are
   // pulled from its link (through the article-info function, as the X
   // tab's article cards are); its facts come from the Apple Sunset
@@ -9267,7 +9267,8 @@
         '<span class="banner-cover-sep">\u00b7</span><strong>' + (onSale.length - missing.length) + '</strong> of ' + onSale.length + ' products on sale have one' +
         (pinned ? '<span class="banner-cover-sep">\u00b7</span><strong>' + pinned + '</strong> pinned' : '') + '</p>' +
       '<p class="admin-hint banner-cover-how">' + (n > BANNER_SHOWN
-        ? 'The home page shows ' + BANNER_SHOWN + ' of these at a time, picked afresh on each visit' + (pinned ? '; the pinned ' + (pinned === 1 ? 'one is' : 'ones are') + ' always among them.' : '.')
+        ? 'The home page shows ' + BANNER_SHOWN + ' of these at a time, picked afresh on each visit' + (pinned ? '; the pinned ' + (pinned === 1 ? 'one is' : 'ones are') + ' always among them.' : '.') +
+          (pinned >= BANNER_SHOWN ? ' With ' + BANNER_SHOWN + ' pinned there is no room for the rest: unpin one to let them take turns.' : '')
         : 'With ' + BANNER_SHOWN + ' or fewer, the home page shows them all. Add more and it picks ' + BANNER_SHOWN + ' afresh on each visit.') + '</p>' +
       (missing.length
         ? '<details class="banner-cover-missing" open><summary>Still without a banner (' + missing.length + ')</summary><p class="banner-cover-chips">' +
@@ -9286,7 +9287,7 @@
         '<p class="admin-hint banner-slot-note" data-note role="status"></p>' +
         '<label>Title<input type="text" data-f="title" maxlength="90" autocomplete="off"></label>' +
         '<label>Apple Sunset product<select data-f="slug"></select></label>' +
-        '<p class="admin-hint">Only products on sale now are listed. Its tracking facts go on the banner: whether it is a fresh release or due a refresh, days since release and its launch price. The banner also gets a \u201cMore info\u201d button to its Apple Sunset page. It shows on the home page and on every product page but this product\u2019s own.</p>' +
+        '<p class="admin-hint">Only products on sale now are listed. Its tracking facts go on the banner: whether it is a fresh release or due a refresh, days since release and its launch price. The banner also gets a \u201cMore info\u201d button to its Apple Sunset page.</p>' +
         '<label>Extra line under the title (optional)<input type="text" data-f="line" maxlength="110" placeholder="A few words under the title" autocomplete="off"></label>' +
         '<div class="banner-suggest" data-suggest hidden>' +
           '<p class="banner-suggest-head"><span class="banner-suggest-label">Suggested lines</span><span class="banner-suggest-count" data-suggest-count></span></p>' +
