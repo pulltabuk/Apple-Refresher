@@ -9016,7 +9016,7 @@
   // line, cta, ad, pin }] } and drawn by FactsKit.bannerHtml (the same
   // markup the site uses, so each preview here is the real thing). The
   // home page shows three at a time: the pinned ones, then others
-  // picked afresh on each visit. A product's own page shows its banner.
+  // picked afresh on each visit. Product pages show one for another product.
   // A banner's title and picture are
   // pulled from its link (through the article-info function, as the X
   // tab's article cards are); its facts come from the Apple Sunset
@@ -9286,7 +9286,7 @@
         '<p class="admin-hint banner-slot-note" data-note role="status"></p>' +
         '<label>Title<input type="text" data-f="title" maxlength="90" autocomplete="off"></label>' +
         '<label>Apple Sunset product<select data-f="slug"></select></label>' +
-        '<p class="admin-hint">Only products on sale now are listed. Its tracking facts go on the banner: whether it is a fresh release or due a refresh, days since release and its launch price. The banner also gets a \u201cMore info\u201d button to its Apple Sunset page, and that page shows the banner with its shop button.</p>' +
+        '<p class="admin-hint">Only products on sale now are listed. Its tracking facts go on the banner: whether it is a fresh release or due a refresh, days since release and its launch price. The banner also gets a \u201cMore info\u201d button to its Apple Sunset page. It shows on the home page and on every product page but this product\u2019s own.</p>' +
         '<label>Extra line under the title (optional)<input type="text" data-f="line" maxlength="110" placeholder="A few words under the title" autocomplete="off"></label>' +
         '<div class="banner-suggest" data-suggest hidden>' +
           '<p class="banner-suggest-head"><span class="banner-suggest-label">Suggested lines</span><span class="banner-suggest-count" data-suggest-count></span></p>' +
