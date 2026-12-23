@@ -8665,7 +8665,7 @@
     families.sort((a, b) => a.localeCompare(b));
     return [
       { key: 'home', label: 'Homepage', path: '/' },
-      { key: 'products', label: 'All products page', path: '/products/' },
+      { key: 'products', label: 'Currently on sale page', path: '/products/' },
       { key: 'a-z', label: 'A to Z page', path: '/a-z/' },
       { key: 'categories', label: 'Browse by category page', path: '/categories/' },
       { key: 'discontinued', label: 'Discontinued page', path: '/discontinued/' },

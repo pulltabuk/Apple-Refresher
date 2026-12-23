@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { computeStatus, withLineHistory } = require('./src/status');
 const shareImages = require('./src/share-images');
-const { productGroup, appleName, earningsPage, nextEarnings, earningsQuarter, homePage, searchPage, allProductsPage, azPage, discontinuedPage, comingSoonPage, categoriesIndexPage, categoryPage, productPage, aboutPage, aboutCounts, contactPage, contactThanksPage, notFoundPage, adminPage, uploadPage, galleryPage, galleryPhotoPage, galleryPhotoImages, siteStats, photoLicencePage, factRelatedLink, eventsPage, eventDetailPage, factsPage, factsMonthPage, factsYearPage, factPage, setCustomCategoryIcons, launchDate, slugify, eventSlug, galleryPhotoSlug, rssFeedXml, mostRecentActivityDate, setServedPhotos, setLinkProducts, missingProductLinks, setEventTints } = require('./src/templates');
+const { isOnSaleNow, appleName, earningsPage, nextEarnings, earningsQuarter, homePage, searchPage, onSalePage, azPage, discontinuedPage, comingSoonPage, categoriesIndexPage, categoryPage, productPage, aboutPage, aboutCounts, contactPage, contactThanksPage, notFoundPage, adminPage, uploadPage, galleryPage, galleryPhotoPage, galleryPhotoImages, siteStats, photoLicencePage, factRelatedLink, eventsPage, eventDetailPage, factsPage, factsMonthPage, factsYearPage, factPage, setCustomCategoryIcons, launchDate, slugify, eventSlug, galleryPhotoSlug, rssFeedXml, mostRecentActivityDate, setServedPhotos, setLinkProducts, missingProductLinks, setEventTints } = require('./src/templates');
 const { eventColours } = require('./src/event-colours');
 const photoMirror = require('./src/photo-mirror');
 
@@ -451,33 +451,12 @@ async function main() {
     return a.product.name.localeCompare(b.product.name);
   });
 
-  // The /products/ page gets its own default order: coming soon first
-  // (soonest first), then products on sale with the longest wait for a
-  // refresh first, then discontinued products at the very end (most
-  // recently discontinued first). Category pages have their own order
-  // (familyOrder, below). Keep in step with app.js.
-  const GROUP_RANK = { coming: 0, current: 1, discontinued: 2 };
-  const dueOf = (p) => (p.refresh_history || []).slice().sort().pop() || '';
-  const productsPageItems = allItems.slice().sort((a, b) => {
-    const ga = productGroup(a.product, a.status);
-    const gb = productGroup(b.product, b.status);
-    if (ga !== gb) return GROUP_RANK[ga] - GROUP_RANK[gb];
-    const aDisc = ga === 'discontinued';
-    if (ga === 'coming') {
-      const da = dueOf(a.product);
-      const db = dueOf(b.product);
-      if (da !== db) return da < db ? -1 : 1;
-      return a.product.name.localeCompare(b.product.name);
-    }
-    if (!aDisc) {
-      const daysA = a.status ? a.status.daysSince : -Infinity;
-      const daysB = b.status ? b.status.daysSince : -Infinity;
-      if (daysA !== daysB) return daysB - daysA;
-      return a.product.name.localeCompare(b.product.name);
-    }
-    const discA = a.product.discontinued_date ? new Date(a.product.discontinued_date).getTime() : 0;
-    const discB = b.product.discontinued_date ? new Date(b.product.discontinued_date).getTime() : 0;
-    if (discA !== discB) return discB - discA;
+  // The /products/ page: what is on sale today, longest wait for a
+  // refresh first. Keep in step with app.js.
+  const onSaleItems = allItems.filter((i) => isOnSaleNow(i.product)).sort((a, b) => {
+    const daysA = a.status ? a.status.daysSince : -Infinity;
+    const daysB = b.status ? b.status.daysSince : -Infinity;
+    if (daysA !== daysB) return daysB - daysA;
     return a.product.name.localeCompare(b.product.name);
   });
 
@@ -610,7 +589,7 @@ async function main() {
   // or a discontinuation), like the product pages', so Google can tell
   // which pages have changed and crawl those first.
   const latestActivity = (items) => items.map((i) => mostRecentActivityDate(i.product || i)).filter(Boolean).sort().pop() || null;
-  write('products/index.html', allProductsPage({ items: productsPageItems, pageContent: pageContent.products || null, ...opts }), latestActivity(allItems));
+  write('products/index.html', onSalePage({ items: onSaleItems, pageContent: pageContent.products || null, ...opts }), latestActivity(allItems));
   write('a-z/index.html', azPage({ items: allItems, pageContent: pageContent['a-z'] || null, ...opts }), latestActivity(allItems));
   write('discontinued/index.html', discontinuedPage({ items: discontinued, pageContent: pageContent.discontinued || null, ...opts }), latestActivity(discontinued));
   write('coming-soon/index.html', comingSoonPage({ products, pageContent: pageContent['coming-soon'] || null, ...opts }));

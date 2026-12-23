@@ -845,7 +845,8 @@
     var SEARCH_GROUP_LABELS_JS = { category: 'Categories', product: 'Products', event: 'Apple Events', album: 'Photo albums', page: 'Pages' };
     var SEARCH_GROUP_CAPS_JS = { category: 6, product: 6, event: 4, album: 4, page: 3 };
     var SEARCH_PAGES_JS = [
-      { label: 'All products', href: '/products/', words: 'every product list tracker refresh' },
+      { label: 'Currently on sale', href: '/products/', words: 'on sale now current buy available tracker refresh' },
+      { label: 'All products, A to Z', href: '/a-z/', words: 'every product list index alphabetical' },
       { label: 'Discontinued products', href: '/discontinued/', words: 'discontinued retired ended' },
       { label: 'Browse by category', href: '/categories/', words: 'categories families lines' },
       { label: 'Photo Gallery', href: '/gallery/', words: 'photos gallery albums pictures' },
@@ -1225,10 +1226,11 @@
     return '<span class="badge badge--' + statusInfo.status + '" title="' + escapeHtmlJS(badgeExplanationJS(statusInfo)) + '">' + pluralJS(info.days, 'day', 'days') + ' ' + info.suffix + '</span>';
   }
 
-  // Must match productGroup() in src/templates.js.
-  function productGroupJS(product, statusInfo) {
-    if (product.discontinued) return 'discontinued';
-    return statusInfo && badgeDaysInfoJS(product, statusInfo).days < 0 ? 'coming' : 'current';
+  // Must match isOnSaleNow() in src/templates.js.
+  function isOnSaleNowJS(product) {
+    if (product.discontinued) return false;
+    var launch = launchDateJS(product);
+    return !launch || launch <= new Date().toISOString().slice(0, 10);
   }
 
   function cardHtmlJS(product, statusInfo) {
@@ -1244,7 +1246,7 @@
     var todayIso = new Date().toISOString().slice(0, 10);
     var lastRelease = product.discontinued ? '' : ((product.refresh_history || []).filter(function (d) { return d <= todayIso && d !== product.discontinued_date; }).sort().pop() || '');
     return (
-      '<article class="card' + (status === 'discontinued' ? ' card--discontinued' : '') + '" data-released="' + escapeHtmlJS(lastRelease) + '" data-category="' + escapeHtmlJS(product.category) + '" data-status="' + status + '" data-group="' + productGroupJS(product, statusInfo) + '" data-days="' + days + '" data-wait="' + (days !== '' ? statusInfo.ratio.toFixed(3) : '') + '" data-launch="' + launchTs + '" data-discontinued="' + discTs + '" data-lifespan="' + lifespanDays + '" data-decade="' + decade + '">' +
+      '<article class="card' + (status === 'discontinued' ? ' card--discontinued' : '') + '" data-released="' + escapeHtmlJS(lastRelease) + '" data-category="' + escapeHtmlJS(product.category) + '" data-status="' + status + '" data-days="' + days + '" data-wait="' + (days !== '' ? statusInfo.ratio.toFixed(3) : '') + '" data-launch="' + launchTs + '" data-discontinued="' + discTs + '" data-lifespan="' + lifespanDays + '" data-decade="' + decade + '">' +
         productRowInnerJS(product, statusInfo) +
       '</article>'
     );
@@ -2085,7 +2087,6 @@
   // that day (the homepage's "+2" beside Apple's last release). A
   // note above the list says so, with a way back to the whole list.
   var releasedFilter = '';
-  var releasedPillsCleared = false;
   function dropReleasedFromUrl() {
     var params = new URLSearchParams(window.location.search);
     if (!params.has('released')) return;
@@ -2098,24 +2099,10 @@
     dropReleasedFromUrl();
     applyFilters();
   }
-  // While the one-day view shows, no "Show" pill is lit: "All" would say
-  // the list is everything, which it isn't. Leaving the view lights the
-  // pill for whatever the list then shows.
-  function syncStatusPills(releasedOn) {
-    if (!releasedOn && !releasedPillsCleared) return;
-    var bar = document.querySelector('.filter-bar[data-filter-key="status"]');
-    if (!bar) return;
-    var want = activeFilters.status || 'all';
-    bar.querySelectorAll('.filter-btn').forEach(function (b) {
-      b.classList.toggle('active', b.getAttribute('data-filter-value') === want && !(releasedOn && want === 'all'));
-    });
-    releasedPillsCleared = releasedOn;
-  }
   function updateReleasedNote(showing, count) {
     var grid = document.getElementById('grid');
     var note = document.getElementById('released-note');
     var on = !!(releasedFilter && showing && grid);
-    syncStatusPills(on);
     if (!on) { if (note) note.remove(); return; }
     if (!note) {
       note = document.createElement('p');
@@ -2130,17 +2117,16 @@
       : count === 1 ? 'This is the only product released that day.'
       : 'No product on sale was last released that day.';
     note.innerHTML = '<span class="released-note-text"><strong>Released ' + escapeHtmlJS(formatDateJS(releasedFilter)) + '</strong><span>' + which + '</span></span>' +
-      '<button type="button" class="released-note-clear"><span aria-hidden="true">\u2190</span> Back to the full product list</button>';
+      '<button type="button" class="released-note-clear"><span aria-hidden="true">\u2190</span> Back to everything on sale</button>';
     note.querySelector('.released-note-clear').addEventListener('click', clearReleasedFilter);
   }
-  // Any filter pill (or the family menu, which clicks one) leaves the
-  // one-day view before the pill does its own work, so the list shows
-  // what the pills say.
-  document.addEventListener('click', function (e) {
-    if (!releasedFilter || !e.target || !e.target.closest || !e.target.closest('.filter-bar .filter-btn')) return;
-    releasedFilter = '';
-    dropReleasedFromUrl();
-  }, true);
+  // This page used to list everything: an old link to its Discontinued
+  // view goes to the Discontinued page instead.
+  (function () {
+    var grid = document.getElementById('grid');
+    if (!grid || grid.getAttribute('data-mode') !== 'onsale') return;
+    if (new URLSearchParams(window.location.search).get('show') === 'discontinued') window.location.replace('/discontinued/');
+  })();
 
   if (searchInput) {
     var searchFromUrl = new URLSearchParams(window.location.search).get('search');
@@ -2160,14 +2146,16 @@
   }
 
   var currentPage = 1;
+  // Discontinued is cut into pages; everything on sale fits on one.
   var PAGE_SIZE = 30;
 
-  // All products and Discontinued: pages of whole rows, with search,
-  // sort and filters still covering every product.
+  // Currently on sale and Discontinued: search, sort and page kept in the
+  // address, and (Discontinued) pages of whole rows, with search, sort and
+  // filters still covering every product.
   function isPaginatedGrid() {
     var grid = document.getElementById('grid');
     var mode = grid && grid.getAttribute('data-mode');
-    return !!((mode === 'all' || mode === 'discontinued') && document.getElementById('pagination'));
+    return !!((mode === 'onsale' || mode === 'discontinued') && document.getElementById('pagination'));
   }
 
   // keepPage: true for a redraw (live refresh, or the page number from the
@@ -2207,6 +2195,8 @@
     });
     if (noResults) noResults.style.display = visibleCount === 0 ? '' : 'none';
     updateReleasedNote(!query, visibleCount);
+    // On sale: the A to Z links take what was typed with them.
+    document.querySelectorAll('[data-az-link]').forEach(function (a) { a.setAttribute('href', '/a-z/' + (query ? '?search=' + encodeURIComponent(query) : '')); });
     applyOtherFamiliesJS(query, visibleCount);
     if (paginated) {
       if (keepPage !== true) {
@@ -2219,17 +2209,15 @@
     }
   }
 
-  // All products and Discontinued keep the page number (and on All
-  // products the Show filter) in the address, e.g. /products/?show=current
-  // &page=2, so Back steps through pages rather than leaving the list,
-  // and a link (the homepage's "on sale now" tile) can open a filter.
+  // Currently on sale and Discontinued keep the page number in the
+  // address, e.g. /discontinued/?page=2, so Back steps through pages
+  // rather than leaving the list.
   function pageFromUrl() {
     var n = parseInt(new URLSearchParams(window.location.search).get('page'), 10);
     return n > 1 ? n : 1;
   }
-  // Filter rows and the address words they use: ?show=current,
-  // ?decade=2010s.
-  var URL_FILTER_PARAMS = { status: 'show', decade: 'decade' };
+  // Filter rows and the address words they use: ?decade=2010s.
+  var URL_FILTER_PARAMS = { decade: 'decade' };
   function syncPageUrl(push) {
     if (!isPaginatedGrid() || !window.history || !history.replaceState) return;
     var params = new URLSearchParams(window.location.search);
@@ -2251,8 +2239,7 @@
     if (push) history.pushState({ page: currentPage }, '', url);
     else history.replaceState(history.state, '', url);
   }
-  // Sets the filter buttons from the address (?show=, ?decade=), or back
-  // to none.
+  // Sets the filter buttons from the address (?decade=), or back to none.
   function filtersFromUrl() {
     var params = new URLSearchParams(window.location.search);
     Object.keys(URL_FILTER_PARAMS).forEach(function (key) {
@@ -2266,7 +2253,7 @@
     });
     var allGrid = document.getElementById('grid');
     var released = params.get('released') || '';
-    releasedFilter = allGrid && allGrid.getAttribute('data-mode') === 'all' && /^\d{4}-\d{2}-\d{2}$/.test(released) ? released : '';
+    releasedFilter = allGrid && allGrid.getAttribute('data-mode') === 'onsale' && /^\d{4}-\d{2}-\d{2}$/.test(released) ? released : '';
   }
   window.addEventListener('popstate', function () {
     if (!isPaginatedGrid()) return;
@@ -2284,88 +2271,6 @@
     currentPage = pageFromUrl();
     applyFilters(true);
   });
-
-  // All products: the groups (coming soon, on sale, discontinued) are
-  // labelled wherever they show, so every page says what it holds: a
-  // heading at the top of each page and where the next group starts.
-  // Only while the list is in groups (the default order, or any order
-  // that keeps each group together) and holds more than one of them.
-  var GROUP_LABELS = { coming: 'Coming soon', current: 'On sale now', discontinued: 'Discontinued' };
-  function groupOfCard(c) {
-    return c.getAttribute('data-group') || (c.getAttribute('data-status') === 'discontinued' ? 'discontinued' : 'current');
-  }
-  function groupsInOrder(cards) {
-    var seen = [];
-    for (var i = 0; i < cards.length; i++) {
-      var g = groupOfCard(cards[i]);
-      if (!seen.length || seen[seen.length - 1] !== g) {
-        if (seen.indexOf(g) !== -1) return null; // a group split up: not grouped
-        seen.push(g);
-      }
-    }
-    return seen;
-  }
-  // Nothing coming soon: the list still opens with its green Coming soon
-  // bar, and under it a line saying so beside a small sunset (the picture
-  // from the Coming soon page, in miniature).
-  var COMING_EMPTY_ART = '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">' +
-    '<defs>' +
-      '<linearGradient id="pce-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#24162c"/><stop offset="0.5" stop-color="#7a2a26"/><stop offset="1" stop-color="#f0922e"/></linearGradient>' +
-      '<linearGradient id="pce-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#ff8a3d"/></linearGradient>' +
-      '<clipPath id="pce-frame"><rect width="64" height="64" rx="14"/></clipPath>' +
-      '<clipPath id="pce-above"><rect width="64" height="42"/></clipPath>' +
-    '</defs>' +
-    '<g clip-path="url(#pce-frame)">' +
-      '<rect width="64" height="42" fill="url(#pce-sky)"/>' +
-      '<g clip-path="url(#pce-above)"><circle cx="32" cy="36" r="17" fill="url(#pce-sun)"/>' +
-        '<rect x="14" y="30" width="36" height="1.6" fill="#b1451f"/><rect x="14" y="34.5" width="36" height="2.2" fill="#c9571f"/><rect x="14" y="39" width="36" height="3" fill="#e07a26"/></g>' +
-      '<rect y="42" width="64" height="22" fill="#2a1630"/>' +
-      '<g fill="#ff9d47"><rect x="21" y="46" width="22" height="2" rx="1"/><rect x="25" y="51" width="14" height="2" rx="1"/><rect x="28.5" y="56" width="7" height="2" rx="1"/></g>' +
-    '</g></svg>';
-  function comingEmptyHtml() {
-    return '<span class="products-coming-empty-art">' + COMING_EMPTY_ART + '</span>' +
-      '<span class="products-coming-empty-text">' +
-        '<strong>Nothing in the pipeline right now</strong>' +
-        '<span>When Apple gives a product a release date, it shows here first, with a countdown.</span>' +
-      '</span>' +
-      '<a class="products-coming-empty-link" href="/coming-soon/">Coming soon page <span aria-hidden="true">\u2192</span></a>';
-  }
-
-  function updateStatusDivider(matching) {
-    var grid = document.getElementById('grid');
-    if (!grid || grid.getAttribute('data-mode') !== 'all') return;
-    grid.querySelectorAll('.products-status-divider, .products-coming-empty').forEach(function (d) { d.remove(); });
-    var all = matching || Array.prototype.slice.call(grid.querySelectorAll('.card'));
-    var groups = groupsInOrder(all);
-    if (!groups || groups.length < 2) return;
-    var shown = all.filter(function (c) { return c.style.display !== 'none'; });
-    var counts = {};
-    all.forEach(function (c) { var g = groupOfCard(c); counts[g] = (counts[g] || 0) + 1; });
-    shown.forEach(function (c, i) {
-      var g = groupOfCard(c);
-      if (i && groupOfCard(shown[i - 1]) === g) return;
-      var d = document.createElement('div');
-      d.className = 'products-status-divider products-status-divider--' + g + (i ? '' : ' products-status-divider--first');
-      d.innerHTML = '<span class="products-status-divider-label">' + GROUP_LABELS[g] + '</span><span class="products-status-divider-count">' + counts[g] + '</span>';
-      grid.insertBefore(d, c);
-    });
-    // The whole list (nothing searched for or filtered out), at its
-    // start, with on-sale products first: where Coming soon would be.
-    var everyCard = grid.querySelectorAll('.card');
-    var first = shown[0];
-    if (!first || counts.coming || all.length !== everyCard.length || groups[0] !== 'current' || first !== all[0]) return;
-    var onSaleBar = first.previousElementSibling;
-    if (!onSaleBar || !onSaleBar.classList.contains('products-status-divider')) return;
-    var bar = document.createElement('div');
-    bar.className = 'products-status-divider products-status-divider--coming products-status-divider--first';
-    bar.innerHTML = '<span class="products-status-divider-label">' + GROUP_LABELS.coming + '</span><span class="products-status-divider-count">0</span>';
-    var note = document.createElement('div');
-    note.className = 'products-coming-empty';
-    note.innerHTML = comingEmptyHtml();
-    grid.insertBefore(bar, onSaleBar);
-    grid.insertBefore(note, onSaleBar);
-    onSaleBar.classList.remove('products-status-divider--first');
-  }
 
   // The number of tiles per row changes with the window, so pages are
   // re-cut when it does.
@@ -2390,27 +2295,11 @@
     var nonMatching = Array.prototype.slice.call(grid.querySelectorAll('.card[data-matches-filter="false"]'));
     nonMatching.forEach(function (card) { card.style.display = 'none'; });
 
-    // Pages hold whole rows. When the list is grouped (on sale, then
-    // discontinued), a group starts on a fresh row, and only starts on a
-    // page that has at least one full row left, so a page never ends with
-    // a lone tile under the Discontinued heading.
+    // Pages hold whole rows.
     var cols = (getComputedStyle(grid).gridTemplateColumns || '').split(' ').filter(Boolean).length || 1;
-    var capacity = Math.max(cols, Math.floor(PAGE_SIZE / cols) * cols);
-    var statusOf = groupOfCard;
-    var order = groupsInOrder(matching);
-    var grouped = !!(order && order.length > 1);
-    var pageOf = [];
-    var page = 1;
-    var used = 0;
-    matching.forEach(function (card, i) {
-      if (grouped && i && statusOf(card) !== statusOf(matching[i - 1])) {
-        used = Math.ceil(used / cols) * cols;
-        if (capacity - used < cols) { page++; used = 0; }
-      }
-      if (used >= capacity) { page++; used = 0; }
-      pageOf.push(page);
-      used++;
-    });
+    var capacity = grid.getAttribute('data-mode') === 'onsale' ? Infinity : Math.max(cols, Math.floor(PAGE_SIZE / cols) * cols);
+    var pageOf = matching.map(function (card, i) { return Math.floor(i / capacity) + 1; });
+    var page = pageOf[pageOf.length - 1] || 1;
     var totalPages = Math.max(1, page);
     if (currentPage > totalPages) currentPage = totalPages;
     if (currentPage < 1) currentPage = 1;
@@ -2418,8 +2307,6 @@
     matching.forEach(function (card, i) {
       card.style.display = pageOf[i] === currentPage ? '' : 'none';
     });
-
-    updateStatusDivider(matching);
 
     if (totalPages <= 1) {
       paginationEl.innerHTML = '';
@@ -2521,7 +2408,6 @@
     var category = activeFilters.category;
     var cards = Array.prototype.slice.call(document.querySelectorAll('#grid .card, #grid .league-row'));
     var scoped = (!category || category === 'all') ? cards : cards.filter(function (c) { return c.getAttribute('data-category') === category; });
-    var plain = statusBar.hasAttribute('data-plain-counts');
     var totalCount = scoped.length;
     var currentCount = scoped.filter(function (c) { return c.getAttribute('data-status') === 'current'; }).length;
     var discontinuedCount = scoped.filter(function (c) { return c.getAttribute('data-status') === 'discontinued'; }).length;
@@ -2531,7 +2417,7 @@
       var countEl = btn.querySelector('.filter-btn-count');
       if (!countEl) return;
       var count = value === 'all' ? totalCount : (value === 'current' ? currentCount : discontinuedCount);
-      countEl.textContent = plain ? String(count) : '(' + count + ')';
+      countEl.textContent = '(' + count + ')';
     });
   }
 
@@ -2642,7 +2528,7 @@
     if (items.length) originalGridOrder = Array.prototype.slice.call(items);
   }
 
-  // Products page: a heading above the tiles naming the order they're in.
+  // Currently on sale: a heading above the tiles naming the order they're in.
   var SORT_HEADINGS = {
     'wait-desc': 'Most overdue first', 'days-desc': 'Longest since a refresh first', 'days-asc': 'Most recently refreshed first',
     'launch-desc': 'Newest launches first', 'launch-asc': 'Oldest launches first', 'name-asc': 'A to Z', 'name-desc': 'Z to A',
@@ -3118,7 +3004,7 @@
   // Must stay in step with siteStats() / siteStatsHtml() in src/templates.js.
   function siteStatsJS(products) {
     var today = new Date().toISOString().slice(0, 10);
-    var onSale = products.filter(function (p) { return !p.discontinued; });
+    var onSale = products.filter(isOnSaleNowJS);
     var latest = null;
     onSale.forEach(function (p) {
       (p.refresh_history || []).forEach(function (d) {
@@ -3134,7 +3020,7 @@
     return {
       total: products.length,
       onSale: onSale.length,
-      discontinued: products.length - onSale.length,
+      discontinued: products.filter(function (p) { return p.discontinued; }).length,
       latest: latest,
       latestDays: latest ? Math.round((new Date(today) - new Date(latest.date)) / 86400000) : null,
     };
@@ -3145,7 +3031,7 @@
     var others = latest.others || [];
     var name = escapeHtmlJS(latest.name) + (others.length ? ' <span class="live-bar-more" title="' + escapeHtmlJS('Also: ' + others.join(', ')) + '">+' + others.length + '</span>' : '');
     // One product: its page. Several released together ("+2"): the
-    // All products list showing just those (?released=, below).
+    // on sale list showing just those (?released=, below).
     var href = others.length && latest.date ? '/products/?released=' + escapeHtmlJS(latest.date) : '/products/' + escapeHtmlJS(latest.slug) + '/';
     var lead = days === 0
       ? '<span class="live-tile-latest-count"><strong>New</strong> today</span> <span class="live-tile-latest-text">from Apple</span>'
@@ -3157,9 +3043,9 @@
     return '<nav class="live-tile" id="site-stats" aria-label="Apple Sunset at a glance">' +
       '<span class="live-tile-sun" aria-hidden="true"></span>' +
       '<p class="live-tile-head"><span class="site-stats-dot" aria-hidden="true"></span>Live tracker</p>' +
-      '<a class="live-tile-total" href="/products/"><strong data-count>' + s.total + '</strong> <span>Apple products tracked</span></a>' +
+      '<a class="live-tile-total" href="/a-z/"><strong data-count>' + s.total + '</strong> <span>Apple products tracked</span></a>' +
       '<div class="live-tile-pair">' +
-      '<a href="/products/?show=current"><strong data-count>' + s.onSale + '</strong> <span>on sale now</span></a>' +
+      '<a href="/products/"><strong data-count>' + s.onSale + '</strong> <span>on sale now</span></a>' +
       '<a href="/discontinued/"><strong data-count>' + s.discontinued + '</strong> <span>discontinued</span></a>' +
       '</div>' +
       (s.latest ? liveBarLatestHtmlJS(s.latest, s.latestDays) : '') +
@@ -3701,31 +3587,14 @@
             return a.product.name.localeCompare(b.product.name);
           });
       } else {
-        // Must match productsPageItems in build.js: coming soon (soonest
-        // first), on sale (longest wait first), then discontinued.
-        var GROUP_RANK = { coming: 0, current: 1, discontinued: 2 };
-        var dueOf = function (p) { return (p.refresh_history || []).slice().sort().pop() || ''; };
-        items = items.sort(function (a, b) {
-          var ga = productGroupJS(a.product, a.status);
-          var gb = productGroupJS(b.product, b.status);
-          if (ga !== gb) return GROUP_RANK[ga] - GROUP_RANK[gb];
-          var aDisc = ga === 'discontinued';
-          if (ga === 'coming') {
-            var da = dueOf(a.product), db = dueOf(b.product);
-            if (da !== db) return da < db ? -1 : 1;
-            return a.product.name.localeCompare(b.product.name);
-          }
-          if (!aDisc) {
+        // Must match onSaleItems in build.js: longest wait first.
+        items = items.filter(function (i) { return isOnSaleNowJS(i.product); })
+          .sort(function (a, b) {
             var daysA = a.status ? a.status.daysSince : -Infinity;
             var daysB = b.status ? b.status.daysSince : -Infinity;
             if (daysA !== daysB) return daysB - daysA;
             return a.product.name.localeCompare(b.product.name);
-          }
-          var discA = a.product.discontinued_date ? new Date(a.product.discontinued_date).getTime() : 0;
-          var discB = b.product.discontinued_date ? new Date(b.product.discontinued_date).getTime() : 0;
-          if (discA !== discB) return discB - discA;
-          return a.product.name.localeCompare(b.product.name);
-        });
+          });
       }
 
       if (mode === 'category') {

@@ -1020,9 +1020,6 @@ label.admin-btn { cursor: pointer; color: #fff; }
   .league-launch, th.league-launch { display: none; }
 }
 
-.products-status-divider { grid-column: 1 / -1; margin: 0.75rem 0 0.25rem; padding-top: 1rem; border-top: 1px solid var(--border); }
-.products-status-divider-label { display: block; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: var(--text-secondary); }
-
 .card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
@@ -2436,10 +2433,6 @@ body.is-admin .site-search { display: none; }
 .filter-bar[data-filter-key="decade"] { display: flex; flex-wrap: wrap; gap: 7px; }
 
 
-/* The first group needs no rule above it, and Current reads as the live
-   set, so it takes the brand colour while Discontinued stays muted. */
-.products-status-divider--first { margin-top: 0; padding-top: 0; border-top: none; }
-.products-status-divider--current .products-status-divider-label { color: var(--accent-dark); }
 
 /* Green "Current" tag marking the model still on sale in a timeline */
 .tl-entry-type--current { background: var(--fresh-bg); color: var(--fresh-text); }
@@ -3178,21 +3171,11 @@ main:has(> .intro-hero) { padding-bottom: 1.75rem; }
 .contact-email-line { margin: -0.25rem 0 1.25rem; }
 .footer-email { margin-top: 4px; }
 
-/* All products and Discontinued: a list, one row per product, the number
+/* Currently on sale and Discontinued: a list, one row per product, the number
    that matters lined up on the right (productRowInner in templates.js). */
 .card-grid.product-list { display: grid; grid-template-columns: 1fr; gap: 0; border-top: 1px solid var(--border); }
 .product-list > .card { display: block; padding: 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; box-shadow: none; height: auto; gap: 0; }
 .product-list > .card:hover { background: #fbf7f2; border-color: var(--border); }
-.product-list .products-status-divider { margin: 1.5rem 0 0; padding: 9px 14px; border: 0; border-radius: 8px; background: var(--accent); }
-.product-list .products-status-divider--first { margin-top: 0; }
-/* Each group's bar: its name, and how many it holds. Coming soon in the
-   site's coming-soon green; on sale and discontinued in orange. */
-.products-status-divider { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.products-status-divider-count { font-size: 12px; font-weight: 700; color: var(--text-secondary); }
-.product-list .products-status-divider-count { min-width: 26px; padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.22); color: #fff; text-align: center; }
-.product-list .products-status-divider--coming { background: #3d7a1e; }
-.card-grid.product-list:has(> .products-status-divider:first-child) { border-top: 0; }
-.product-list .products-status-divider .products-status-divider-label { color: #fff; font-size: 13px; letter-spacing: 0.06em; }
 .card-grid.product-list .card .prow { display: grid; text-align: left; grid-template-columns: 40px minmax(0, 1fr) 150px 150px; align-items: center; gap: 4px 16px; padding: 14px 8px; color: var(--text); text-decoration: none; }
 .prow-icon { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; }
 .prow-icon svg, .prow-icon img { width: 32px; height: 32px; }
@@ -3217,7 +3200,7 @@ main:has(> .intro-hero) { padding-bottom: 1.75rem; }
 .card-grid[data-mode="discontinued"] .prow-status--discontinued { display: none; }
 .card--discontinued .card-name { color: var(--text); }
 /* Lists that mix discontinued products in with current ones (More in,
-   All products): a discontinued row steps back. Its icon and name are
+   the lists): a discontinued row steps back. Its icon and name are
    muted, and on the right it has the Discontinued pill and the date it
    went, small and grey, rather than a big year that reads like a
    current product's day count. The Discontinued page keeps the year. */
@@ -4650,23 +4633,7 @@ button.x-sched-tool { width: 34px; padding: 0; font-size: 18px; line-height: 1; 
    "Pre-orders opened" two), so the values all start on the same line. */
 .key-fact-label { box-sizing: border-box; }
 
-/* All products, with nothing coming soon: under the green Coming soon
-   bar, one pale green row saying so, with a small sunset beside it. */
-.product-list .products-coming-empty { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; margin-top: 8px; padding: 12px 16px 12px 12px; border-radius: 12px; background: var(--fresh-bg); border: 1px solid #d3e4bf; color: var(--fresh-text); }
-.products-coming-empty-art { flex: none; width: 52px; height: 52px; border-radius: 12px; overflow: hidden; box-shadow: 0 6px 14px -8px rgba(42, 28, 48, 0.55); }
-.products-coming-empty-art svg { display: block; width: 100%; height: 100%; }
-.products-coming-empty-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }
-.products-coming-empty-text strong { font-size: 16px; font-weight: 800; line-height: 1.25; }
-.products-coming-empty-text span { font-size: 13.5px; line-height: 1.4; opacity: 0.85; }
-.products-coming-empty-link { flex: none; padding: 7px 14px; border-radius: 999px; background: #3d7a1e; color: #fff; font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; }
-.products-coming-empty-link:hover { background: #2f6115; color: #fff; }
-@media (max-width: 600px) {
-  .product-list .products-coming-empty { flex-wrap: wrap; gap: 10px 12px; padding: 12px; }
-  .products-coming-empty-text { flex-basis: calc(100% - 64px); }
-  .products-coming-empty-link { margin-left: 64px; }
-}
-
-/* All products, opened on one release day (/products/?released=): a
+/* Currently on sale, opened on one release day (/products/?released=): a
    green note over the list saying which day and that these are all of
    them. The way back to the whole list is a plain white button, not the
    note's green, so it doesn't read as "more of these". */
@@ -5158,8 +5125,7 @@ button.x-sched-tool { width: 34px; padding: 0; font-size: 18px; line-height: 1; 
 .callout-head .jump-pill { margin-left: 0; }
 @media (prefers-reduced-motion: reduce) { .jump-pill:hover { transform: none; } }
 
-/* All products: one card to browse by. Search, then what to show and the
-   order. (Categories have their own page, and the A to Z.) */
+/* Currently on sale: one card with the search and the order. */
 .browse-panel {
   margin: 1rem 0 1.25rem;
   padding: 14px 16px;
@@ -5171,29 +5137,6 @@ button.x-sched-tool { width: 34px; padding: 0; font-size: 18px; line-height: 1; 
 .browse-panel .filter-btn:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 2px; }
 
 .browse-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.browse-seg.filter-bar {
-  display: inline-flex;
-  flex-wrap: nowrap;
-  gap: 0;
-  margin: 0;
-  padding: 3px;
-  border-radius: 999px;
-  background: #f1efe9;
-}
-.browse-seg .filter-btn {
-  padding: 7px 14px;
-  border: 0;
-  background: none;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--text-secondary);
-  white-space: nowrap;
-}
-.browse-seg .filter-btn .filter-btn-count { color: inherit; font-weight: 500; opacity: 0.75; }
-.browse-seg .filter-btn:hover { background: rgba(255, 255, 255, 0.6); color: var(--text); }
-.browse-seg .filter-btn.active,
-.browse-seg .filter-btn.active:hover { background: var(--navy); color: #fff; box-shadow: 0 1px 4px rgba(20, 33, 61, 0.25); }
-.browse-seg .filter-btn.active .filter-btn-count { color: rgba(255, 255, 255, 0.78); opacity: 1; }
 .browse-tools .sort-select { border: 1.5px solid var(--border); border-radius: 999px; padding: 9px 14px; }
 .browse-tools .sort-select:focus { border-color: var(--accent); outline: none; }
 
@@ -5201,8 +5144,6 @@ button.x-sched-tool { width: 34px; padding: 0; font-size: 18px; line-height: 1; 
   .browse-panel { padding: 12px; border-radius: 16px; }
   .browse-tools { gap: 10px; }
   .browse-tools .search-box { flex: 0 0 100%; }
-  .browse-seg.filter-bar { display: flex; width: 100%; box-sizing: border-box; }
-  .browse-seg .filter-btn { flex: 1 1 auto; justify-content: center; min-height: 40px; padding: 7px 8px; }
   .browse-tools .sort-select-wrap { flex: 0 0 100%; width: auto; min-width: 0; }
   .browse-tools .sort-select { width: 100%; min-width: 0; }
 }
@@ -5558,7 +5499,7 @@ h2.tone-h { font-size: clamp(21px, 2.6vw, 28px); }
 .browse-panel { box-shadow: none; }
 .search-hero { background: #fdf1e3; }
 .product-top--video .product-video { box-shadow: none; border: 1px solid var(--card-line); }
-.coming-day--next, .coming-tile:hover, .coming-empty-art, .products-coming-empty-art { box-shadow: none; }
+.coming-day--next, .coming-tile:hover, .coming-empty-art { box-shadow: none; }
 .coming-tile:hover { border-color: #9dbb80; }
 
 /* Apple Events and countdowns: the colour stays, the glow goes. */
@@ -6557,7 +6498,7 @@ details.banner-slot[open] .banner-slot-toggle { transform: rotate(-135deg); marg
   .hx-featured .hero-stack-cards .card--featured .card-link > .card-featured-role { font-size: 11.5px; letter-spacing: 0.06em; }
 }
 
-/* Product rows as separate tiles (family pages, All products,
+/* Product rows as separate tiles (family pages, Currently on sale,
    Discontinued, "More in" lists): each product is its own tile with a
    clear edge, a soft shadow and a gap around it, so a long list reads
    as individual products. A tile takes the colour of its state (green
@@ -6671,7 +6612,7 @@ details.banner-slot[open] .banner-slot-toggle { transform: rotate(-135deg); marg
 /* An album's story: the two ways to ask Claude, side by side. */
 .admin-ask-row { display: flex; flex-wrap: wrap; gap: 8px; }
 
-/* A search field drawn to be noticed (All products, A to Z): a sunset
+/* A search field drawn to be noticed (Currently on sale, A to Z): a sunset
    edge, a magnifying glass on orange, and a glow while typing. */
 .search-box {
   display: flex;
@@ -6710,8 +6651,8 @@ details.banner-slot[open] .banner-slot-toggle { transform: rotate(-135deg); marg
 .search-box--large .search-box-icon { width: 44px; height: 44px; }
 .search-box--large .search-input, .search-box--large .search-input:focus { min-height: 44px; font-size: 18px; }
 .browse-index-link { margin: 0 0 1.25rem; font-size: 14px; color: var(--text-secondary); }
-.browse-index-link a { color: var(--accent-dark); font-weight: 700; text-decoration: none; }
-.browse-index-link a:hover { text-decoration: underline; }
+#no-results a, .browse-index-link a { color: var(--accent-dark); font-weight: 700; text-decoration: none; }
+#no-results a:hover, .browse-index-link a:hover { text-decoration: underline; }
 
 /* The A to Z page: thin rows in columns, read down each column. */
 .az-search { margin: 1.25rem 0 1.5rem; }
@@ -6737,6 +6678,7 @@ details.banner-slot[open] .banner-slot-toggle { transform: rotate(-135deg); marg
 .az-year { flex: none; font-size: 11.5px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .az-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #3d7a1e; vertical-align: 1px; }
 .az-list .az-dot { flex: none; align-self: flex-start; margin-top: 6px; }
+.az-soon { flex: none; padding: 0 7px; border-radius: 999px; background: #e3efd9; color: #2f6115; font-size: 10.5px; font-weight: 800; }
 .az-list--categories a { align-items: center; font-weight: 700; padding: 5px 6px; }
 .az-icon { flex: none; display: grid; place-items: center; width: 20px; height: 20px; color: var(--accent-dark); }
 .az-icon svg, .az-icon img { width: 18px; height: 18px; }
