@@ -4202,14 +4202,6 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
 
   const pageUrl = `${siteUrl}/products/${product.slug}/`;
   const faq = seo.qa.filter((item) => item.question);
-  const isoDate = (d) => (/^\d{4}(-\d{2}){0,2}$/.test(String(d || '')) ? String(d) : undefined);
-  const facts = [
-    ['Status', product.discontinued ? 'Discontinued' : seo.kind === 'upcoming' ? 'Announced' : 'On sale'],
-    ['Discontinued', product.discontinued && product.discontinued_date ? SeoKit.dateText(product.discontinued_date) : ''],
-    ['First released', seo.launch && seo.launch !== latest ? SeoKit.dateText(seo.launch) : ''],
-    ['Launch price', SeoKit.priceText(product.price) ? `from ${SeoKit.priceText(product.price)}` : ''],
-    ['Buy or wait', seo.verdict ? seo.verdict.label : ''],
-  ].filter((f) => f[1]);
 
   return shell({
     title: seo.title,
@@ -4235,24 +4227,18 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
           breadcrumb: { '@id': `${pageUrl}#breadcrumb` },
           dateModified: [product.discontinued && product.discontinued_date, ...(product.refresh_history || [])].filter((d) => d && d <= new Date().toISOString().slice(0, 10)).sort().pop() || undefined,
         },
-        // The product itself. No "offers": Apple Sunset tracks products
-        // and does not sell them, and a launch price is not today's
-        // price. (Without offers or reviews Google shows no product rich
-        // result, and Search Console says so; the facts are still read.)
+        // What the page is about. Not marked as a Product: Google takes
+        // that to be something for sale or reviewed here and reports an
+        // error on every page without offers or ratings. Apple Sunset
+        // tracks products and sells none, so it has neither to give.
         {
-          '@type': 'Product',
+          '@type': 'Thing',
           '@id': `${pageUrl}#product`,
           name: product.name,
-          model: product.name,
-          category: product.category || undefined,
-          brand: { '@type': 'Brand', name: 'Apple' },
-          manufacturer: { '@type': 'Organization', name: 'Apple', url: 'https://www.apple.com/' },
-          releaseDate: isoDate(product.discontinued ? seo.launch : latest || launch),
           description: seo.answerText || seo.description,
           url: pageUrl,
           image: ogImage || `${siteUrl}/logo.png`,
           sameAs: product.apple_url && !product.apple_url_unavailable && /^https:\/\//.test(product.apple_url) ? product.apple_url : undefined,
-          additionalProperty: facts.map((f) => ({ '@type': 'PropertyValue', name: f[0], value: f[1] })),
         },
         ...(faq.length ? [{
           '@type': 'FAQPage',
