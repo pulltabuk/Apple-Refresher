@@ -1847,9 +1847,9 @@
         ? lineStop(predecessor, product.previous_model)
         : sortedDates.length && releaseTypeJS(product) === 'First of the line' ? { mark: 'first', name: 'None: first of the line' } : { mark: 'unknown', name: 'Not recorded' },
       now: { name: escapeHtmlJS(product.name), icon: productIconJS(product, 48) },
-      after: successor || product.replaced_by
+      after: Object.assign({ extra: product.discontinued ? '' : window.SeoKit.waitLine(product.waiting_count) }, successor || product.replaced_by
         ? lineStop(successor, product.replaced_by)
-        : endOfLine ? { mark: 'end', name: 'Nothing: end of the line' } : product.discontinued ? { mark: 'unknown', name: 'Not recorded' } : seo && seo.nextStop ? { mark: 'next', name: escapeHtmlJS(seo.nextStop.name), note: escapeHtmlJS(seo.nextStop.note) } : { mark: 'current', name: isOnSaleNowJS(product) ? 'Still current' : 'Nothing newer' }
+        : endOfLine ? { mark: 'end', name: 'Nothing: end of the line' } : product.discontinued ? { mark: 'unknown', name: 'Not recorded' } : seo && seo.nextStop ? { mark: 'next', name: escapeHtmlJS(seo.nextStop.name), note: escapeHtmlJS(seo.nextStop.note) } : { mark: 'current', name: isOnSaleNowJS(product) ? 'Still current' : 'Nothing newer' })
     }) : '';
     var specs = [
       detailCardJS('line', 'Before and after', lineage),
@@ -1858,8 +1858,7 @@
         detailRowJS('Status', '<span class="detail-status detail-status--' + (product.discontinued ? 'gone' : 'current') + '">' + (product.discontinued ? 'Discontinued' : 'Current') + '</span>', '', 'status'),
         detailRowJS('Release type', sortedDates.length ? releaseTypeJS(product) : '', 'Not recorded', 'type'),
         detailRowJS('Apple support', detailNoteJS(product.discontinued ? appleSupportStatusJS(product) : 'Supported (current product)'), 'Not recorded', 'support'),
-        daysInfo && daysInfo.days >= 0 ? detailRowJS('Days counted from', detailNoteJS(pluralJS(daysInfo.days, 'day', 'days') + ' (' + (product.days_basis === 'launch' ? 'first release' : 'latest release') + ')'), '', 'days') : '',
-        product.discontinued ? '' : detailRowJS('Waiting for a refresh', '<span class="wait-count-value">' + (product.waiting_count || 0) + '</span> <span class="wait-count-word">' + ((product.waiting_count || 0) === 1 ? 'person' : 'people') + '</span>', '', 'waiting')
+        daysInfo && daysInfo.days >= 0 ? detailRowJS('Days counted from', detailNoteJS(pluralJS(daysInfo.days, 'day', 'days') + ' (' + (product.days_basis === 'launch' ? 'first release' : 'latest release') + ')'), '', 'days') : ''
       ]),
       detailCardJS('links', 'Links', [
         detailRowJS('Apple\u2019s page', appleLinkHtmlJS(product, 'apple_url', 'apple.com', 'No longer on Apple\u2019s website', productsBySlug), 'No link recorded', 'apple'),
@@ -2063,7 +2062,9 @@
     buttons.forEach(function (btn) {
       var slug = btn.getAttribute('data-slug');
       var baseCount = parseInt(btn.getAttribute('data-count'), 10) || 0;
-      var container = btn.closest('.product-info');
+      // The product page's own button sits under the details, outside
+      // .product-info, so look for the count across the whole page.
+      var container = btn.closest('.product-info') || btn.closest('.product-page');
       var countEl = container ? container.querySelector('.wait-count-value') : null;
 
       function showVoted(count) {
@@ -2076,6 +2077,14 @@
           var wordEl = container.querySelector('.wait-count-word');
           if (wordEl) wordEl.textContent = word;
           else if (countEl.nextSibling && countEl.nextSibling.nodeType === 3) countEl.nextSibling.textContent = ' ' + word;
+        }
+        // The count stays out of sight until enough people are waiting
+        // (SeoKit.WAIT_SHOWN_FROM). Someone who has just joined still
+        // gets told it worked.
+        var line = container ? container.querySelector('.lineage-wait') : null;
+        if (line) {
+          line.hidden = false;
+          if (count < ((window.SeoKit && window.SeoKit.WAIT_SHOWN_FROM) || 5)) { line.textContent = 'You\u2019re waiting for the next one'; line.classList.add('lineage-wait--mine'); }
         }
         btn.style.display = 'none';
       }

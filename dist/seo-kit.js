@@ -462,13 +462,14 @@
   // Before, this model, after: three stops on one line. Each stop is
   // { name (already safe HTML), icon (HTML), href } for a product, or
   // { mark, name, note } when there is none (mark: first, end, current,
-  // next, unknown).
+  // next, unknown). extra: HTML to stand under the stop (how many people
+  // are waiting for what comes next).
   function lineageHtml(stops) {
     const stop = (which, label, given) => {
       const g = given || { mark: 'unknown', name: 'Not recorded' };
       const inner = '<span class="lineage-icon">' + (g.mark ? LINE_MARKS[g.mark] || LINE_MARKS.unknown : g.icon || '') + '</span><span class="lineage-name">' + g.name + '</span>' + (g.note ? '<span class="lineage-note">' + g.note + '</span>' : '');
       return '<li class="lineage-stop lineage-stop--' + which + (g.mark ? ' is-empty lineage-stop--' + g.mark : '') + '"><span class="lineage-when">' + label + '</span>' +
-        (g.href ? '<a class="lineage-node" href="' + esc(g.href) + '">' + inner + '</a>' : '<span class="lineage-node">' + inner + '</span>') + '</li>';
+        (g.href ? '<a class="lineage-node" href="' + esc(g.href) + '">' + inner + '</a>' : '<span class="lineage-node">' + inner + '</span>') + (g.extra || '') + '</li>';
     };
     return '<ol class="lineage">' + stop('before', 'Before', stops.before) + stop('now', 'This model', stops.now) + stop('after', 'After', stops.after) + '</ol>';
   }
@@ -736,7 +737,15 @@
     };
   }
 
-  const SeoKit = { product, category, qaHtml, verdictPanel, dateText, onDate, priceText, spanText, detailIcon, lineageHtml };
+  // How many people must be waiting before the number is shown: a page
+  // saying "0 people" looks unvisited.
+  const WAIT_SHOWN_FROM = 5;
+  function waitLine(count) {
+    const n = Number(count) || 0;
+    return '<span class="lineage-wait"' + (n < WAIT_SHOWN_FROM ? ' hidden' : '') + '><span class="wait-count-value">' + n + '</span> <span class="wait-count-word">' + (n === 1 ? 'person' : 'people') + '</span> waiting</span>';
+  }
+
+  const SeoKit = { waitLine, WAIT_SHOWN_FROM, product, category, qaHtml, verdictPanel, dateText, onDate, priceText, spanText, detailIcon, lineageHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = SeoKit;
   if (typeof window !== 'undefined') window.SeoKit = SeoKit;
 })();
