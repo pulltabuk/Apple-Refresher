@@ -1873,10 +1873,6 @@
         '<li><a href="/categories/' + slugifyJS(product.category || 'other') + '/">' + escapeHtmlJS(product.category || 'Products') + '</a></li>' +
         '<li class="crumb-sep" aria-hidden="true">&rsaquo;</li><li aria-current="page">' + escapeHtmlJS(product.name) + '</li>' +
       '</ol></nav>' +
-      // The box for the page's advertising banner (productPromoHtml()
-      // in src/templates.js), above the heading: empty here, and filled
-      // again after the redraw with what the built page carried.
-      '<div class="product-promo" data-product-promo></div>' +
       '<div class="product-top' + (videoBlock ? ' product-top--video' : ' product-top--no-media') + '">' +
         (videoBlock ? '<div class="product-media">' + videoBlock + videoLabel + '</div>' : '') +
         '<div class="product-info">' +
@@ -4104,10 +4100,7 @@
         var product = bySlug[slugFromUrl];
         if (!product) return;
         var status = product.discontinued ? null : computeStatusJS(product);
-        var builtPromo = productPageEl.querySelector('[data-product-promo]');
         productPageEl.innerHTML = productBodyHtmlJS(product, status, bySlug, galleryPhotos);
-        var promoBox = productPageEl.querySelector('[data-product-promo]');
-        if (builtPromo && promoBox) promoBox.parentNode.replaceChild(builtPromo, promoBox);
         wireWaitButtons(productPageEl.querySelectorAll('.wait-btn'));
         alignKeyFacts();
         revealAdminEditLinks(productPageEl.querySelectorAll('.admin-edit-link'));

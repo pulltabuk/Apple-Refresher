@@ -3972,21 +3972,7 @@ function externalLinkLabel(product) {
   return `${wikiArticleTitle(product.external_link) || product.name} on Wikipedia`;
 }
 
-// An advertising banner for some other product, as a slim strip above
-// the heading of every product page, discontinued ones too: one picked
-// from the bank on each visit (FactsKit.bannerOthers), never the page's
-// own product. The figures stay off it, so they can't be read as this
-// page's. It has a box of its own, [data-product-promo], which the
-// browser's redraw of the page keeps (see productBodyHtmlJS in app.js).
-function productPromoHtml(product, banner, productsBySlug, siteUrl) {
-  let siteHost = '';
-  try { siteHost = new URL(siteUrl).hostname; } catch (e) { /* no site address */ }
-  const views = FactsKit.bannerViews(banner, Object.values(productsBySlug || {}), Date.now(), siteHost);
-  const pool = FactsKit.bannerOthers(views, product).map((v) => Object.assign(v, { facts: [] }));
-  return `<div class="product-promo" data-product-promo>${FactsKit.bannerHtml(pool.slice(0, 1), { page: true, pool })}</div>`;
-}
-
-function productPage({ product, status, history, productsBySlug, statusBySlug, galleryPhotos, banner, ogImage, siteUrl, supabaseUrl, supabaseAnonKey }) {
+function productPage({ product, status, history, productsBySlug, statusBySlug, galleryPhotos, ogImage, siteUrl, supabaseUrl, supabaseAnonKey }) {
   // Apple's own release, an archive copy of it, or someone else's
   // coverage: the row says which (FactsKit.pressRow).
   const pressRow = FactsKit.pressRow(product.press_release_url);
@@ -4145,7 +4131,6 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
     { label: product.category || 'Products', href: `/categories/${slugify(product.category || 'other')}/` },
     { label: product.name },
   ])}
-  ${productPromoHtml(product, banner, productsBySlug, siteUrl)}
   <div class="product-top${videoBlock ? ' product-top--video' : ' product-top--no-media'}">
     ${videoBlock ? `<div class="product-media">
       ${videoBlock}${videoLabel}
@@ -5243,7 +5228,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
 
   <div id="tab-banner" class="admin-tab-panel" style="display:none;">
     <div class="admin-form banner-admin">
-      <p class="admin-hint banner-admin-intro">A banner for each product you want to advertise: as many as you like. The home page shows three at a time, just above Featured products, picked afresh on each visit (pin one and it is always among them). Every product page shows one too, above its title: any banner but that product&rsquo;s own, also picked afresh. Paste a link (Apple&rsquo;s page for a product, or a shop) and its title and picture are pulled in; the Apple Sunset product it matches adds the tracking facts. Each banner below looks exactly as it will on the site. Nothing changes on the site until you press Save banner.</p>
+      <p class="admin-hint banner-admin-intro">A banner for each product you want to advertise: as many as you like. The home page shows three at a time, just above Featured products, picked afresh on each visit (pin one and it is always among them). Paste a link (Apple&rsquo;s page for a product, or a shop) and its title and picture are pulled in; the Apple Sunset product it matches adds the tracking facts. Each banner below looks exactly as it will on the site. Nothing changes on the site until you press Save banner.</p>
       <div id="banner-cover" class="banner-cover"></div>
       <div id="banner-slots" class="banner-slots"></div>
       <p class="banner-add-row"><button type="button" id="banner-add" class="admin-btn">+ Add a banner</button></p>

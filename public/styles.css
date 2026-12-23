@@ -6014,21 +6014,6 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
   .promo[data-count]:not([data-count="1"]) .promo-actions { margin-bottom: 0; }
   .promo-facts { margin-top: 6px; }
 }
-/* A product page's own banner: the same slide, slimmer, between the top
-   of the page and the notes. Empty (no slide about this product), the
-   box takes no room. */
-.product-promo:empty { display: none; }
-.product-promo { margin: 4px 0 22px; }
-.promo--page .promo-slide { min-height: 92px; padding: 12px 20px 12px 12px; }
-.promo--page .promo-art { width: 116px; }
-.promo--page .promo-title { font-size: 21px; }
-.product-page .promo a.promo-cta, .product-page .promo a.promo-more { color: #fff; font-weight: 800; text-decoration: none; }
-@media (max-width: 700px) {
-  .product-promo { margin: 2px 0 18px; }
-  .promo--page .promo-art { width: 80px; }
-  .promo--page .promo-title { font-size: 18px; }
-}
-
 /* Featured tiles: just the figure and what it counts. The cycle bar and
    the line under it ("78% of the usual wait", "The first and only
    release") stay on the product's own page. */

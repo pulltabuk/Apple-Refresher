@@ -721,7 +721,6 @@ async function main() {
         productsBySlug,
         statusBySlug,
         galleryPhotos,
-        banner,
         ogImage: shareImage ? `${SITE_URL}${shareImage}` : null,
         ...opts,
       }),

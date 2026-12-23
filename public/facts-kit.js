@@ -4189,8 +4189,7 @@
   // link dropped into admin; its facts come from the Apple Sunset product
   // it is matched to (slug). The home page shows three at a time
   // (bannerPick): the pinned ones, then others picked afresh on each
-  // visit. Every product page shows one for some other product
-  // (bannerOthers), also picked afresh. The same markup is
+  // visit. Nowhere else on the site shows them. The same markup is
   // drawn by the build (homePage in src/templates.js) and admin's preview.
   const BANNER_MAX = 3;
   const BANNER_LIMIT = 80;
@@ -4201,7 +4200,7 @@
   // The three for the home page: pinned banners first (three at most, in
   // their saved order), then the others: shuffled when rand is given
   // (Math.random) and there are more than three to choose from, else in
-  // their saved order. Keep in step with bannerPickScript below.
+  // their saved order. Keep in step with BANNER_PICK_SCRIPT below.
   function bannerPick(views, rand) {
     const list = (views || []).slice();
     const pinned = list.filter((v) => v.pin).slice(0, BANNER_MAX);
@@ -4214,37 +4213,15 @@
     }
     return pinned.concat(rest).slice(0, BANNER_MAX);
   }
-  // The banners a product page can choose from: any but its own (matched
-  // to it, naming it, or linking to the same place or the page itself), as many as twelve.
-  // Which twelve goes by the page and the day, so the whole bank gets its
-  // turn and a rebuild on the same day writes the same page. Pins are for
-  // the home page and count for nothing here.
-  const BANNER_PAGE_POOL = 12;
-  function bannerOthers(views, product, nowMs) {
-    const name = String(product.name || '').toLowerCase();
-    const here = '/products/' + product.slug + '/';
-    const own = (views || []).filter((v) => v.slug === product.slug).map((v) => v.url);
-    const list = (views || []).filter((v) => v.slug !== product.slug && own.indexOf(v.url) === -1 &&
-      !(name && v.title.toLowerCase().indexOf(name) !== -1) &&
-      !(v.own && v.url.replace(/[?#].*$/, '').replace(/\/?$/, '/').slice(-here.length) === here));
-    let seed = Math.floor((nowMs || Date.now()) / 86400000);
-    for (let i = 0; i < product.slug.length; i++) seed = (seed * 31 + product.slug.charCodeAt(i)) >>> 0;
-    for (let i = list.length - 1; i > 0; i--) {
-      seed = (seed * 1664525 + 1013904223) >>> 0;
-      const j = Math.floor(seed / 4294967296 * (i + 1));
-      const t = list[i]; list[i] = list[j]; list[j] = t;
-    }
-    return list.slice(0, BANNER_PAGE_POOL).map((v) => Object.assign({}, v, { pin: false }));
-  }
-  // Runs straight after a banner that has more to choose from than it
-  // shows (bannerHtml's opts.pool), before anything is painted: picks
-  // as many as are showing from the <template> and puts them in the
-  // track, so each visit shows different ones. With scripts off the
-  // ones the build picked stay.
-  const bannerPickScript = (count) => '<script>(function(){try{var b=document.currentScript.previousElementSibling,t=b.querySelector("template[data-promo-pool]");if(!t||!t.content)return;' +
-    'var a=[].slice.call(t.content.querySelectorAll("[data-promo-slide]")),p=a.filter(function(s){return s.hasAttribute("data-promo-pin")}).slice(0,' + count + '),r=a.filter(function(s){return p.indexOf(s)<0});' +
+  // Runs straight after a banner that has more than three to choose
+  // from (bannerHtml's opts.pool), before anything is painted: picks
+  // three from the <template> of every banner and puts them in the
+  // track, so each visit shows a different three. With scripts off the
+  // three the build picked stay.
+  const BANNER_PICK_SCRIPT = '<script>(function(){try{var b=document.currentScript.previousElementSibling,t=b.querySelector("template[data-promo-pool]");if(!t||!t.content)return;' +
+    'var a=[].slice.call(t.content.querySelectorAll("[data-promo-slide]")),p=a.filter(function(s){return s.hasAttribute("data-promo-pin")}).slice(0,' + BANNER_MAX + '),r=a.filter(function(s){return p.indexOf(s)<0});' +
     'for(var i=r.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),x=r[i];r[i]=r[j];r[j]=x}' +
-    'var k=p.concat(r).slice(0,' + count + '),tr=b.querySelector(".promo-track"),d=b.querySelectorAll("[data-promo-go]");if(k.length<' + count + ')return;tr.textContent="";' +
+    'var k=p.concat(r).slice(0,' + BANNER_MAX + '),tr=b.querySelector(".promo-track"),d=b.querySelectorAll("[data-promo-go]");if(k.length<' + BANNER_MAX + ')return;tr.textContent="";' +
     'k.forEach(function(s,n){if(!n){s.classList.add("is-active");var m=s.querySelector("img");if(m)m.removeAttribute("loading")}tr.appendChild(s);var h=s.querySelector(".promo-title");if(d[n]&&h)d[n].setAttribute("aria-label",(n+1)+" of "+k.length+": "+h.textContent)})' +
     '}catch(e){}})();</script>';
   function bannerPrice(price) {
@@ -4443,13 +4420,11 @@
       };
     });
   }
-  // opts.label names the banner for screen readers; opts.page marks the
-  // slimmer one a product page carries (see productPromoHtml in
-  // src/templates.js). A slide is a box with one or two links in it, the
+  // opts.label names the banner for screen readers. A slide is a box with one or two links in it, the
   // "View at Apple" button and "More info": only those are clickable.
   // opts.pool: every banner there is, when the three given were picked
-  // from more. They ride along in a <template>, and bannerPickScript
-  // picks afresh from it on each visit.
+  // from more (the home page). They ride along in a <template>, and
+  // BANNER_PICK_SCRIPT picks a fresh three from it on each visit.
   function bannerHtml(views, opts) {
     const o = opts || {};
     const list = (views || []).slice(0, BANNER_MAX);
@@ -4481,8 +4456,8 @@
         '<button type="button" class="promo-arrow" data-promo-step="1" aria-label="Next"><span aria-hidden="true">\u203a</span></button>' +
         '</div>'
       : '';
-    return '<section class="promo' + (o.page ? ' promo--page' : '') + '" data-promo data-count="' + list.length + '"' + (list.length > 1 ? ' aria-roledescription="carousel"' : '') + ' aria-label="' + escapeHtml(o.label || 'Featured on sale now') + '"><div class="promo-track">' + slides + '</div>' + nav +
-      (pool ? '<template data-promo-pool>' + pool.map((v) => slideHtml(v, 1)).join('') + '</template>' : '') + '</section>' + (pool ? bannerPickScript(list.length) : '');
+    return '<section class="promo" data-promo data-count="' + list.length + '"' + (list.length > 1 ? ' aria-roledescription="carousel"' : '') + ' aria-label="' + escapeHtml(o.label || 'Featured on sale now') + '"><div class="promo-track">' + slides + '</div>' + nav +
+      (pool ? '<template data-promo-pool>' + pool.map((v) => slideHtml(v, 1)).join('') + '</template>' : '') + '</section>' + (pool ? BANNER_PICK_SCRIPT : '');
   }
 
   const FactsKit = {
@@ -4495,7 +4470,6 @@
     bannerLineFor,
     bannerViews,
     bannerPick,
-    bannerOthers,
     bannerHtml,
     factsDiaryMonths,
     pickHeroTiles,
