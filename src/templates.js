@@ -874,7 +874,7 @@ function notFoundPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
   <p class="page-intro">The product may have been renamed or merged into another line. These will get you back on track.</p>
   <p class="not-found-links">
     <a class="intro-cta" href="/a-z/">All products</a>
-    <a class="intro-cta intro-cta--ghost" href="/categories/">Browse by category</a>
+    <a class="intro-cta intro-cta--ghost" href="/products/">On sale now</a>
     <a class="intro-cta intro-cta--ghost" href="/">Home</a>
   </p>
 </div>`;
@@ -1355,7 +1355,7 @@ function searchPage({ pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
   ${pageIntroHtml(pageContent, siteUrl, 'intro')}
   <p class="page-intro" id="search-page-summary" role="status" aria-live="polite"></p>
   <div id="search-page-results"></div>
-  <noscript><p class="page-intro">Search needs JavaScript. You can browse <a href="/a-z/">all products</a> or the <a href="/categories/">categories</a> instead.</p></noscript>
+  <noscript><p class="page-intro">Search needs JavaScript. You can browse <a href="/a-z/">every category and product</a> instead.</p></noscript>
   ${pageIntroHtml(pageContent, siteUrl, 'footer')}`;
   return shell({
     title: 'Search \u00b7 Apple Sunset',
@@ -1456,7 +1456,7 @@ ${extraJsonLd ? `<script type="application/ld+json">${JSON.stringify(extraJsonLd
         <a href="/products/">On sale now</a>
         <a href="/a-z/">A&ndash;Z</a>
         <a href="/events/">Apple Events</a>
-        <a href="/categories/">Categories</a>
+        <a href="/categories/">Next expected</a>
         <a href="/coming-soon/">Coming soon</a>
         <a href="/discontinued/">Discontinued</a>
         <a href="/facts/">Facts</a>
@@ -3410,7 +3410,16 @@ ${pageIntroHtml(pageContent, siteUrl, 'footer')}`;
   });
 }
 
-// One row per family on the categories page. Where a product row asks
+// How far off an estimated date is, in words. Keep in step with
+// aboutHowLongJS() in app.js.
+function aboutHowLong(ms) {
+  const months = Math.round((ms - Date.now()) / 86400000 / 30.44);
+  if (months < 1) return 'within a month';
+  if (months < 24) return `in about ${plural(months, 'month', 'months')}`;
+  return `in about ${Math.round(months / 12)} years`;
+}
+
+// One row per family still going on the Next expected page. Where a product row asks
 // "how long has it been?", this asks "what's next for the family?": the
 // latest release, a New tag for 30 days after one, and when the next is
 // due, from the same family-wide average gap the category page quotes.
@@ -3433,37 +3442,30 @@ function categoryRowHtml({ category, items }) {
     const names = products.filter((p) => (p.refresh_history || []).indexOf(lastDate) !== -1).map((p) => p.name).sort((a, b) => a.localeCompare(b));
     const who = names.length > 2 ? `${names[0]} and ${names.length - 1} others` : names.join(' and ');
     const ago = `<span class="crow-nowrap">${sinceLast === 0 ? 'today' : `${sinceLast.toLocaleString('en-GB')} ${sinceLast === 1 ? 'day' : 'days'} ago`}</span>`;
-    latest = current.length
-      ? `Latest: <strong>${escapeHtml(who)}</strong> &middot; ${ago}`
-      : `Last release: <strong>${escapeHtml(who)}</strong> &middot; <span class="crow-nowrap">${formatDate(lastDate)}</span>`;
+    latest = `Latest: <strong>${escapeHtml(who)}</strong> &middot; ${ago}`;
   }
   const count = gone === 0 ? plural(total, 'product', 'products')
-    : gone === total ? (total === 1 ? '1 product, discontinued' : `${total} products, all discontinued`)
     : `${plural(total, 'product', 'products')} &middot; ${gone} discontinued`;
 
   const monthYear = (ms) => new Date(ms).toLocaleDateString('en-GB', { year: 'numeric', month: 'short', timeZone: 'UTC' });
   const upcoming = current.flatMap((p) => p.refresh_history || []).filter((d) => d > today).sort()[0];
   let next;
-  if (!current.length) {
-    const year = products.map((p) => p.discontinued_date).filter(Boolean).sort().pop();
-    const ended = products.some((p) => p.last_in_line);
-    next = year ? { kind: 'gone', value: year.slice(0, 4), caption: ended ? 'line ended' : 'line discontinued' } : { kind: 'gone', value: ended ? 'Ended' : 'Discontinued', caption: 'whole line' };
-  } else if (upcoming) {
-    next = { kind: 'coming', value: formatDate(upcoming), caption: 'next release' };
+  if (upcoming) {
+    next = { kind: 'coming', value: formatDate(upcoming), caption: 'date announced' };
   } else if (!cad) {
     next = past.length === 1 ? { kind: 'early', value: 'Only one release', caption: 'so far' } : { kind: 'early', value: 'Too early', caption: 'to tell' };
   } else {
     const due = new Date(lastDate).getTime() + cad.avg * 86400000;
     const why = `Based on ${cad.releases} release dates, about every ${plural(cad.avg, 'day', 'days')}`;
-    if (due > new Date(today).getTime()) next = { kind: 'next', value: monthYear(due), caption: 'next expected', why };
+    if (due > new Date(today).getTime()) next = { kind: 'next', value: monthYear(due), caption: aboutHowLong(due), why };
     else if (sinceLast <= cad.avg * 1.25) next = { kind: 'due', value: 'Due now', caption: `expected ${monthYear(due)}`, why };
     else next = { kind: 'overdue', value: 'Overdue', caption: `was expected ${monthYear(due)}`, why };
   }
   // Sort keys for the search and sort controls above the list.
   const nextAt = next.kind === 'coming' ? new Date(upcoming).getTime()
     : next.kind === 'next' || next.kind === 'due' || next.kind === 'overdue' ? new Date(lastDate).getTime() + cad.avg * 86400000 : '';
-  const sortData = `data-name="${escapeHtml(category)}" data-search="${escapeHtml([category].concat(products.map((p) => p.name)).join(' '))}" data-line="${current.length ? 'current' : 'gone'}" data-next="${nextAt}" data-latest="${lastDate ? new Date(lastDate).getTime() : ''}" data-count="${total}"`;
-  return `<a class="crow" href="/categories/${slugify(category)}/" data-category="${escapeHtml(category)}" ${sortData}>
+  const sortData = `data-name="${escapeHtml(category)}" data-search="${escapeHtml([category].concat(products.map((p) => p.name)).join(' '))}" data-next="${nextAt}" data-latest="${lastDate ? new Date(lastDate).getTime() : ''}"`;
+  const html = `<a class="crow" href="/categories/${slugify(category)}/" data-category="${escapeHtml(category)}" ${sortData}>
   <span class="crow-icon">${categoryIcon(category, 28)}</span>
   <span class="crow-main">
     <span class="crow-name">${escapeHtml(category)}${isNew ? ' <span class="crow-new">New</span>' : ''}</span>
@@ -3472,31 +3474,38 @@ function categoryRowHtml({ category, items }) {
   </span>
   <span class="crow-next crow-next--${next.kind}"${next.why ? ` title="${escapeHtml(next.why)}"` : ''}><span class="crow-next-value">${escapeHtml(next.value)}</span><span class="crow-next-caption">${escapeHtml(next.caption)}</span></span>
 </a>`;
+  return { category, nextAt, html };
 }
 
-function categoriesIndexPage({ groups, pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
-  const rows = groups.map(categoryRowHtml).join('\n');
+// When each line still going is next due, soonest first. Lines that have
+// ended are on the A to Z. (Its address, /categories/, is from when it
+// listed every category; each category's own page is still under it.)
+function nextExpectedPage({ groups, pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
+  const rows = groups.filter((g) => g.items.some((i) => !i.product.discontinued)).map(categoryRowHtml)
+    .sort((a, b) => (a.nextAt === '' ? Infinity : a.nextAt) - (b.nextAt === '' ? Infinity : b.nextAt) || a.category.localeCompare(b.category));
   const body = `
-${pageEyebrow('Product families')}
-<h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Browse by category'))}</h1>
-${pageStandardLine(pageContent, `<p class="page-intro">Every product line on the site, current and discontinued.</p>`)}
+${pageEyebrow('What to wait for')}
+<h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Next expected'))}</h1>
+${pageStandardLine(pageContent, `<p class="page-intro">When each Apple product line is next due an update, soonest first. These are our estimates from past releases, not dates from Apple.</p>`)}
 ${pageIntroHtml(pageContent, siteUrl, 'intro')}
-<div class="controls-row category-controls">
-  <input type="search" id="category-search" class="search-input" placeholder="Search categories or products…" aria-label="Search categories or products">
-  <select id="category-sort" class="sort-select" aria-label="Sort categories">
-    <option value="name">A to Z</option>
-    <option value="next">Next release soonest</option>
-    <option value="latest">Most recently updated</option>
-    <option value="wait">Longest since a release</option>
-    <option value="count">Most products</option>
-  </select>
+<div class="browse-panel">
+  <div class="browse-tools">
+    ${searchBoxHtml('<input type="search" id="category-search" class="search-input" placeholder="Find a product line…" aria-label="Find a product line" autocomplete="off">')}
+    <span class="sort-select-wrap"><select id="category-sort" class="sort-select" aria-label="Sort product lines">
+      <option value="next">Expected soonest</option>
+      <option value="wait">Longest since a release</option>
+      <option value="latest">Most recently updated</option>
+      <option value="name">A to Z</option>
+    </select></span>
+  </div>
 </div>
-<p id="category-no-results" class="page-intro category-no-results" hidden>No categories or products match your search.</p>
-<div class="category-list" id="category-list">${rows}</div>
-<p class="category-list-note">&ldquo;Next expected&rdquo; is the latest release plus the family&rsquo;s average gap between releases.</p>`;
+<p id="category-no-results" class="page-intro category-no-results" hidden>No line still being made matches that. It may have ended: <a href="/a-z/" data-az-link>search every product</a>.</p>
+<div class="category-list" id="category-list">${rows.map((r) => r.html).join('\n')}</div>
+<p class="category-list-note">Each estimate is the line&rsquo;s latest release plus its average gap between releases. Once Apple announces a date, that shows instead. Lines that have ended are on the <a href="/a-z/">A to Z</a>.</p>
+${pageIntroHtml(pageContent, siteUrl, 'footer')}`;
   return shell({
-    title: 'Apple Sunset: Apple Product Categories',
-    description: 'Browse Apple products by category: iPhone, Mac, iPad, Apple Watch, AirPods, Vision Pro and more.',
+    title: 'Apple Sunset: When Is the Next Apple Release Expected?',
+    description: 'When the next iPhone, iPad, Mac, Apple Watch, AirPods and more are expected, estimated from how often Apple has updated each line.',
     siteUrl,
     path: '/categories/',
     bodyHtml: body,
@@ -3611,7 +3620,7 @@ function categoryPage({ category, items, pageContent, siteUrl, supabaseUrl, supa
   const body = `
 ${breadcrumbsHtml([
   { label: 'Home', href: '/' },
-  { label: 'Categories', href: '/categories/' },
+  { label: 'A to Z', href: '/a-z/' },
   { label: category },
 ])}
 <div class="category-page-heading" data-category="${escapeHtml(category)}">${categoryIcon(category, 36)}${pageContent && pageContent.heading && pageContent.heading.trim() ? `<h1 class="tone-plain">${pageHeading(pageContent, category)}</h1>` : seo.h1Html}</div>
@@ -3674,7 +3683,7 @@ ${pageIntroHtml(pageContent, siteUrl, 'footer')}`;
           '@id': `${pageUrl}#breadcrumb`,
           itemListElement: [
             { '@type': 'ListItem', position: 1, name: 'Home', item: `${siteUrl}/` },
-            { '@type': 'ListItem', position: 2, name: 'Categories', item: `${siteUrl}/categories/` },
+            { '@type': 'ListItem', position: 2, name: 'A to Z', item: `${siteUrl}/a-z/` },
             { '@type': 'ListItem', position: 3, name: category, item: pageUrl },
           ],
         },
@@ -4319,7 +4328,7 @@ function aboutCounts({ products, events, photos }) {
 function aboutGuideHtml(c) {
   const stat = (href, num, label, sub) => `<a class="about-stat" href="${href}"><span class="about-stat-num">${num}</span><span class="about-stat-label">${label}</span>${sub ? `<span class="about-stat-sub">${sub}</span>` : ''}</a>`;
   const stats = [
-    c.families ? stat('/categories/', c.families, c.families === 1 ? 'product family' : 'product families') : '',
+    c.families ? stat('/a-z/', c.families, c.families === 1 ? 'product family' : 'product families') : '',
     c.releases ? stat('/a-z/', c.releases, c.releases === 1 ? 'release recorded' : 'releases recorded', c.since ? `going back to ${c.since}` : '') : '',
     c.discontinued ? stat('/discontinued/', c.discontinued, c.discontinued === 1 ? 'discontinued product archived' : 'discontinued products archived') : '',
     c.events ? stat('/events/', c.events, c.events === 1 ? 'Apple Event' : 'Apple Events', 'and what each announced') : '',
@@ -5682,7 +5691,7 @@ module.exports = {
   azPage,
   discontinuedPage,
   comingSoonPage,
-  categoriesIndexPage,
+  nextExpectedPage,
   categoryPage,
   productPage,
   aboutPage,

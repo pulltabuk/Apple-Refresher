@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { computeStatus, withLineHistory } = require('./src/status');
 const shareImages = require('./src/share-images');
-const { isOnSaleNow, appleName, earningsPage, nextEarnings, earningsQuarter, homePage, searchPage, onSalePage, azPage, discontinuedPage, comingSoonPage, categoriesIndexPage, categoryPage, productPage, aboutPage, aboutCounts, contactPage, contactThanksPage, notFoundPage, adminPage, uploadPage, galleryPage, galleryPhotoPage, galleryPhotoImages, siteStats, photoLicencePage, factRelatedLink, eventsPage, eventDetailPage, factsPage, factsMonthPage, factsYearPage, factPage, setCustomCategoryIcons, launchDate, slugify, eventSlug, galleryPhotoSlug, rssFeedXml, mostRecentActivityDate, setServedPhotos, setLinkProducts, missingProductLinks, setEventTints } = require('./src/templates');
+const { isOnSaleNow, appleName, earningsPage, nextEarnings, earningsQuarter, homePage, searchPage, onSalePage, azPage, discontinuedPage, comingSoonPage, nextExpectedPage, categoryPage, productPage, aboutPage, aboutCounts, contactPage, contactThanksPage, notFoundPage, adminPage, uploadPage, galleryPage, galleryPhotoPage, galleryPhotoImages, siteStats, photoLicencePage, factRelatedLink, eventsPage, eventDetailPage, factsPage, factsMonthPage, factsYearPage, factPage, setCustomCategoryIcons, launchDate, slugify, eventSlug, galleryPhotoSlug, rssFeedXml, mostRecentActivityDate, setServedPhotos, setLinkProducts, missingProductLinks, setEventTints } = require('./src/templates');
 const { eventColours } = require('./src/event-colours');
 const photoMirror = require('./src/photo-mirror');
 
@@ -675,7 +675,7 @@ async function main() {
       items: inCategory,
     };
   });
-  write('categories/index.html', categoriesIndexPage({ groups, pageContent: pageContent.categories || null, ...opts }), latestActivity(allItems));
+  write('categories/index.html', nextExpectedPage({ groups, pageContent: pageContent.categories || null, ...opts }), latestActivity(allItems));
   // A family's own order: what is on sale first (newest launch first),
   // then what has gone, most recently discontinued first, so the dates
   // down the list run in order. Keep in step with app.js.

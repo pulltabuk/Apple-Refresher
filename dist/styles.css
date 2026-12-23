@@ -1411,7 +1411,6 @@ label.admin-btn { cursor: pointer; color: #fff; }
 .gallery-nav-link:hover { color: var(--accent-dark); }
 
 /* Category index: one soft panel per family */
-.category-controls { margin-top: 1.5rem; }
 .category-list { display: flex; flex-direction: column; gap: 10px; margin-top: 1rem; }
 .category-list .crow[hidden] { display: none; }
 .category-no-results { margin-top: 1rem; }
@@ -1430,7 +1429,6 @@ label.admin-btn { cursor: pointer; color: #fff; }
 .crow-next-caption { font-size: 12px; color: var(--text-secondary); margin-top: 2px; text-wrap: balance; }
 .crow-next--due .crow-next-value { color: var(--aging-text); }
 .crow-next--overdue .crow-next-value { color: var(--overdue-text); }
-.crow-next--gone .crow-next-value { color: var(--text-secondary); }
 .crow-next--early .crow-next-value { font-size: 18px; }
 .crow-nowrap { white-space: nowrap; }
 .category-list-note { margin-top: 1rem; font-size: 12px; color: var(--text-secondary); }
@@ -2655,7 +2653,7 @@ body.is-admin .site-search { display: none; }
 @media (min-width: 861px) {
   .site-header { flex-wrap: nowrap; column-gap: 1.25rem; }
   .site-nav { flex: 0 1 auto; min-width: 0; flex-direction: column; flex-wrap: nowrap; align-items: flex-start; row-gap: 18px; }
-  .site-nav-links { display: flex; flex-wrap: wrap; column-gap: 1.2rem; row-gap: 0.5rem; }
+  .site-nav-links { display: flex; flex-wrap: wrap; column-gap: 0.95rem; row-gap: 0.5rem; }
   .site-nav-links a { margin-left: 0; }
   .site-search { margin-left: 0; width: 330px; max-width: 100%; box-sizing: border-box; }
   .site-search input { width: auto; flex: 1 1 auto; min-width: 0; }
@@ -6651,8 +6649,8 @@ details.banner-slot[open] .banner-slot-toggle { transform: rotate(-135deg); marg
 .search-box--large .search-box-icon { width: 44px; height: 44px; }
 .search-box--large .search-input, .search-box--large .search-input:focus { min-height: 44px; font-size: 18px; }
 .browse-index-link { margin: 0 0 1.25rem; font-size: 14px; color: var(--text-secondary); }
-#no-results a, .browse-index-link a { color: var(--accent-dark); font-weight: 700; text-decoration: none; }
-#no-results a:hover, .browse-index-link a:hover { text-decoration: underline; }
+#no-results a, .category-no-results a, .category-list-note a, .browse-index-link a { color: var(--accent-dark); font-weight: 700; text-decoration: none; }
+#no-results a:hover, .category-no-results a:hover, .category-list-note a:hover, .browse-index-link a:hover { text-decoration: underline; }
 
 /* The A to Z page: thin rows in columns, read down each column. */
 .az-search { margin: 1.25rem 0 1.5rem; }

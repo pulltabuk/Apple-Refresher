@@ -846,9 +846,9 @@
     var SEARCH_GROUP_CAPS_JS = { category: 6, product: 6, event: 4, album: 4, page: 3 };
     var SEARCH_PAGES_JS = [
       { label: 'Currently on sale', href: '/products/', words: 'on sale now current buy available tracker refresh' },
-      { label: 'All products, A to Z', href: '/a-z/', words: 'every product list index alphabetical' },
+      { label: 'All products, A to Z', href: '/a-z/', words: 'every product list index alphabetical browse categories category families lines' },
       { label: 'Discontinued products', href: '/discontinued/', words: 'discontinued retired ended' },
-      { label: 'Browse by category', href: '/categories/', words: 'categories families lines' },
+      { label: 'Next expected', href: '/categories/', words: 'next release expected due when update prediction estimate' },
       { label: 'Photo Gallery', href: '/gallery/', words: 'photos gallery albums pictures' },
       { label: 'Apple Events', href: '/events/', words: 'events keynote wwdc launch special event' },
       { label: 'Facts', href: '/facts/', words: 'facts did you know statistics stats' },
@@ -3408,6 +3408,13 @@
   // --- Live refresh: the categories page. Must stay in step with
   // categoryRowHtml() in src/templates.js.
 
+  // Must match aboutHowLong() in src/templates.js.
+  function aboutHowLongJS(ms) {
+    var months = Math.round((ms - Date.now()) / 86400000 / 30.44);
+    if (months < 1) return 'within a month';
+    if (months < 24) return 'in about ' + pluralJS(months, 'month', 'months');
+    return 'in about ' + Math.round(months / 12) + ' years';
+  }
   function categoryRowHtmlJS(category, products) {
     var today = new Date().toISOString().slice(0, 10);
     var current = products.filter(function (p) { return !p.discontinued; });
@@ -3428,12 +3435,9 @@
         .map(function (p) { return p.name; }).sort(function (a, b) { return a.localeCompare(b); });
       var who = names.length > 2 ? names[0] + ' and ' + (names.length - 1) + ' others' : names.join(' and ');
       var ago = '<span class="crow-nowrap">' + (sinceLast === 0 ? 'today' : sinceLast.toLocaleString('en-GB') + ' ' + (sinceLast === 1 ? 'day' : 'days') + ' ago') + '</span>';
-      latest = current.length
-        ? 'Latest: <strong>' + escapeHtmlJS(who) + '</strong> &middot; ' + ago
-        : 'Last release: <strong>' + escapeHtmlJS(who) + '</strong> &middot; <span class="crow-nowrap">' + formatDateJS(lastDate) + '</span>';
+      latest = 'Latest: <strong>' + escapeHtmlJS(who) + '</strong> &middot; ' + ago;
     }
     var count = gone === 0 ? pluralJS(total, 'product', 'products')
-      : gone === total ? (total === 1 ? '1 product, discontinued' : total + ' products, all discontinued')
       : pluralJS(total, 'product', 'products') + ' &middot; ' + gone + ' discontinued';
 
     var monthYear = function (ms) { return new Date(ms).toLocaleDateString('en-GB', { year: 'numeric', month: 'short', timeZone: 'UTC' }); };
@@ -3441,25 +3445,21 @@
     current.forEach(function (p) { (p.refresh_history || []).forEach(function (d) { if (d > today) upcoming.push(d); }); });
     upcoming = upcoming.sort()[0];
     var next;
-    if (!current.length) {
-      var year = products.map(function (p) { return p.discontinued_date; }).filter(Boolean).sort().pop();
-      var ended = products.some(function (p) { return p.last_in_line; });
-      next = year ? { kind: 'gone', value: String(year).slice(0, 4), caption: ended ? 'line ended' : 'line discontinued' } : { kind: 'gone', value: ended ? 'Ended' : 'Discontinued', caption: 'whole line' };
-    } else if (upcoming) {
-      next = { kind: 'coming', value: formatDateJS(upcoming), caption: 'next release' };
+    if (upcoming) {
+      next = { kind: 'coming', value: formatDateJS(upcoming), caption: 'date announced' };
     } else if (!cad) {
       next = past.length === 1 ? { kind: 'early', value: 'Only one release', caption: 'so far' } : { kind: 'early', value: 'Too early', caption: 'to tell' };
     } else {
       var due = new Date(lastDate).getTime() + cad.avg * 86400000;
       var why = 'Based on ' + cad.releases + ' release dates, about every ' + pluralJS(cad.avg, 'day', 'days');
-      if (due > new Date(today).getTime()) next = { kind: 'next', value: monthYear(due), caption: 'next expected', why: why };
+      if (due > new Date(today).getTime()) next = { kind: 'next', value: monthYear(due), caption: aboutHowLongJS(due), why: why };
       else if (sinceLast <= cad.avg * 1.25) next = { kind: 'due', value: 'Due now', caption: 'expected ' + monthYear(due), why: why };
       else next = { kind: 'overdue', value: 'Overdue', caption: 'was expected ' + monthYear(due), why: why };
     }
     var nextAt = next.kind === 'coming' ? new Date(upcoming).getTime()
       : next.kind === 'next' || next.kind === 'due' || next.kind === 'overdue' ? new Date(lastDate).getTime() + cad.avg * 86400000 : '';
     var sortData = 'data-name="' + escapeHtmlJS(category) + '" data-search="' + escapeHtmlJS([category].concat(products.map(function (p) { return p.name; })).join(' ')) +
-      '" data-line="' + (current.length ? 'current' : 'gone') + '" data-next="' + nextAt + '" data-latest="' + (lastDate ? new Date(lastDate).getTime() : '') + '" data-count="' + total + '"';
+      '" data-next="' + nextAt + '" data-latest="' + (lastDate ? new Date(lastDate).getTime() : '') + '"';
     return '<a class="crow" href="/categories/' + slugifyJS(category) + '/" data-category="' + escapeHtmlJS(category) + '" ' + sortData + '>' +
       '<span class="crow-icon">' + categoryIconJS(category, 28) + '</span>' +
       '<span class="crow-main">' +
@@ -3511,20 +3511,17 @@
   function applyCategoryControlsJS() {
     if (!categoryList) return;
     var query = categorySearch ? categorySearch.value.trim() : '';
-    var mode = categorySort ? categorySort.value : 'name';
+    var mode = categorySort ? categorySort.value : 'next';
     var rows = Array.prototype.slice.call(categoryList.querySelectorAll('.crow'));
     var num = function (el, key) { var v = el.getAttribute('data-' + key); return v === '' || v == null ? null : Number(v); };
     var byName = function (a, b) { return a.getAttribute('data-name').localeCompare(b.getAttribute('data-name')); };
-    // Lines that have ended, or have no date to go on, always sit last.
+    // Lines with no date to go on always sit last.
     var emptyLast = function (x, y, cmp) { return x == null && y == null ? 0 : x == null ? 1 : y == null ? -1 : cmp(x, y); };
     rows.sort(function (a, b) {
       var r = 0;
       if (mode === 'next') r = emptyLast(num(a, 'next'), num(b, 'next'), function (x, y) { return x - y; });
       else if (mode === 'latest') r = emptyLast(num(a, 'latest'), num(b, 'latest'), function (x, y) { return y - x; });
-      else if (mode === 'wait') {
-        var ga = a.getAttribute('data-line') === 'gone', gb = b.getAttribute('data-line') === 'gone';
-        r = ga !== gb ? (ga ? 1 : -1) : emptyLast(num(a, 'latest'), num(b, 'latest'), function (x, y) { return x - y; });
-      } else if (mode === 'count') r = num(b, 'count') - num(a, 'count');
+      else if (mode === 'wait') r = emptyLast(num(a, 'latest'), num(b, 'latest'), function (x, y) { return x - y; });
       return r || byName(a, b);
     });
     var shown = 0;
@@ -3535,6 +3532,7 @@
       categoryList.appendChild(row);
     });
     var none = document.getElementById('category-no-results');
+    document.querySelectorAll('#category-no-results [data-az-link]').forEach(function (a) { a.setAttribute('href', '/a-z/' + (query ? '?search=' + encodeURIComponent(query) : '')); });
     if (none) none.hidden = shown > 0;
   }
   if (categorySearch) categorySearch.addEventListener('input', applyCategoryControlsJS);
@@ -3544,7 +3542,7 @@
     fetchAllProductsJS().then(function (products) {
       if (!Array.isArray(products) || !products.length) return;
       var names = [];
-      products.forEach(function (p) { if (names.indexOf(p.category) === -1) names.push(p.category); });
+      products.forEach(function (p) { if (!p.discontinued && names.indexOf(p.category) === -1) names.push(p.category); });
       names.sort(function (a, b) { return String(a).localeCompare(String(b)); });
       categoryList.innerHTML = names.map(function (c) {
         return categoryRowHtmlJS(c, products.filter(function (p) { return p.category === c; }));
