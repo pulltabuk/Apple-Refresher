@@ -53,7 +53,7 @@
     var ratio = daysSince / avgCycleDays;
     var status = ratio < 0.5 ? 'fresh' : ratio < 1.0 ? 'aging' : 'overdue';
     // Must match computeStatus() in src/status.js.
-    return { daysSince: daysSince, avgCycleDays: avgCycleDays, ratio: ratio, status: status, lastRefresh: lastRefresh, hasCycle: history.length >= 2 };
+    return { daysSince: daysSince, avgCycleDays: avgCycleDays, ratio: ratio, status: status, lastRefresh: lastRefresh, hasCycle: history.length >= 2, canForecast: history.length >= 3 };
   }
 
   // Quotes too: the result often goes inside an attribute (alt, title,
@@ -1820,6 +1820,7 @@
         : !product.discontinued && cycle && cycle.single ? 'About every ' + pluralJS(cycle.days, 'day', 'days') + '<span class="key-fact-note">across ' + escapeHtmlJS(cycle.family || 'the family') + '</span>' : null, 'cycle'),
       (function () {
         if (!status || !status.hasCycle || product.discontinued) return '';
+        if (!status.canForecast) return keyFactJS('Next expected', 'Too early to tell<span class="key-fact-note">two releases on record</span>', 'expected');
         var due = new Date(new Date(status.lastRefresh).getTime() + status.avgCycleDays * 86400000);
         return keyFactJS(due.getTime() < Date.now() ? 'Was expected' : 'Next expected', due.toLocaleDateString('en-GB', { year: 'numeric', month: 'short' }), 'expected');
       })(),
@@ -2956,7 +2957,7 @@
       : badgeHtmlJS(product, statusInfo);
     var launch = launchDateJS(product);
     var predecessor = product.previous_model && allProducts ? allProducts.filter(function (p) { return p.slug === product.previous_model; })[0] : null;
-    var expectedDate = statusInfo && statusInfo.hasCycle && !product.discontinued
+    var expectedDate = statusInfo && statusInfo.canForecast && !product.discontinued
       ? new Date(new Date(statusInfo.lastRefresh).getTime() + statusInfo.avgCycleDays * 86400000)
       : null;
     var expectedPassed = expectedDate ? expectedDate.getTime() < Date.now() : false;
@@ -3447,8 +3448,8 @@
     var next;
     if (upcoming) {
       next = { kind: 'coming', value: formatDateJS(upcoming), caption: 'date announced' };
-    } else if (!cad) {
-      next = past.length === 1 ? { kind: 'early', value: 'Only one release', caption: 'so far' } : { kind: 'early', value: 'Too early', caption: 'to tell' };
+    } else if (!cad || cad.releases < 3) {
+      next = { kind: 'early', value: 'Too early to tell', caption: pluralJS(past.length, 'release', 'releases') + ' on record' };
     } else {
       var due = new Date(lastDate).getTime() + cad.avg * 86400000;
       var why = 'Based on ' + cad.releases + ' release dates, about every ' + pluralJS(cad.avg, 'day', 'days');
