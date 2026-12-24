@@ -4035,7 +4035,7 @@
     const onApple = /(^|\.)apple\.com$/i.test((String(event.event_url || '').match(/^https?:\/\/([^/]+)/i) || [])[1] || '');
     const until = phase === 'upcoming' ? start : phase === 'live' ? start + EVENT_LIVE_MS : start + EVENT_RECAP_MS;
     const kicker = phase === 'live'
-      ? '<span class="event-hero-kicker event-hero-kicker--live"><span class="event-hero-dot" aria-hidden="true"></span>' + (watchUrl ? 'Live now' : 'Happening now') + '</span>'
+      ? '<span class="event-hero-kicker event-hero-kicker--live">' + (watchUrl ? 'Live now' : 'Happening now') + '</span>'
       : phase === 'recap'
       ? '<span class="event-hero-kicker">Just announced</span>'
       : '<span class="event-hero-kicker">Apple Event</span>';
