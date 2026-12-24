@@ -6957,3 +6957,6 @@ em, i, cite, address, dfn, var { font-style: normal; }
 /* Search dropdown: the group headings ("Categories", "Products") sit in
    a dark blue bar, in white. */
 .site-search-dropdown-head { margin: 0; padding: 7px 14px; background: #16446d; color: #fff; font-size: 11px; letter-spacing: 0.08em; }
+/* A white frame round the whole dropdown (like the ring round the search
+   box), so its dark blue heading stands clear of the dark blue header. */
+.site-search-dropdown { top: calc(100% + 13px); box-shadow: 0 0 0 3px #fff, 0 16px 36px rgba(8, 26, 46, 0.38); }
