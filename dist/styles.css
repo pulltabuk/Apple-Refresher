@@ -6711,22 +6711,6 @@ details.banner-slot[open] .banner-slot-toggle { transform: rotate(-135deg); marg
   .promo .promo-actions .promo-cta, .promo .promo-actions .promo-more { padding: 8px 6px; font-size: 13.5px; gap: 4px; }
 }
 
-/* A discontinued featured tile shows just when it was on sale: "Was on
-   sale", then the two dates one above the other ("Feb 2018 \2013" over
-   "Mar 2021"). Two short lines fit every tile and fill the space a big
-   number takes on the other tiles. */
-.card-featured-count-number--dates > span { display: block; white-space: nowrap; }
-@media (min-width: 701px) {
-  .hx-featured .hero-stack-cards .card--featured .card-featured-count.card-featured-count--discontinued { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 5px; }
-  .hx-featured .hero-stack-cards .card--featured .card-featured-count-number.card-featured-count-number--dates { font-size: 30px; line-height: 1.14; letter-spacing: -0.025em; }
-}
-@media (min-width: 961px) and (max-width: 1120px) {
-  .hx-featured .hero-stack-cards .card--featured .card-featured-count-number.card-featured-count-number--dates { font-size: 25px; }
-}
-@media (max-width: 700px) {
-  .hx-featured .hero-stack-cards .card--featured .card-featured-count-number.card-featured-count-number--dates { font-size: 14.5px; line-height: 15px; letter-spacing: -0.01em; white-space: normal; }
-}
-
 /* An album's story: the two ways to ask Claude, side by side. */
 .admin-ask-row { display: flex; flex-wrap: wrap; gap: 8px; }
 
@@ -6906,3 +6890,29 @@ em, i, cite, address, dfn, var { font-style: normal; }
 .badge--fresh, .prow-status--fresh { background: #dbeff5; color: #0d4455; }
 .badge--aging, .prow-status--aging { background: #b7d5ef; color: #0c2f52; }
 .badge--overdue, .prow-status--overdue { background: #16306b; color: #fff; }
+
+/* Home featured tiles: a dark blue bar across the top with the heading
+   in white (no status dot), and a darker line around the tile. */
+.hx-featured .hero-stack-cards .card--featured[class*="card--role-"] { --tile-pad: 18px; padding: 0; overflow: hidden; border-color: #8aa3b8; }
+.hx-featured .hero-stack-cards .card--featured[class*="card--role-"]:hover { border-color: #16446d; }
+.hx-featured .hero-stack-cards .card--featured[class*="card--role-"] .card-link { padding: 0 var(--tile-pad) var(--tile-pad); }
+.hx-featured .hero-stack-cards .card--featured .card-link > .card-featured-role { align-self: stretch; justify-self: stretch; margin: 0 calc(-1 * var(--tile-pad)); padding: 11px var(--tile-pad); background: linear-gradient(100deg, #1a4f7d 0%, #0f2c48 100%); color: #fff; }
+.hx-featured .card--featured .card-featured-role::before { display: none; }
+@media (max-width: 1120px) {
+  .hx-featured .hero-stack-cards .card--featured[class*="card--role-"] { --tile-pad: 16px; }
+}
+@media (max-width: 700px) {
+  .hx-featured .hero-stack-cards .card--featured[class*="card--role-"] { --tile-pad: 14px; }
+  .hx-featured .hero-stack-cards .card--featured[class*="card--role-"] .card-link { padding-bottom: 12px; }
+  .hx-featured .hero-stack-cards .card--featured .card-link > .card-featured-role { min-height: 0; padding: 9px var(--tile-pad); }
+  /* The passed-date label sits on the bar here, so it turns pale. */
+  .hx-featured .hero-stack-cards .card--featured .card-featured-past { border-color: #cfe2f2; background: #cfe2f2; color: #0c2f52; }
+}
+/* Four tiles across: a count of 10,000 days or more is set a little
+   smaller so it stays inside its tile. */
+@media (min-width: 961px) {
+  .hx-featured .hero-stack-cards .card--featured .card-featured-count-number.card-featured-count-number--long { font-size: 54px; }
+}
+@media (min-width: 961px) and (max-width: 1120px) {
+  .hx-featured .hero-stack-cards .card--featured .card-featured-count-number.card-featured-count-number--long { font-size: 46px; }
+}
