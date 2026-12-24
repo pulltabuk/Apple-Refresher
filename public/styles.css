@@ -3377,9 +3377,9 @@ a.countdown-done-badge:hover .countdown-done-go { transform: translateX(3px); }
 /* The last product of a family whose line has ended: a black "End of
    the line" pill on its timeline entry and in the family list, and a
    black tile on its page. */
-/* "End of the line" is the site's sunset orange: the last of its line,
-   and clear of the navy used everywhere else. */
-.tl-entry-type--end, .badge--end { background: #b84e0c; color: #fff; }
+/* "End of the line" is the dark yellow from the top of the sunset logo,
+   with navy writing: clear of the navy used everywhere else. */
+.tl-entry-type--end, .badge--end { background: #eba226; color: #102a43; }
 .league-status .badge--end { margin-left: 4px; }
 .key-fact.key-fact--end { background: #112232; border-color: #112232; }
 .key-fact--end .key-fact-label { color: rgba(255, 255, 255, 0.7); }
