@@ -1704,7 +1704,6 @@ label.admin-btn { cursor: pointer; color: #fff; }
 .generation-add-row { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
 .generation-add-row .admin-btn { align-self: flex-end; }
 .generation-name-text { font-size: 13px; color: var(--text-secondary); }
-.generation-name-text--auto { font-style: italic; }
 .generation-item-actions { margin-left: auto; display: flex; gap: 4px; flex-shrink: 0; }
 .generation-edit { font-size: 12px; border: none; background: transparent; color: var(--accent-dark); cursor: pointer; padding: 4px; font-weight: 600; }
 .generation-remove { margin-left: 0; }
@@ -6875,3 +6874,8 @@ details.banner-slot[open] .banner-slot-toggle { transform: rotate(-135deg); marg
   .site-nav a.site-nav-home, .site-nav-links > a:last-child { grid-column: 1 / -1; }
   .site-nav a[aria-current], .site-nav a.is-here { background: rgba(60, 16, 6, 0.5); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
 }
+
+/* No italics on the site: emphasis typed in an editor shows upright on
+   the page. The admin editors and their toolbar buttons still show it. */
+em, i, cite, address, dfn, var { font-style: normal; }
+[contenteditable] em, [contenteditable] i, button > i { font-style: italic; }
