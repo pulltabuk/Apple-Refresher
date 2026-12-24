@@ -13,6 +13,22 @@
 
   function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
 
+  // Pointer events arrived in Safari 13. On an older iPad or iPhone (iOS 12
+  // and earlier) the same handlers are fed from touch events instead, one
+  // call for each finger that changed.
+  var HAS_POINTER = !!window.PointerEvent;
+  var TOUCH_FOR = { pointerdown: 'touchstart', pointermove: 'touchmove', pointerup: 'touchend', pointercancel: 'touchcancel' };
+  function onPointer(el, type, handler) {
+    if (HAS_POINTER) { el.addEventListener(type, handler); return; }
+    el.addEventListener(TOUCH_FOR[type], function (e) {
+      var stop = function () { if (e.cancelable) e.preventDefault(); };
+      for (var i = 0; i < e.changedTouches.length; i++) {
+        var t = e.changedTouches[i];
+        handler({ type: type, pointerId: t.identifier, pointerType: 'touch', button: 0, clientX: t.clientX, clientY: t.clientY, timeStamp: e.timeStamp, target: e.target, cancelable: e.cancelable, preventDefault: stop });
+      }
+    }, { passive: false });
+  }
+
   var ARROW_PREV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 5 8 12 15 19"></polyline></svg>';
   var ARROW_NEXT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 5 16 12 9 19"></polyline></svg>';
   var CLOSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19"></line><line x1="19" y1="5" x2="5" y2="19"></line></svg>';
@@ -128,7 +144,7 @@
     var vp = this.viewport;
     var start = null;
 
-    vp.addEventListener('pointerdown', function (e) {
+    onPointer(vp, 'pointerdown', function (e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       self.pointers[e.pointerId] = e;
       if (Object.keys(self.pointers).length > 1) {
@@ -142,7 +158,7 @@
       start = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, lock: null, samples: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }] };
     });
 
-    vp.addEventListener('pointermove', function (e) {
+    onPointer(vp, 'pointermove', function (e) {
       if (self.pointers[e.pointerId]) self.pointers[e.pointerId] = e;
       if (!start || e.pointerId !== start.id) return;
       var dx = e.clientX - start.x;
@@ -193,8 +209,8 @@
         self.opts.onVerticalDrag(dy, true, vy);
       }
     }
-    vp.addEventListener('pointerup', end);
-    vp.addEventListener('pointercancel', function (e) {
+    onPointer(vp, 'pointerup', end);
+    onPointer(vp, 'pointercancel', function (e) {
       delete self.pointers[e.pointerId];
       if (start && e.pointerId === start.id) {
         start = null;
@@ -406,7 +422,7 @@
     // Pinch to zoom and one-finger pan while zoomed.
     var pinch = null;
     var pan = null;
-    viewport.addEventListener('pointerdown', function (e) {
+    onPointer(viewport, 'pointerdown', function (e) {
       var ids = Object.keys(slider.pointers);
       var f = current();
       if (ids.length === 2) {
@@ -419,7 +435,7 @@
         try { viewport.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       }
     });
-    viewport.addEventListener('pointermove', function (e) {
+    onPointer(viewport, 'pointermove', function (e) {
       var f = current();
       var ids = Object.keys(slider.pointers);
       if (pinch && ids.length === 2) {
@@ -453,8 +469,8 @@
         if (f.scale <= 1.01) resetZoom(f, true);
       }
     }
-    viewport.addEventListener('pointerup', endGesture);
-    viewport.addEventListener('pointercancel', endGesture);
+    onPointer(viewport, 'pointerup', endGesture);
+    onPointer(viewport, 'pointercancel', endGesture);
 
     // Scroll-wheel / trackpad pinch (ctrl+wheel) zoom on desktop.
     viewport.addEventListener('wheel', function (e) {
@@ -677,7 +693,10 @@
           var on = thumbs.children[index];
           if (on && thumbs.scrollWidth > thumbs.clientWidth) {
             var inStrip = thumbs.scrollLeft + on.getBoundingClientRect().left - thumbs.getBoundingClientRect().left;
-            thumbs.scrollTo({ left: Math.max(0, inStrip - (thumbs.clientWidth - on.offsetWidth) / 2), behavior: animate && !reduceMotion ? 'smooth' : 'auto' });
+            var to = Math.max(0, inStrip - (thumbs.clientWidth - on.offsetWidth) / 2);
+            // (Older Safari has no scrollTo on an element: set the position.)
+            if (thumbs.scrollTo) thumbs.scrollTo({ left: to, behavior: animate && !reduceMotion ? 'smooth' : 'auto' });
+            else thumbs.scrollLeft = to;
           }
         }
         if (counter) counter.textContent = (index + 1) + ' / ' + imgs.length;
