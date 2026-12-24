@@ -847,11 +847,6 @@ function keepAppleNames(escaped) {
   return String(escaped || '').replace(/\b(?:i(?:Phone|Pad|Mac|Pod|Book|Cloud|Tunes|Sight|Life|Work|Message|Movie|OS|PadOS)|(?:mac|watch|tv|vision)OS|eMac|eMate)\b/g, (m) => `<span class="tone-name">${m}</span>`);
 }
 
-// The small spaced-out label above a page's main heading.
-function pageEyebrow(text) {
-  return `<p class="page-eyebrow">${escapeHtml(text)}</p>`;
-}
-
 function pageHeading(pageContent, fallback) {
   const custom = pageContent && pageContent.heading && pageContent.heading.trim();
   return escapeHtml(custom || fallback);
@@ -977,7 +972,7 @@ function onDateLong(str) {
 // from the first product to a sun setting where the last one went. It
 // echoes the black half of a last product's Discontinued box (the same
 // sun and colours) without repeating it.
-const FAMILY_END_SUN = '<svg class="family-end-sun" viewBox="0 0 120 72" width="120" height="72" focusable="false"><defs><linearGradient id="fam-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7c653"/><stop offset="0.55" stop-color="#ee8130"/><stop offset="1" stop-color="#de4f3a"/></linearGradient><mask id="fam-sun-cut"><rect x="0" y="0" width="120" height="46" fill="#fff"/><rect x="0" y="22" width="120" height="1.6" fill="#000"/><rect x="0" y="28.5" width="120" height="2.4" fill="#000"/><rect x="0" y="35.5" width="120" height="3.4" fill="#000"/><rect x="0" y="43" width="120" height="3" fill="#000"/></mask></defs><circle cx="60" cy="46" r="36" fill="url(#fam-sun)" mask="url(#fam-sun-cut)"/><g fill="none" stroke-linecap="round" stroke-width="2.6"><path d="M32 54.3h56" stroke="#ee8130" opacity="0.9"/><path d="M43 61h34" stroke="#de4f3a" opacity="0.7"/><path d="M52 67.7h16" stroke="#de4f3a" opacity="0.45"/></g></svg>';
+const FAMILY_END_SUN = '<svg class="family-end-sun" viewBox="0 0 120 72" width="120" height="72" focusable="false"><defs><linearGradient id="fam-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5821f"/><stop offset="0.55" stop-color="#f5821f"/><stop offset="1" stop-color="#f5821f"/></linearGradient><mask id="fam-sun-cut"><rect x="0" y="0" width="120" height="46" fill="#fff"/><rect x="0" y="22" width="120" height="1.6" fill="#000"/><rect x="0" y="28.5" width="120" height="2.4" fill="#000"/><rect x="0" y="35.5" width="120" height="3.4" fill="#000"/><rect x="0" y="43" width="120" height="3" fill="#000"/></mask></defs><circle cx="60" cy="46" r="36" fill="url(#fam-sun)" mask="url(#fam-sun-cut)"/><g fill="none" stroke-linecap="round" stroke-width="2.6"><path d="M32 54.3h56" stroke="#f5821f" opacity="0.9"/><path d="M43 61h34" stroke="#f5821f" opacity="0.7"/><path d="M52 67.7h16" stroke="#f5821f" opacity="0.45"/></g></svg>';
 function familyEndBannerHtml(category, items) {
   const ending = familyEnding(items);
   if (!ending) return '';
@@ -1479,6 +1474,7 @@ ${noindex ? '<meta name="robots" content="noindex">' : '<meta name="robots" cont
   ],
 })}</script>
 ${extraJsonLd ? `<script type="application/ld+json">${JSON.stringify(extraJsonLd).replace(/</g, "\\u003c")}</script>` : ''}
+<link rel="preload" href="/eb-garamond-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/styles.css">
 <link rel="alternate" type="application/rss+xml" title="Apple Sunset — Recent Refreshes &amp; Discontinuations" href="/feed.xml">
 <link rel="icon" type="image/png" href="/favicon.png">
@@ -1923,7 +1919,6 @@ function galleryPhotoPage({ photo, prevPhoto, nextPhoto, siteUrl, supabaseUrl, s
 function galleryPage({ photos, pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
   const body = photos.length
     ? `
-${pageEyebrow('Photos / Stores and products')}
 <div class="page-header-row">
   <h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Gallery'))}</h1>
   <a class="admin-edit-link" data-admin-href="/admin/" data-admin-label="Admin" style="display:none;"></a>
@@ -1939,7 +1934,6 @@ ${pageIntroHtml(pageContent, siteUrl, 'intro')}
   ${photos.map(galleryPhotoCardHtml).join('\n')}
 </div>`
     : `
-${pageEyebrow('Photos / Stores and products')}
 <div class="page-header-row">
   <h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Gallery'))}</h1>
   <a class="admin-edit-link" data-admin-href="/admin/" data-admin-label="Admin" style="display:none;"></a>
@@ -2231,7 +2225,6 @@ function eventDetailPage({ event, productsBySlug, siteUrl, supabaseUrl, supabase
 
 function eventsPage({ events, productsBySlug, pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
   const body = `
-${pageEyebrow('Keynotes / Launches')}
 <div class="page-header-row">
   <h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Apple Events'))}</h1>
   <a class="admin-edit-link" data-admin-href="/admin/" data-admin-label="Admin" style="display:none;"></a>
@@ -2279,7 +2272,6 @@ function factsArchiveHtml(months, skip) {
 function factsPage({ facts, products, todayKey, history, months, pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
   const inner = FactsKit.factsPageHtml(facts, products, { todayKey, history, recentMonths: FACTS_RECENT_MONTHS });
   const body = `
-${pageEyebrow('Did you know? / Apple history')}
 <div class="page-header-row">
   <h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Facts'))}</h1>
   <a class="admin-edit-link" data-admin-href="/admin/" data-admin-label="Admin" style="display:none;"></a>
@@ -2528,7 +2520,7 @@ function countdownStopsHtml(items) {
 
 // tail: the later launches' lines, inside the same box (opts.stack). The
 // box then holds several links, so it isn't one itself: its name is.
-// The badge a countdown becomes when its moment comes ("🎉 Available
+// The badge a countdown becomes when its moment comes ("Available
 // now"): a link to the product (or event) when the tile around it isn't
 // already one. app.js builds the same (countdown(), data-done-href).
 // Where the launch-day badge ("Available now", "Pre-order now") of a
@@ -2554,9 +2546,9 @@ function oneCountdownHtml(item, tail) {
   // e.g. in a tab left open overnight; the next build drops the tile).
   const isEvent = /^\/events\//.test(item.href);
   const done = item.kind === 'preorder'
-    ? { kicker: 'Pre-orders open', text: '🛒 Pre-order now', date: `Pre-orders opened ${formatDate(item.date)}` }
+    ? { kicker: 'Pre-orders open', text: 'Pre-order now', date: `Pre-orders opened ${formatDate(item.date)}` }
     : item.product
-    ? { kicker: 'Out today', text: '🎉 Available now', date: `Released ${formatDate(item.date)}` }
+    ? { kicker: 'Out today', text: 'Available now', date: `Released ${formatDate(item.date)}` }
     : isEvent
     ? { kicker: 'Happening now', text: 'Live now', date: '' }
     : { kicker: 'Results day', text: 'Results are out', date: '' };
@@ -2663,7 +2655,6 @@ function weekdayDateText(date) {
   return date.slice(0, 4) === new Date().toISOString().slice(0, 4) ? text : `${text} ${date.slice(0, 4)}`;
 }
 
-const HX_DOT = '<span class="hx-dot" aria-hidden="true"></span>';
 
 // The next launch (or pre-orders, or a non-featured Apple Event): one
 // product by name with its icon, several as chips under their day. The
@@ -2676,9 +2667,9 @@ function heroLaunchSpotHtml(item) {
   const exactDay = datePrecision(item.date) === 'day';
   const target = item.time ? FactsKit.eventStartMs({ event_date: item.date, event_time: item.time }) : Date.parse(item.date + 'T07:00:00Z');
   const over = exactDay && target <= Date.now();
-  const done = isPreorder ? { kicker: 'Pre-orders open', text: '🛒 Pre-order now' }
+  const done = isPreorder ? { kicker: 'Pre-orders open', text: 'Pre-order now' }
     : isEvent ? { kicker: 'Happening now', text: 'Live now' }
-    : { kicker: 'Out today', text: '🎉 Available now' };
+    : { kicker: 'Out today', text: 'Available now' };
   const label = over ? done.kicker
     : isEvent ? 'Apple Event'
     : isPreorder ? (members.length > 1 ? 'Pre-orders open for' : 'Pre-orders open')
@@ -2702,7 +2693,7 @@ function heroLaunchSpotHtml(item) {
     : '';
   return `<div class="hx-spot hx-spot--${isEvent ? 'event' : 'launch'}${over ? ' countdown--done' : ''}${single ? ' hx-spot--single' : ''}"${exactDay ? ` data-countdown="${escapeHtml(item.date)}"${item.time ? ` data-countdown-time="${escapeHtml(item.time)}"` : ''} data-done-kicker="${escapeHtml(done.kicker)}" data-done-text="${escapeHtml(done.text)}" data-done-href="${groupDoneHref(members)}"` : ''}>
     <div class="hx-spot-main">
-      <p class="hx-eyebrow">${HX_DOT}<span class="countdown-label">${escapeHtml(label)}</span>${away ? `<span class="hx-eyebrow-in" data-days-until="${escapeHtml(item.date)}">${escapeHtml(away)}</span>` : ''}</p>
+      <p class="hx-eyebrow"><span class="countdown-label">${escapeHtml(label)}</span>${away ? `<span class="hx-eyebrow-in" data-days-until="${escapeHtml(item.date)}">${escapeHtml(away)}</span>` : ''}</p>
       <div class="hx-spot-head">${icon}<div>${title}${sub ? `<p class="hx-spot-sub">${sub}</p>` : ''}</div></div>
     </div>
     ${clock}
@@ -2720,7 +2711,7 @@ function heroEarningsSpotHtml(e) {
     e.call_time ? `call at ${escapeHtml(e.call_time)}` : ''].filter(Boolean).join(' &middot; ');
   return `<a class="hx-spot hx-spot--earnings" href="/earnings/">
     <div class="hx-spot-main">
-      <p class="hx-eyebrow">${HX_DOT}<span>Next earnings</span>${away ? `<span class="hx-eyebrow-in" data-days-until="${escapeHtml(e.report_date)}">${escapeHtml(away)}</span>` : ''}</p>
+      <p class="hx-eyebrow"><span>Next earnings</span>${away ? `<span class="hx-eyebrow-in" data-days-until="${escapeHtml(e.report_date)}">${escapeHtml(away)}</span>` : ''}</p>
       <div class="hx-spot-head"><div><h2 class="hx-spot-title">Apple ${earningsQuarter(e)} results</h2><p class="hx-spot-sub">${sub}</p></div></div>
     </div>
     ${hasClock ? `<div class="hx-clock" data-countdown-at="${at}" data-countdown-box role="timer" aria-label="Time until Apple's results">${FactsKit.eventClockUnits(at - Date.now())}</div>` : ''}
@@ -2804,7 +2795,6 @@ function earningsPage({ earnings, pageContent, siteUrl, supabaseUrl, supabaseAno
   <tbody>${past.filter((e) => e.fiscal_year === y).map(row).join('')}</tbody>
 </table></div>`).join('\n');
   const body = `
-${pageEyebrow('Quarterly results')}
 <div class="page-header-row">
   <h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Apple earnings'))}</h1>
   <a class="admin-edit-link" data-admin-href="/admin/" data-admin-label="Admin" style="display:none;"></a>
@@ -2873,7 +2863,7 @@ function siteStatsHtml(s) {
   if (!s || !s.total) return '';
   return `<nav class="live-tile" id="site-stats" aria-label="Apple Sunset at a glance">
     <span class="live-tile-sun" aria-hidden="true"></span>
-    <p class="live-tile-head"><span class="site-stats-dot" aria-hidden="true"></span>Live tracker</p>
+    <p class="live-tile-head">Live tracker</p>
     <a class="live-tile-total" href="/a-z/"><strong data-count>${s.total}</strong> <span>Apple products tracked</span></a>
     <div class="live-tile-pair">
       <a href="/products/"><strong data-count>${s.onSale}</strong> <span>on sale now</span></a>
@@ -2954,7 +2944,6 @@ function homePage({ heroItems, overdueItems, categoryLinks, totalCount, galleryP
 <section class="intro-hero">
   <div class="hx">
     <div class="hx-words">
-      ${pageEyebrow('Apple release dates / Refresh tracker')}
       <h1 class="intro-heading tone-h">${twoTone(pageHeading(pageContent, 'Apple Sunset'))}</h1>
       ${pageIntroHtml(pageContent, siteUrl, 'intro') || `<p class="intro-subtitle">Apple Sunset tracks how long it&rsquo;s been since every Apple product was last refreshed or discontinued.</p>
       <p class="intro-subtitle">See the latest refresh cycles, release timelines, and what&rsquo;s still current, all in one place.</p>`}
@@ -3004,7 +2993,7 @@ function searchBoxHtml(inputHtml, extraClass) {
 }
 
 // The dividing line on the A to Z page: a setting sun between two rules.
-const SUNSET_DIVIDER = `<div class="az-divider" aria-hidden="true"><span></span><svg viewBox="0 0 96 48" width="96" height="48"><defs><linearGradient id="az-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6a823"/><stop offset="0.55" stop-color="#dd5a14"/><stop offset="1" stop-color="#7a2a3c"/></linearGradient><clipPath id="az-horizon"><rect width="96" height="46"/></clipPath></defs><g clip-path="url(#az-horizon)"><circle cx="48" cy="46" r="38" fill="url(#az-sun)"/><g fill="#fff"><rect y="21" width="96" height="1.6"/><rect y="27.5" width="96" height="2.2"/><rect y="34" width="96" height="2.8"/><rect y="40.6" width="96" height="3.2"/></g></g></svg><span></span></div>`;
+const SUNSET_DIVIDER = `<div class="az-divider" aria-hidden="true"><span></span><svg viewBox="0 0 96 48" width="96" height="48"><defs><linearGradient id="az-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5821f"/><stop offset="0.55" stop-color="#f5821f"/><stop offset="1" stop-color="#f5821f"/></linearGradient><clipPath id="az-horizon"><rect width="96" height="46"/></clipPath></defs><g clip-path="url(#az-horizon)"><circle cx="48" cy="46" r="38" fill="url(#az-sun)"/><g fill="#fff"><rect y="21" width="96" height="1.6"/><rect y="27.5" width="96" height="2.2"/><rect y="34" width="96" height="2.8"/><rect y="40.6" width="96" height="3.2"/></g></g></svg><span></span></div>`;
 
 // Names in dictionary order, with the numbers in them read as numbers
 // (iPhone 4 before iPhone 11).
@@ -3029,7 +3018,6 @@ function azPage({ items, pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
     return `<li data-search="${escapeHtml([p.name, p.category, year].filter(Boolean).join(' '))}"><a href="/products/${p.slug}/"><span class="az-name">${escapeHtml(p.name)}${isOnSaleNow(p) ? '<span class="sr-only"> (on sale now)</span>' : ''}</span>${isOnSaleNow(p) ? '<span class="az-dot" title="On sale now"></span>' : p.discontinued ? '' : '<span class="az-soon">Soon</span>'}${year ? `<span class="az-year">${year}</span>` : ''}</a></li>`;
   };
   const body = `
-${pageEyebrow('The full index')}
 <h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Products A to Z'))}</h1>
 ${pageStandardLine(pageContent, '<p class="page-intro">Every category and every product on the site, on one page, in alphabetical order.</p>')}
 ${pageIntroHtml(pageContent, siteUrl, 'intro')}
@@ -3075,7 +3063,6 @@ ${pageIntroHtml(pageContent, siteUrl, 'footer')}`;
 // whatever has been typed in the search (app.js).
 function onSalePage({ items, pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
   const head = `
-${pageEyebrow('Available today')}
 <h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Currently on sale'))}</h1>`;
   const body = items.length
     ? `${head}
@@ -3113,7 +3100,6 @@ function discontinuedPage({ items, pageContent, siteUrl, supabaseUrl, supabaseAn
   const decadeCounts = decades.map((d) => items.filter((p) => p.discontinued_date && `${Math.floor(new Date(p.discontinued_date).getFullYear() / 10) * 10}s` === d).length);
   const body = items.length
     ? `
-${pageEyebrow('No longer on sale')}
 <h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Discontinued products'))}</h1>
 ${pageStandardLine(pageContent, `<p class="page-intro">The products Apple no longer sells, when they launched, when they went, and what took their place.</p>`)}
 ${pageIntroHtml(pageContent, siteUrl, 'intro')}
@@ -3128,7 +3114,6 @@ ${filterBar('decade', decades, null, decadeCounts, items.length)}
 </div>
 <div id="pagination" class="pagination"></div>`
     : `
-${pageEyebrow('No longer on sale')}
 <h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Discontinued products'))}</h1>
 <p class="page-intro">No discontinued products yet.</p>`;
   return shell({
@@ -3197,7 +3182,7 @@ function comingClockHtml(date, time, href) {
   const target = comingTargetMs(date, time);
   const days = Math.max(0, Math.floor((target - Date.now()) / 86400000));
   return target <= Date.now()
-    ? doneBadgeHtml('🎉 Available now', href)
+    ? doneBadgeHtml('Available now', href)
     : `<span class="countdown-unit"><span class="countdown-value">${days}</span> <span class="countdown-unit-label">${days === 1 ? 'day' : 'days'}</span></span>`;
 }
 
@@ -3219,7 +3204,7 @@ function comingPreorderHtml(product, date) {
 
 // What the clock turns into on the day (app.js, data-done-*).
 function comingDoneAttrs(date) {
-  return `data-done-kicker="Launch day" data-done-text="🎉 Available now" data-done-date="Released ${escapeHtml(formatDate(date))}"`;
+  return `data-done-kicker="Launch day" data-done-text="Available now" data-done-date="Released ${escapeHtml(formatDate(date))}"`;
 }
 
 // Sort for the Coming soon page. Soonest first is the default; app.js
@@ -3241,51 +3226,6 @@ function comingControlsHtml(groups) {
 </div>`;
 }
 
-// The picture for an empty Coming soon page: the sun going down over an
-// empty horizon, in the site's own sunset colours, as wide as the page.
-// Drawn here (an SVG, moved gently by styles.css) rather than a GIF, so
-// it is sharp on every screen, a few hundred bytes, and still when a
-// visitor asks for less motion. The scene is wide (1200 x 340) with the
-// sun in the middle: a laptop shows all of it, and a narrower screen
-// (tablet, phone) shows the middle of it at the same height, the sides
-// trimmed (preserveAspectRatio "slice"), so the sun is never squashed.
-function comingEmptyArtHtml() {
-  const HORIZON = 222;
-  const stripes = [[150, 4], [165, 5], [181, 6], [198, 8], [213, 10]];
-  const glints = [[234, 168], [249, 128], [265, 92], [282, 60], [300, 34]];
-  const stars = [[46, 44, 1.5], [128, 92, 1.1], [205, 30, 1.6], [286, 74, 1.2], [352, 38, 1.4], [418, 96, 1.1], [476, 26, 1.6], [545, 58, 1.2], [662, 34, 1.4], [731, 84, 1.1], [790, 22, 1.6], [858, 66, 1.2], [934, 40, 1.5], [1012, 96, 1.1], [1088, 30, 1.6], [1160, 72, 1.2]];
-  // Thin clouds catching the light, out to the sides.
-  const clouds = [[70, 148, 250, 6], [150, 163, 150, 5], [300, 132, 120, 4], [860, 138, 260, 6], [930, 154, 160, 5], [800, 168, 110, 4]];
-  const birds = (y) => `<g transform="translate(0 ${y})" fill="none" stroke="#2a1c30" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M0 0q4-5 8 0q4-5 8 0"/><path d="M24 12q3-4 6 0q3-4 6 0"/><path d="M-20 16q3-4 6 0q3-4 6 0"/></g>`;
-  return `<svg class="coming-empty-svg" viewBox="0 0 1200 340" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-  <defs>
-    <linearGradient id="ce-sky" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${HORIZON}"><stop offset="0" stop-color="#24162c"/><stop offset="0.45" stop-color="#5b2130"/><stop offset="0.78" stop-color="#b1451f"/><stop offset="1" stop-color="#f0922e"/></linearGradient>
-    <linearGradient id="ce-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#ff8a3d"/></linearGradient>
-    <linearGradient id="ce-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b1d3a"/><stop offset="1" stop-color="#170f1d"/></linearGradient>
-    <radialGradient id="ce-glow"><stop offset="0" stop-color="#ffc46b" stop-opacity="0.55"/><stop offset="1" stop-color="#ffc46b" stop-opacity="0"/></radialGradient>
-    <clipPath id="ce-above"><rect width="1200" height="${HORIZON}"/></clipPath>
-    <clipPath id="ce-disc"><circle cx="600" cy="190" r="96"/></clipPath>
-  </defs>
-  <rect width="1200" height="${HORIZON}" fill="url(#ce-sky)"/>
-  <g fill="#fff">${stars.map(([x, y, r]) => `<circle class="ce-star" cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g>
-  <g clip-path="url(#ce-above)">
-    <ellipse cx="600" cy="205" rx="430" ry="200" fill="url(#ce-glow)"/>
-    <g fill="#ffb36b" opacity="0.26">${clouds.map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}"/>`).join('')}</g>
-    <g class="ce-sun">
-      <circle cx="600" cy="190" r="96" fill="url(#ce-sun)"/>
-      <g clip-path="url(#ce-disc)" fill="url(#ce-sky)">${stripes.map(([y, h]) => `<rect x="490" y="${y}" width="220" height="${h}"/>`).join('')}</g>
-    </g>
-    <g class="ce-birds">${birds(118)}</g>
-    <g class="ce-birds ce-birds--two">${birds(88)}</g>
-  </g>
-  <rect y="${HORIZON}" width="1200" height="${340 - HORIZON}" fill="url(#ce-sea)"/>
-  <rect y="${HORIZON - 0.5}" width="1200" height="1" fill="#ffd9a0" opacity="0.55"/>
-  <g fill="#ff9d47">${glints.map(([y, w]) => `<rect class="ce-glint" x="${600 - w / 2}" y="${y}" width="${w}" height="5" rx="2.5"/>`).join('')}</g>
-</svg>`;
-}
-
-// Products released in the last 30 days (not discontinued), newest
-// first: the "Just launched" row on an empty Coming soon page.
 function justLaunchedProducts(products, today) {
   const day = today || new Date().toISOString().slice(0, 10);
   const since = new Date(Date.parse(day + 'T12:00:00Z') - 30 * 86400000).toISOString().slice(0, 10);
@@ -3322,11 +3262,9 @@ function comingSoonPage({ products, pageContent, siteUrl, supabaseUrl, supabaseA
     </a>`;
     };
     body = `
-${pageEyebrow('Launches / Release dates')}
 <h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Coming soon'))}</h1>
 ${pageIntroHtml(pageContent, siteUrl, 'intro')}
 <section class="coming-empty" aria-labelledby="coming-empty-title">
-  <div class="coming-empty-art">${comingEmptyArtHtml()}</div>
   <div class="coming-empty-copy">
     <h2 class="coming-empty-title tone-h" id="coming-empty-title">${twoTone('Nothing on the horizon just yet')}</h2>
     <p class="coming-empty-text">No Apple product has a release date at the moment. When Apple announces one, it shows here with a countdown to the day it reaches shops.</p>
@@ -3414,7 +3352,6 @@ ${pageIntroHtml(pageContent, siteUrl, 'footer')}`;
     order = 0;
     const flatHtml = groups.flatMap((g) => g.products.map((p) => tileHtml(p, g, true))).join('\n  ');
     body = `
-${pageEyebrow('Launches / Release dates')}
 <h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Coming soon'))}</h1>
 ${pageStandardLine(pageContent, '<p class="page-intro">Every Apple product with a release date still to come, soonest first, counting down to the day it reaches shops.</p>')}
 ${pageIntroHtml(pageContent, siteUrl, 'intro')}
@@ -3519,7 +3456,6 @@ function nextExpectedPage({ groups, pageContent, siteUrl, supabaseUrl, supabaseA
   const rows = groups.filter((g) => g.items.some((i) => !i.product.discontinued)).map(categoryRowHtml)
     .sort((a, b) => (a.nextAt === '' ? Infinity : a.nextAt) - (b.nextAt === '' ? Infinity : b.nextAt) || a.category.localeCompare(b.category));
   const body = `
-${pageEyebrow('What to wait for')}
 <h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Next expected'))}</h1>
 ${pageStandardLine(pageContent, `<p class="page-intro">When each Apple product line is next due an update, soonest first. These are our estimates from past releases, not dates from Apple.</p>`)}
 ${pageIntroHtml(pageContent, siteUrl, 'intro')}
@@ -3771,24 +3707,8 @@ function jumpPillHtml(href) {
 
 // Each key fact tile has a small icon: what kind of fact it is at a
 // glance. Keep in step with KEY_FACT_ICONS_JS in public/app.js.
-const KEY_FACT_ICONS = {
-  announced: '<path d="M3.5 10v4h3l9 5V5l-9 5h-3z"/><path d="M18.5 9.2a3.2 3.2 0 0 1 0 5.6"/><path d="M7.5 14.5 9 19.5h2.6l-1.3-4.3"/>',
-  preorder: '<circle cx="9.5" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/><path d="M3 4.5h2.2l2.3 10.6a1.5 1.5 0 0 0 1.5 1.2h7.7a1.5 1.5 0 0 0 1.5-1.1L20 8.5H6"/>',
-  release: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="m9 15 2 2 4-4"/>',
-  price: '<path d="M20.4 13.4 13.4 20.4a2 2 0 0 1-2.8 0L3.5 13.3V3.5h9.8l7.1 7.1a2 2 0 0 1 0 2.8z"/><circle cx="8" cy="8" r="1.5"/>',
-  first: '<path d="M12 3.5l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2z"/><path d="M19 16.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>',
-  cycle: '<path d="M19.5 12a7.5 7.5 0 0 1-13.4 4.6"/><path d="M4.5 12a7.5 7.5 0 0 1 13.4-4.6"/><path d="M18.2 3.5v4.2H14"/><path d="M5.8 20.5v-4.2H10"/>',
-  expected: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
-  discontinued: '<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9"/><path d="M10 13h4"/>',
-  lifespan: '<path d="M6.5 3.5h11M6.5 20.5h11"/><path d="M7.5 3.5c0 5 4.5 6 4.5 8.5s-4.5 3.5-4.5 8.5"/><path d="M16.5 3.5c0 5-4.5 6-4.5 8.5s4.5 3.5 4.5 8.5"/>',
-  count: '<path d="M12 3.5 3.5 8l8.5 4.5L20.5 8 12 3.5z"/><path d="m3.5 12 8.5 4.5 8.5-4.5"/><path d="m3.5 16 8.5 4.5 8.5-4.5"/>',
-  end: '<path d="M5.5 21V4"/><path d="M5.5 4.5h11l-2.2 4 2.2 4h-11"/>'
-};
-function keyFactIcon(icon) {
-  return KEY_FACT_ICONS[icon] ? `<span class="key-fact-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${KEY_FACT_ICONS[icon]}</svg></span>` : '';
-}
 function keyFact(label, value, icon) {
-  return value ? `<div class="key-fact"><div class="key-fact-body">${keyFactIcon(icon)}<div class="key-fact-text"><p class="key-fact-label">${label}</p><p class="key-fact-value">${value}</p></div></div></div>` : '';
+  return value ? `<div class="key-fact"><div class="key-fact-body"><div class="key-fact-text"><p class="key-fact-label">${label}</p><p class="key-fact-value">${value}</p></div></div></div>` : '';
 }
 
 // apple.com/uk/x/ and apple.com/x/ are the same page, as are
@@ -3825,10 +3745,10 @@ function appleLinkHtml(product, field, linkText, goneText, productsBySlug) {
 // the same places; one with nothing to show says so in grey rather than
 // disappearing. A long value (a sentence on why it went, a video's
 // label) drops under its label. Must match detailRowJS() in public/app.js.
-// icon: which small drawing leads the line (SeoKit.detailIcon).
+// icon: the line's name, for styling.
 function detailRow(label, valueHtml, noneText, icon) {
   const long = valueHtml && (/video-label/.test(valueHtml) || (!/<a /.test(valueHtml) && String(valueHtml).replace(/<[^>]*>/g, '').length > 60));
-  return `<div class="detail-row${valueHtml ? '' : ' is-empty'}${long ? ' detail-row--stack' : ''}${icon ? ` detail-row--${icon}` : ''}">${SeoKit.detailIcon(icon)}<dt>${label}</dt><dd>${valueHtml || `<span class="detail-none">${noneText}</span>`}</dd></div>`;
+  return `<div class="detail-row${valueHtml ? '' : ' is-empty'}${long ? ' detail-row--stack' : ''}${icon ? ` detail-row--${icon}` : ''}"><dt>${label}</dt><dd>${valueHtml || `<span class="detail-none">${noneText}</span>`}</dd></div>`;
 }
 // "Obsolete (Apple no longer services it)" as a value with its note on
 // a smaller line under it, so a long value never wraps mid-phrase.
@@ -3837,16 +3757,11 @@ function detailNote(text) {
   const m = /^(.*?)\s*\((.+)\)$/.exec(String(text || ''));
   return m ? `${m[1]}<span class="detail-sub">${m[2].charAt(0).toUpperCase()}${m[2].slice(1)}</span>` : String(text || '');
 }
-const DETAIL_ICONS = {
-  about: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.2"/></svg>',
-  line: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 8h14"/><path d="M14 4l4 4-4 4"/><path d="M20 16H6"/><path d="M10 12l-4 4 4 4"/></svg>',
-  links: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg>',
-};
 // The card's lines as a <dl>, or (the Before and after card) whatever
 // HTML it is given. Must match detailCardJS() in public/app.js.
 function detailCard(icon, title, rows) {
   const inner = Array.isArray(rows) ? `<dl class="detail-list detail-list--${icon}">${rows.filter(Boolean).join('')}</dl>` : rows;
-  return `<section class="detail-card detail-card--${icon}"><h2 class="detail-card-title"><span class="detail-card-icon" aria-hidden="true">${DETAIL_ICONS[icon]}</span>${title}</h2>${inner}</section>`;
+  return `<section class="detail-card detail-card--${icon}"><h2 class="detail-card-title">${title}</h2>${inner}</section>`;
 }
 
 function heroCycle(product, status, sortedDates, allProducts) {
@@ -3888,7 +3803,7 @@ function lineYears(product, allProducts) {
 // with the setting sun as its emblem (the sun going down on the line),
 // who it was the last of, and the years the line ran. Must match
 // endOfLineHalfHtmlJS() in public/app.js.
-const END_LINE_EMBLEM = '<svg viewBox="0 0 64 64" width="64" height="64" focusable="false"><defs><linearGradient id="eol-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7c653"/><stop offset="0.5" stop-color="#ee8130"/><stop offset="1" stop-color="#de4f3a"/></linearGradient></defs><circle cx="32" cy="27" r="24" fill="url(#eol-sun)"/><g fill="#1d1b19"><rect x="4" y="25" width="56" height="1.8"/><rect x="4" y="31" width="56" height="2.8"/><rect x="4" y="37.5" width="56" height="3.8"/><rect x="4" y="44.5" width="56" height="8"/></g><g fill="none" stroke-linecap="round" stroke-width="2.4"><path d="M6 50h52" stroke="#ee8130"/><path d="M17 56h30" stroke="#de4f3a" opacity="0.75"/><path d="M26 61.5h12" stroke="#de4f3a" opacity="0.45"/></g></svg>';
+const END_LINE_EMBLEM = '<svg viewBox="0 0 64 64" width="64" height="64" focusable="false"><defs><linearGradient id="eol-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5821f"/><stop offset="0.5" stop-color="#f5821f"/><stop offset="1" stop-color="#f5821f"/></linearGradient></defs><circle cx="32" cy="27" r="24" fill="url(#eol-sun)"/><g fill="#1d1b19"><rect x="4" y="25" width="56" height="1.8"/><rect x="4" y="31" width="56" height="2.8"/><rect x="4" y="37.5" width="56" height="3.8"/><rect x="4" y="44.5" width="56" height="8"/></g><g fill="none" stroke-linecap="round" stroke-width="2.4"><path d="M6 50h52" stroke="#f5821f"/><path d="M17 56h30" stroke="#f5821f" opacity="0.75"/><path d="M26 61.5h12" stroke="#f5821f" opacity="0.45"/></g></svg>';
 function endOfLineHalfHtml(product, allProducts) {
   const family = escapeHtml(product.category || '');
   const years = lineYears(product, allProducts);
@@ -4115,13 +4030,13 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
   }));
   const todayIso = new Date().toISOString().slice(0, 10);
   const lineStop = (linked, raw) => linked
-    ? { href: `/products/${linked.slug}/`, name: escapeHtml(linked.name), icon: productIcon(linked, 48), note: SeoKit.stopDate(linked.original_launch_date || launchDate(linked), todayIso) }
+    ? { href: `/products/${linked.slug}/`, name: escapeHtml(linked.name), note: SeoKit.stopDate(linked.original_launch_date || launchDate(linked), todayIso) }
     : { name: readableSlugFallback(raw), icon: categoryIcon(product.category, 48) };
   const lineage = SeoKit.lineageHtml({
     before: predecessor || (product.previous_model && product.previous_model !== '__new__')
       ? lineStop(predecessor, product.previous_model)
       : sortedDates.length && releaseType(product) === 'First of the line' ? { mark: 'first', name: 'None: first of the line' } : { mark: 'unknown', name: 'Not recorded' },
-    now: { name: escapeHtml(product.name), icon: productIcon(product, 48), note: SeoKit.stopDate(launch, todayIso) },
+    now: { name: escapeHtml(product.name), note: SeoKit.stopDate(launch, todayIso) },
     after: successor || product.replaced_by
       ? lineStop(successor, product.replaced_by)
       : endOfLine ? { mark: 'end', name: 'Nothing: end of the line' } : product.discontinued ? { mark: 'unknown', name: 'Not recorded' } : seo.nextStop ? { mark: 'next', name: escapeHtml(seo.nextStop.name), note: escapeHtml(seo.nextStop.note) } : { mark: 'current', name: isOnSaleNow(product) ? 'Still current' : 'Nothing newer' },
@@ -4172,7 +4087,6 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
       <div class="product-header">
         <div>
           <div class="product-title-row" data-category="${escapeHtml(product.category || '')}">
-            <span class="product-title-icon">${productIcon(product, 40)}</span>
             ${seo.h1Html}
           </div>
         </div>
@@ -4352,8 +4266,8 @@ function aboutGuideHtml(c) {
     <dd>How long it has been since Apple last released a new version of a product, counted from its most recent release date.</dd>
     <dt>The usual wait</dt>
     <dd>The average gap between a product&rsquo;s past releases, shown once it has at least two. &ldquo;1.2&times; the usual wait&rdquo; means this wait is already 20% longer than its average.</dd>
-    <dt>The colours</dt>
-    <dd>Each product is measured against its own usual wait, not a fixed number of days: <span class="badge badge--fresh">green</span> for under half of it, <span class="badge badge--aging">amber</span> from half to the full wait, and <span class="badge badge--overdue">red</span> once it has gone past it. A product with only one release so far is measured against a typical gap for its family.</dd>
+    <dt>The status</dt>
+    <dd>Each product is measured against its own usual wait, not a fixed number of days: <b>Recently updated</b> for under half of it, <b>Getting on</b> from half to the full wait, and <b>Overdue</b> once it has gone past it. A product with only one release so far is measured against a typical gap for its family.</dd>
     <dt>Release history</dt>
     <dd>Every recorded release of a product and its family, on a timeline on each product and family page.</dd>
     <dt>Discontinued</dt>
@@ -4373,7 +4287,6 @@ function aboutPage({ content, counts, siteUrl, supabaseUrl, supabaseAnonKey }) {
 
   const body = `
 <article class="about-page">
-  ${pageEyebrow('About the site')}
   <h1 class="tone-h">${twoTone(escapeHtml(content.heading || 'About Apple Sunset'))}</h1>
   ${content.image_url ? `<div class="about-image">${cdnImgHtml(content.image_url, 1200, ' alt=""')}</div>` : ''}
   <div class="about-body">${paragraphs}</div>
@@ -5315,7 +5228,7 @@ function uploadPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Apple Sunset: Upload</title>
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#c2540c">
+<meta name="theme-color" content="#111111">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Upload">

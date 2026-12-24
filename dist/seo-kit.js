@@ -257,43 +257,30 @@
   ARC.cy = ARC.top + ARC.r;
   ARC.half = Math.asin(((ARC.x1 - ARC.x0) / 2) / ARC.r) * 180 / Math.PI;
   const r1 = (n) => Math.round(n * 10) / 10;
-  const SKIES = {
-    dawn: ['#fff4de', '#fddcaa', '#f8b071'],
-    morning: ['#cfe7f8', '#e6f1f2', '#fdebd2'],
-    day: ['#bfdff7', '#dfeef6', '#fdf2dd'],
-    afternoon: ['#fdeec6', '#fbd69c', '#f6b473'],
-    dusk: ['#f6b26b', '#ee8a4f', '#d9573f'],
-    late: ['#2a2350', '#7a2f5c', '#d2532f'],
-    predawn: ['#16213f', '#4a2f63', '#e0763a'],
-    night: ['#0f1830', '#1a2146', '#33295a'],
-    sunset: ['#ffe6b0', '#f9b267', '#e4673f'],
-    relay: null,
-  };
-  function skyDefs(id, sky) {
-    const c = SKIES[sky] || SKIES.day;
-    const grad = sky === 'relay'
-      ? '<linearGradient id="' + id + '-sky" x1="0" y1="0" x2="1" y2="0">' + RELAY_STOPS.map((st) => '<stop offset="' + st[0] + '" stop-color="' + st[1] + '"/>').join('') + '</linearGradient>'
-      : '<linearGradient id="' + id + '-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + c[0] + '"/><stop offset="0.55" stop-color="' + c[1] + '"/><stop offset="0.8" stop-color="' + c[2] + '"/></linearGradient>';
-    return '<defs>' + grad +
-      '<linearGradient id="' + id + '-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd869"/><stop offset="0.55" stop-color="#f68b2c"/><stop offset="1" stop-color="#e14f3a"/></linearGradient>' +
-      '<radialGradient id="' + id + '-glow"><stop offset="0" stop-color="#ffe08a" stop-opacity="0.85"/><stop offset="0.45" stop-color="#ffc869" stop-opacity="0.3"/><stop offset="1" stop-color="#ffc869" stop-opacity="0"/></radialGradient>' +
-      '<mask id="' + id + '-cut" maskUnits="userSpaceOnUse" x="-22" y="-22" width="44" height="44"><rect x="-22" y="-22" width="44" height="44" fill="#fff"/><rect x="-22" y="4" width="44" height="1.5"/><rect x="-22" y="8.6" width="44" height="2.3"/><rect x="-22" y="13.8" width="44" height="3.2"/></mask>' +
+  // Flat colour, as if printed: paper by day, ink by night. The only
+  // colour in a drawing is the sun, in the orange of the logo.
+  const PAPER = '#f2f2f2';
+  const INK = '#111';
+  const SUN = '#f5821f';
+  const NIGHT_SKIES = { late: 1, predawn: 1, night: 1, relay: 1 };
+  function skyPaint(sky) { return NIGHT_SKIES[sky] ? INK : PAPER; }
+  function skyDefs(id) {
+    return '<defs><mask id="' + id + '-cut" maskUnits="userSpaceOnUse" x="-22" y="-22" width="44" height="44"><rect x="-22" y="-22" width="44" height="44" fill="#fff"/><rect x="-22" y="4" width="44" height="1.5"/><rect x="-22" y="8.6" width="44" height="2.3"/><rect x="-22" y="13.8" width="44" height="3.2"/></mask>' +
       '<clipPath id="' + id + '-above"><rect x="0" y="0" width="' + SKY_W + '" height="' + HORIZON + '"/></clipPath></defs>';
   }
   // The site's own sun: the striped one from the logo.
-  function sunSvg(id, r, glow) {
+  function sunSvg(id, r) {
     const k = r1(r / 20 * 100) / 100;
-    return (glow ? '<circle class="qs-glow" r="' + glow + '" fill="url(#' + id + '-glow)"/>' : '') +
-      '<g transform="scale(' + k + ')"><circle r="20" fill="url(#' + id + '-sun)" mask="url(#' + id + '-cut)"/></g>';
+    return '<g transform="scale(' + k + ')"><circle r="20" fill="' + SUN + '" mask="url(#' + id + '-cut)"/></g>';
   }
-  function skyBack(id) {
-    return '<rect width="' + SKY_W + '" height="' + SKY_H + '" fill="url(#' + id + '-sky)"/>';
+  function skyBack(sky) {
+    return '<rect width="' + SKY_W + '" height="' + SKY_H + '" fill="' + skyPaint(sky) + '"/>';
   }
   // The land under the sky, with the sun's light lying on it.
   function ground(sunX, lit) {
     const x = r1(sunX);
-    return '<rect y="' + HORIZON + '" width="' + SKY_W + '" height="' + (SKY_H - HORIZON) + '" fill="#14213d"/>' +
-      (lit === false || sunX == null ? '' : '<g class="qs-light" fill="#f68b2c"><rect x="' + (x - 17) + '" y="' + (HORIZON + 4) + '" width="34" height="2" rx="1" opacity="0.9"/><rect x="' + (x - 11) + '" y="' + (HORIZON + 9.5) + '" width="22" height="2" rx="1" opacity="0.6"/><rect x="' + (x - 6) + '" y="' + (HORIZON + 15) + '" width="12" height="2" rx="1" opacity="0.35"/></g>');
+    return '<rect y="' + HORIZON + '" width="' + SKY_W + '" height="' + (SKY_H - HORIZON) + '" fill="' + INK + '"/>' +
+      (lit === false || sunX == null ? '' : '<g class="qs-light" fill="' + SUN + '"><rect x="' + (x - 17) + '" y="' + (HORIZON + 4) + '" width="34" height="2" rx="1" opacity="0.9"/><rect x="' + (x - 11) + '" y="' + (HORIZON + 9.5) + '" width="22" height="2" rx="1" opacity="0.6"/><rect x="' + (x - 6) + '" y="' + (HORIZON + 15) + '" width="12" height="2" rx="1" opacity="0.35"/></g>');
   }
   function starField(rand, count, maxY, opacity) {
     let out = '<g class="qs-stars" fill="#fff">';
@@ -314,12 +301,6 @@
     if (scene.type === 'cycle') return 'sunset';
     return scene.type === 'relay' ? 'relay' : 'day';
   }
-  const RELAY_STOPS = [['0', '#e0683d'], ['0.3', '#5b2c5e'], ['0.5', '#17203f'], ['0.72', '#5a3566'], ['1', '#f9b877']];
-  function skyPaint(sky) {
-    return sky === 'relay'
-      ? 'linear-gradient(90deg,' + RELAY_STOPS.map((st) => st[1] + ' ' + Number(st[0]) * 100 + '%').join(',') + ')'
-      : (SKIES[sky] || SKIES.day)[0];
-  }
   function arcPoint(t) {
     const a = (-ARC.half + 2 * ARC.half * t) * Math.PI / 180;
     return { x: SKY_W / 2 + ARC.r * Math.sin(a), y: ARC.cy - ARC.r * Math.cos(a), deg: -ARC.half + 2 * ARC.half * t };
@@ -333,56 +314,55 @@
     const over = scene.t > 1;
     const t = Math.max(0.03, Math.min(over ? 1.03 : 0.985, Number(scene.t) || 0));
     const sky = skyName(scene);
-    const dark = sky === 'late' || sky === 'night';
+    const dark = !!NIGHT_SKIES[sky];
     const pt = arcPoint(t);
-    const line = dark ? '#ffffff' : '#14213d';
-    return skyDefs(id, sky) + skyBack(id) +
+    const line = dark ? '#fff' : INK;
+    return skyDefs(id) + skyBack(sky) +
       (dark ? starField(seeded(scene.seed), 26, 56, 0.8) : '') +
       '<path d="' + ARC_PATH + '" fill="none" stroke="' + line + '" stroke-opacity="' + (dark ? 0.4 : 0.28) + '" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="' + (scene.open ? '1.5 7' : '5 6') + '"/>' +
-      (scene.open ? '' : '<path class="qs-travelled" d="' + ARC_PATH + '" pathLength="100" fill="none" stroke="#f0792c" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="' + r1(Math.min(t, 1) * 100) + ' 200" style="--len:' + r1(Math.min(t, 1) * 100) + '"/>') +
-      '<g clip-path="url(#' + id + '-above)"><g class="qs-orbit" style="--a:' + r1(pt.deg) + 'deg;--from:' + r1(-ARC.half - 4) + 'deg;transform-origin:' + SKY_W / 2 + 'px ' + r1(ARC.cy) + 'px"><g class="qs-upright" style="transform-origin:' + SKY_W / 2 + 'px ' + ARC.top + 'px"><g transform="translate(' + SKY_W / 2 + ' ' + ARC.top + ')">' + sunSvg(id, 15, 44) + '</g></g></g></g>' +
+      (scene.open ? '' : '<path class="qs-travelled" d="' + ARC_PATH + '" pathLength="100" fill="none" stroke="' + SUN + '" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="' + r1(Math.min(t, 1) * 100) + ' 200" style="--len:' + r1(Math.min(t, 1) * 100) + '"/>') +
+      '<g clip-path="url(#' + id + '-above)"><g class="qs-orbit" style="--a:' + r1(pt.deg) + 'deg;--from:' + r1(-ARC.half - 4) + 'deg;transform-origin:' + SKY_W / 2 + 'px ' + r1(ARC.cy) + 'px"><g class="qs-upright" style="transform-origin:' + SKY_W / 2 + 'px ' + ARC.top + 'px"><g transform="translate(' + SKY_W / 2 + ' ' + ARC.top + ')">' + sunSvg(id, 15) + '</g></g></g></g>' +
       ground(pt.x) +
-      '<circle cx="' + ARC.x0 + '" cy="' + HORIZON + '" r="3.4" fill="#fff" stroke="#14213d" stroke-width="1.6"/>' +
-      '<circle cx="' + ARC.x1 + '" cy="' + HORIZON + '" r="3.4" fill="' + (scene.open ? '#14213d' : '#fff') + '" stroke="' + (scene.open ? '#8791ab' : '#14213d') + '" stroke-width="1.6"' + (scene.open ? ' stroke-dasharray="2 2"' : '') + '/>';
+      '<circle cx="' + ARC.x0 + '" cy="' + HORIZON + '" r="3.4" fill="#fff" stroke="' + INK + '" stroke-width="1.6"/>' +
+      '<circle cx="' + ARC.x1 + '" cy="' + HORIZON + '" r="3.4" fill="' + (scene.open ? INK : '#fff') + '" stroke="' + (scene.open ? '#8c8c8c' : INK) + '" stroke-width="1.6"' + (scene.open ? ' stroke-dasharray="2 2"' : '') + '/>';
   }
   // A release: the sun coming up.
   function dawnScene(id, scene) {
     const x = 366;
-    return skyDefs(id, scene.sky || 'dawn') + skyBack(id) +
+    return skyDefs(id) + skyBack(scene.sky || 'dawn') +
       (scene.sky === 'predawn' ? starField(seeded(scene.seed), 22, 50, 0.7) : '') +
-      '<g fill="#fff" opacity="' + (scene.sky === 'predawn' ? 0.1 : 0.55) + '"><rect x="52" y="34" width="92" height="7" rx="3.5"/><rect x="84" y="46" width="60" height="5" rx="2.5"/><rect x="214" y="22" width="64" height="6" rx="3"/></g>' +
-      '<g clip-path="url(#' + id + '-above)"><g class="qs-rise" style="--drop:' + (scene.below ? 0 : 30) + 'px"><g transform="translate(' + x + ' ' + (scene.below ? HORIZON + 26 : HORIZON) + ')">' + sunSvg(id, 34, scene.below ? 96 : 84) + '</g></g></g>' +
+      '<g fill="#fff" opacity="' + (scene.sky === 'predawn' ? 0.12 : 1) + '"><rect x="52" y="34" width="92" height="7" rx="3.5"/><rect x="84" y="46" width="60" height="5" rx="2.5"/><rect x="214" y="22" width="64" height="6" rx="3"/></g>' +
+      '<g clip-path="url(#' + id + '-above)"><g class="qs-rise" style="--drop:' + (scene.below ? 0 : 30) + 'px"><g transform="translate(' + x + ' ' + (scene.below ? HORIZON + 26 : HORIZON) + ')">' + sunSvg(id, 34) + '</g></g></g>' +
       ground(x, !scene.below);
   }
   // A line that has ended: the sun gone, the sky left behind.
   function nightScene(id, scene) {
     const rand = seeded(scene.seed);
     const x = scene.moon ? 372 : 392;
-    return skyDefs(id, scene.set ? 'late' : 'night') + skyBack(id) + starField(rand, 34, 70, 1) +
-      (scene.moon ? '<g transform="translate(' + x + ' 38)"><circle r="15" fill="#f4e8c8"/><circle cx="6.5" cy="-4" r="13" fill="#141d3d"/></g>' : '') +
-      (scene.set ? '<g clip-path="url(#' + id + '-above)"><g transform="translate(' + x + ' ' + (HORIZON + 8) + ')">' + sunSvg(id, 26, 78) + '</g></g>' : '') +
+    return skyDefs(id) + skyBack('night') + starField(rand, 34, 70, 1) +
+      (scene.moon ? '<g transform="translate(' + x + ' 38)"><circle r="15" fill="#fff"/><circle cx="6.5" cy="-4" r="13" fill="' + INK + '"/></g>' : '') +
+      (scene.set ? '<g clip-path="url(#' + id + '-above)"><g transform="translate(' + x + ' ' + (HORIZON + 8) + ')">' + sunSvg(id, 26) + '</g></g>' : '') +
       ground(scene.set ? x : null);
   }
   // One sun going down as the next comes up: a product and its successor.
   function relayScene(id) {
-    return skyDefs(id, 'relay') + skyBack(id) + starField(seeded('relay'), 16, 44, 0.75) +
+    return skyDefs(id) + skyBack('relay') + starField(seeded('relay'), 16, 44, 0.75) +
       '<path d="M112 62 Q240 2 368 62" fill="none" stroke="#fff" stroke-opacity="0.5" stroke-width="1.6" stroke-dasharray="2 6" stroke-linecap="round"/>' +
       '<path d="M360 51 l9 11 -14 1" fill="none" stroke="#fff" stroke-opacity="0.75" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>' +
-      '<g clip-path="url(#' + id + '-above)"><g transform="translate(96 ' + (HORIZON + 9) + ')">' + sunSvg(id, 25, 70) + '</g>' +
-      '<g class="qs-rise" style="--drop:22px"><g transform="translate(384 ' + (HORIZON - 3) + ')">' + sunSvg(id, 25, 76) + '</g></g></g>' +
+      '<g clip-path="url(#' + id + '-above)"><g transform="translate(96 ' + (HORIZON + 9) + ')">' + sunSvg(id, 25) + '</g>' +
+      '<g class="qs-rise" style="--drop:22px"><g transform="translate(384 ' + (HORIZON - 3) + ')">' + sunSvg(id, 25) + '</g></g></g>' +
       ground(384);
   }
   // Midday: everything on record, in full light.
   function noonScene(id) {
-    return skyDefs(id, 'day') + skyBack(id) +
-      '<g fill="#fff" opacity="0.8"><rect x="60" y="30" width="98" height="8" rx="4"/><rect x="92" y="43" width="66" height="6" rx="3"/><rect x="330" y="52" width="82" height="7" rx="3.5"/><rect x="352" y="64" width="50" height="5" rx="2.5"/></g>' +
-      '<g transform="translate(240 34)">' + sunSvg(id, 17, 50) + '</g>' + ground(240);
+    return skyDefs(id) + skyBack('day') +
+      '<g fill="#fff"><rect x="60" y="30" width="98" height="8" rx="4"/><rect x="92" y="43" width="66" height="6" rx="3"/><rect x="330" y="52" width="82" height="7" rx="3.5"/><rect x="352" y="64" width="50" height="5" rx="2.5"/></g>' +
+      '<g transform="translate(240 34)">' + sunSvg(id, 17) + '</g>' + ground(240);
   }
   // The refresh cycle, as a cycle: someone riding into the sunset, with
   // a flag at the roadside for each release they have passed. The rider
   // is at the latest one. app.js sets them riding in from the first,
   // the wheels turning exactly as far as the road needs.
-  const INK = '#14213d';
   function wheelSvg(x) {
     return '<g transform="translate(' + x + ' -8.5)"><g class="qs-wheel"><g class="qs-roll"><circle r="7.6" fill="none" stroke="' + INK + '" stroke-width="1.9"/>' +
       '<path d="M-7.6 0H7.6M0 -7.6V7.6M-5.4 -5.4L5.4 5.4M-5.4 5.4L5.4 -5.4" stroke="' + INK + '" stroke-width="0.7"/></g></g></g>';
@@ -410,11 +390,11 @@
     if (reach > limit) posts.forEach((x, i) => { posts[i] = from + (x - from) * (limit - from) / (reach - from); });
     const start = posts.length ? posts[0] : bike - 150;
     const ride = bike - start;
-    return skyDefs(id, 'sunset') + skyBack(id) +
-      '<g fill="#fff" opacity="0.4"><rect x="70" y="26" width="84" height="6" rx="3"/><rect x="104" y="37" width="52" height="5" rx="2.5"/><rect x="236" y="16" width="58" height="5" rx="2.5"/></g>' +
-      '<g clip-path="url(#' + id + '-above)"><g transform="translate(' + (bike + 3) + ' ' + (HORIZON + 3) + ')">' + sunSvg(id, 45, 104) + '</g></g>' +
+    return skyDefs(id) + skyBack('sunset') +
+      '<g fill="#fff"><rect x="70" y="26" width="84" height="6" rx="3"/><rect x="104" y="37" width="52" height="5" rx="2.5"/><rect x="236" y="16" width="58" height="5" rx="2.5"/></g>' +
+      '<g clip-path="url(#' + id + '-above)"><g transform="translate(' + (bike + 3) + ' ' + (HORIZON + 3) + ')">' + sunSvg(id, 45) + '</g></g>' +
       ground(bike + 3) +
-      '<path class="qs-join" d="M' + r1(start) + ' ' + (HORIZON + 1.2) + 'H' + (bike + 12) + '" pathLength="100" fill="none" stroke="#f68b2c" stroke-width="2.4" stroke-linecap="round"/>' +
+      '<path class="qs-join" d="M' + r1(start) + ' ' + (HORIZON + 1.2) + 'H' + (bike + 12) + '" pathLength="100" fill="none" stroke="' + SUN + '" stroke-width="2.4" stroke-linecap="round"/>' +
       posts.map((x) => '<g transform="translate(' + r1(x) + ' ' + HORIZON + ')"><g class="qs-post" style="--d:' + r1(0.15 + (ride > 0 ? (x - start) / ride : 0) * 1.15) + 's">' +
         '<path d="M0 0V-16" stroke="' + INK + '" stroke-width="2" stroke-linecap="round"/><path d="M1 -16.8L9.6 -13.4L1 -10Z" fill="' + INK + '"/></g></g>').join('') +
       '<g transform="translate(' + bike + ' ' + HORIZON + ')"><g class="qs-ride" style="--ride:' + r1(-ride) + 'px;--turn:' + Math.round(-ride / 69.2 * 360) + 'deg"><g transform="scale(1.45)">' + RIDER + '</g></g></g>';
@@ -430,64 +410,29 @@
   }
 
 
-  // --- The details cards: drawings both copies share ------------------------
+  // --- The details cards: what both copies share --------------------------
   // (The cards themselves are put together in src/templates.js and again
-  // in public/app.js; the parts that would be tedious to keep in step by
-  // hand live here.)
-  const ROW_ICONS = {
-    family: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
-    status: '<path d="M3 12h4l2.5-6 4 12 2.5-6h5"/>',
-    type: '<path d="M5.5 21V4"/><path d="M5.5 4.5h11l-2.2 4 2.2 4h-11"/>',
-    support: '<path d="M12 3.5 5 6v5.5c0 4.2 2.9 7.3 7 9 4.1-1.7 7-4.8 7-9V6l-7-2.500z"/><path d="m9 12 2.200 2.200L15.200 10"/>',
-    days: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
-    waiting: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3 19.5c.6-3.300 3-5 6-5s5.400 1.700 6 5"/><path d="M16 5.600a3.200 3.200 0 0 1 0 5.800"/><path d="M17.500 14.800c1.900.6 3.100 2.200 3.500 4.700"/>',
-    apple: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.500c2.600 2.400 3.900 5.200 3.900 8.500s-1.300 6.100-3.900 8.500c-2.600-2.400-3.900-5.200-3.900-8.500s1.300-6.100 3.900-8.500z"/>',
-    specs: '<path d="M9 6.500h11M9 12h11M9 17.500h11"/><path d="M4.500 6.500h.01M4.500 12h.01M4.500 17.500h.01"/>',
-    press: '<path d="M3.500 10v4h3l9 5V5l-9 5h-3z"/><path d="M18.500 9.200a3.200 3.200 0 0 1 0 5.600"/><path d="M7.500 14.500 9 19.500h2.600l-1.300-4.300"/>',
-    video: '<rect x="3.500" y="5.500" width="17" height="13" rx="3"/><path d="m10.500 9.300 4.600 2.700-4.600 2.700z"/>',
-    more: '<path d="M12 6.500c-2-1.300-4.500-1.800-7.500-1.500v13c3-.3 5.500.2 7.500 1.500 2-1.300 4.500-1.800 7.500-1.500V5c-3-.3-5.500.2-7.500 1.500z"/><path d="M12 6.500v13"/>',
-  };
-  function detailIcon(name) {
-    return ROW_ICONS[name] ? '<span class="detail-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">' + ROW_ICONS[name] + '</svg></span>' : '';
-  }
-  // What stands in for a product's picture when there is no product to
-  // show: nothing came before, nothing came after, or it isn't on record.
-  const LINE_MARKS = {
-    first: '<svg viewBox="0 0 48 48" width="48" height="48" fill="none" focusable="false"><path d="M8 31h32" stroke="#14213d" stroke-width="2.4" stroke-linecap="round"/><path d="M14.500 31a9.500 9.500 0 0 1 19 0z" fill="#f68b2c"/><path d="M24 12v5M11.500 17.500l3.300 3.300M36.500 17.500l-3.300 3.300" stroke="#f68b2c" stroke-width="2.400" stroke-linecap="round"/><path d="M17 37h14" stroke="#f68b2c" stroke-width="2.4" stroke-linecap="round" opacity="0.5"/></svg>',
-    end: '<svg viewBox="0 0 48 48" width="48" height="48" fill="none" focusable="false"><path d="M15.500 28a8.500 8.500 0 0 1 17 0z" fill="#e14f3a"/><path d="M8 28h32" stroke="#14213d" stroke-width="2.4" stroke-linecap="round"/><path d="M15 34h18M19.500 39.500h9" stroke="#e14f3a" stroke-width="2.400" stroke-linecap="round" opacity="0.6"/><path d="M24 9v7m0 0-3.200-3.200M24 16l3.200-3.200" stroke="#6b6459" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    current: '<svg viewBox="0 0 48 48" width="48" height="48" fill="none" focusable="false"><circle class="line-mark-ring" cx="24" cy="24" r="13" fill="#e6f2dc"/><circle cx="24" cy="24" r="7" fill="#3d8a1a"/></svg>',
-    next: '<svg viewBox="0 0 48 48" width="48" height="48" fill="none" focusable="false"><path d="M8 31h32" stroke="#14213d" stroke-width="2.4" stroke-linecap="round"/><path d="M14.500 31a9.500 9.500 0 0 1 19 0" stroke="#f68b2c" stroke-width="2.600" stroke-linecap="round" stroke-dasharray="0.1 4.870"/><g class="line-mark-rays" stroke="#f68b2c" stroke-width="2.400" stroke-linecap="round"><path d="M24 11.500v4.500M11.500 17.500l3.300 3.300M36.500 17.500l-3.300 3.300"/></g><path d="M17 37h14" stroke="#f68b2c" stroke-width="2.400" stroke-linecap="round" opacity="0.35"/></svg>',
-    unknown: '<svg viewBox="0 0 48 48" width="48" height="48" fill="none" focusable="false"><path d="M19.500 19.500a4.700 4.700 0 1 1 6.700 4.300c-1.400.7-2.200 1.600-2.200 3.200" stroke="#98948b" stroke-width="2.600" stroke-linecap="round"/><path d="M24 32.500v.2" stroke="#98948b" stroke-width="3" stroke-linecap="round"/></svg>',
-  };
-  // Before, this model, after: three stops on one line. Each stop is
-  // { name (already safe HTML), icon (HTML), href } for a product, or
-  // { mark, name, note } when there is none (mark: first, end, current,
-  // next, unknown). note: a small line under the name.
+  // in public/app.js.)
+  // Before and after: the model before, this one and the one after, as
+  // three marks on one curved line. Each stop is { href, name, note },
+  // or { mark, name, note } when there is no product to name (mark:
+  // first, end, current, next, unknown).
   function lineageHtml(stops) {
     const given = (g) => g || { mark: 'unknown', name: 'Not recorded' };
     const before = given(stops.before);
     const now = given(stops.now);
     const after = given(stops.after);
     const stop = (which, label, g) => {
-      const inner = '<span class="lineage-icon">' + (g.mark ? LINE_MARKS[g.mark] || LINE_MARKS.unknown : g.icon || '') + '</span><span class="lineage-name">' + g.name + '</span>' + (g.note ? '<span class="lineage-note">' + g.note + '</span>' : '');
-      return '<li class="lineage-stop lineage-stop--' + which + (g.mark ? ' is-empty lineage-stop--' + g.mark : '') + '"><span class="lineage-when">' + label + '</span>' +
+      const inner = '<span class="lineage-dot" aria-hidden="true"></span><span class="lineage-when">' + label + '</span><span class="lineage-name">' + g.name + '</span>' + (g.note ? '<span class="lineage-note">' + g.note + '</span>' : '');
+      return '<li class="lineage-stop lineage-stop--' + which + (g.mark ? ' is-empty lineage-stop--' + g.mark : '') + '">' +
         (g.href ? '<a class="lineage-node" href="' + esc(g.href) + '">' + inner + '</a>' : '<span class="lineage-node">' + inner + '</span>') + '</li>';
     };
-    // The line through the three is the sun's path: up from the horizon
-    // at the model before, over this one, down to the one after. A stretch to or
-    // from nothing is dotted; one towards a model still to come, dotted
-    // in the sunrise colour.
+    // A stretch of the line to or from nothing is dotted.
     const leg = (g) => (!g.mark ? 'solid' : g.mark === 'next' ? 'next' : 'none');
-    const a = leg(before);
-    const z = leg(after);
     return '<div class="lineage">' +
-      '<svg class="lineage-arc" viewBox="0 0 600 120" preserveAspectRatio="none" aria-hidden="true" focusable="false">' +
-      '<defs><linearGradient id="lineage-ink" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="600" y2="0"><stop offset="0" stop-color="#f6c08a" stop-opacity="0"/><stop offset="0.17" stop-color="#f6b26b"/><stop offset="0.5" stop-color="#e2632f"/><stop offset="0.83" stop-color="#f29a3d"/><stop offset="1" stop-color="#f6c08a" stop-opacity="0"/></linearGradient>' +
-      '<linearGradient id="lineage-land" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="600" y2="0"><stop offset="0" stop-color="#14213d" stop-opacity="0"/><stop offset="0.07" stop-color="#14213d" stop-opacity="0.3"/><stop offset="0.27" stop-color="#14213d" stop-opacity="0.3"/><stop offset="0.36" stop-color="#14213d" stop-opacity="0"/><stop offset="0.64" stop-color="#14213d" stop-opacity="0"/><stop offset="0.73" stop-color="#14213d" stop-opacity="0.3"/><stop offset="0.93" stop-color="#14213d" stop-opacity="0.3"/><stop offset="1" stop-color="#14213d" stop-opacity="0"/></linearGradient></defs>' +
-      '<path class="lineage-land" d="M0 112L600 112.01"/>' +
-      '<path class="lineage-far" d="M0 112L100 80"/><path class="lineage-leg lineage-leg--' + a + '" d="M100 80Q200 48 300 48"/>' +
-      '<path class="lineage-leg lineage-leg--' + z + '" d="M300 48Q400 48 500 80"/><path class="lineage-far" d="M500 80L600 112"/></svg>' +
-      '<span class="lineage-chev lineage-chev--a lineage-chev--' + a + '" aria-hidden="true"></span><span class="lineage-chev lineage-chev--z lineage-chev--' + z + '" aria-hidden="true"></span>' +
+      '<svg class="lineage-arc" viewBox="0 0 600 60" preserveAspectRatio="none" aria-hidden="true" focusable="false">' +
+      '<path class="lineage-leg lineage-leg--' + leg(before) + '" d="M100 44Q200 12 300 12"/>' +
+      '<path class="lineage-leg lineage-leg--' + leg(after) + '" d="M300 12Q400 12 500 44"/></svg>' +
       '<ol class="lineage-stops">' + stop('before', 'Before', before) + stop('now', 'This model', now) + stop('after', 'After', after) + '</ol></div>';
   }
   // The line under a product at one of the stops: when it came out.
@@ -568,7 +513,6 @@
               : { scene: { type: 'night', moon: true, seed: seed + 'before' }, big: c.predecessor.name, small: 'came before it' });
         }
       }
-      addSpecs('Price');
       return list;
     }
     if (kind === 'upcoming') {
@@ -578,6 +522,7 @@
           const away = Math.max(0, Math.ceil((asTime(c.comingOn) - asTime(c.today)) / DAY));
           return { scene: { type: 'dawn', sky: 'predawn', below: true, seed }, big: shortDate(c.comingOn), small: away ? 'in ' + days(away) : 'today' };
         })());
+      addSpecs('Price');
       return list;
     }
     if (!c.status) return list;
@@ -762,7 +707,7 @@
     };
   }
 
-  const SeoKit = { stopDate, product, category, qaHtml, verdictPanel, dateText, onDate, priceText, spanText, detailIcon, lineageHtml };
+  const SeoKit = { stopDate, product, category, qaHtml, verdictPanel, dateText, onDate, priceText, spanText, lineageHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = SeoKit;
   if (typeof window !== 'undefined') window.SeoKit = SeoKit;
 })();
