@@ -847,11 +847,6 @@ function keepAppleNames(escaped) {
   return String(escaped || '').replace(/\b(?:i(?:Phone|Pad|Mac|Pod|Book|Cloud|Tunes|Sight|Life|Work|Message|Movie|OS|PadOS)|(?:mac|watch|tv|vision)OS|eMac|eMate)\b/g, (m) => `<span class="tone-name">${m}</span>`);
 }
 
-// The small spaced-out label above a page's main heading.
-function pageEyebrow(text) {
-  return `<p class="page-eyebrow">${escapeHtml(text)}</p>`;
-}
-
 function pageHeading(pageContent, fallback) {
   const custom = pageContent && pageContent.heading && pageContent.heading.trim();
   return escapeHtml(custom || fallback);
@@ -1923,7 +1918,6 @@ function galleryPhotoPage({ photo, prevPhoto, nextPhoto, siteUrl, supabaseUrl, s
 function galleryPage({ photos, pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
   const body = photos.length
     ? `
-${pageEyebrow('Photos / Stores and products')}
 <div class="page-header-row">
   <h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Gallery'))}</h1>
   <a class="admin-edit-link" data-admin-href="/admin/" data-admin-label="Admin" style="display:none;"></a>
@@ -1939,7 +1933,6 @@ ${pageIntroHtml(pageContent, siteUrl, 'intro')}
   ${photos.map(galleryPhotoCardHtml).join('\n')}
 </div>`
     : `
-${pageEyebrow('Photos / Stores and products')}
 <div class="page-header-row">
   <h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Gallery'))}</h1>
   <a class="admin-edit-link" data-admin-href="/admin/" data-admin-label="Admin" style="display:none;"></a>
@@ -2231,7 +2224,6 @@ function eventDetailPage({ event, productsBySlug, siteUrl, supabaseUrl, supabase
 
 function eventsPage({ events, productsBySlug, pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
   const body = `
-${pageEyebrow('Keynotes / Launches')}
 <div class="page-header-row">
   <h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Apple Events'))}</h1>
   <a class="admin-edit-link" data-admin-href="/admin/" data-admin-label="Admin" style="display:none;"></a>
@@ -2279,7 +2271,6 @@ function factsArchiveHtml(months, skip) {
 function factsPage({ facts, products, todayKey, history, months, pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
   const inner = FactsKit.factsPageHtml(facts, products, { todayKey, history, recentMonths: FACTS_RECENT_MONTHS });
   const body = `
-${pageEyebrow('Did you know? / Apple history')}
 <div class="page-header-row">
   <h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Facts'))}</h1>
   <a class="admin-edit-link" data-admin-href="/admin/" data-admin-label="Admin" style="display:none;"></a>
@@ -2663,7 +2654,6 @@ function weekdayDateText(date) {
   return date.slice(0, 4) === new Date().toISOString().slice(0, 4) ? text : `${text} ${date.slice(0, 4)}`;
 }
 
-const HX_DOT = '<span class="hx-dot" aria-hidden="true"></span>';
 
 // The next launch (or pre-orders, or a non-featured Apple Event): one
 // product by name with its icon, several as chips under their day. The
@@ -2702,7 +2692,7 @@ function heroLaunchSpotHtml(item) {
     : '';
   return `<div class="hx-spot hx-spot--${isEvent ? 'event' : 'launch'}${over ? ' countdown--done' : ''}${single ? ' hx-spot--single' : ''}"${exactDay ? ` data-countdown="${escapeHtml(item.date)}"${item.time ? ` data-countdown-time="${escapeHtml(item.time)}"` : ''} data-done-kicker="${escapeHtml(done.kicker)}" data-done-text="${escapeHtml(done.text)}" data-done-href="${groupDoneHref(members)}"` : ''}>
     <div class="hx-spot-main">
-      <p class="hx-eyebrow">${HX_DOT}<span class="countdown-label">${escapeHtml(label)}</span>${away ? `<span class="hx-eyebrow-in" data-days-until="${escapeHtml(item.date)}">${escapeHtml(away)}</span>` : ''}</p>
+      <p class="hx-eyebrow"><span class="countdown-label">${escapeHtml(label)}</span>${away ? `<span class="hx-eyebrow-in" data-days-until="${escapeHtml(item.date)}">${escapeHtml(away)}</span>` : ''}</p>
       <div class="hx-spot-head">${icon}<div>${title}${sub ? `<p class="hx-spot-sub">${sub}</p>` : ''}</div></div>
     </div>
     ${clock}
@@ -2720,7 +2710,7 @@ function heroEarningsSpotHtml(e) {
     e.call_time ? `call at ${escapeHtml(e.call_time)}` : ''].filter(Boolean).join(' &middot; ');
   return `<a class="hx-spot hx-spot--earnings" href="/earnings/">
     <div class="hx-spot-main">
-      <p class="hx-eyebrow">${HX_DOT}<span>Next earnings</span>${away ? `<span class="hx-eyebrow-in" data-days-until="${escapeHtml(e.report_date)}">${escapeHtml(away)}</span>` : ''}</p>
+      <p class="hx-eyebrow"><span>Next earnings</span>${away ? `<span class="hx-eyebrow-in" data-days-until="${escapeHtml(e.report_date)}">${escapeHtml(away)}</span>` : ''}</p>
       <div class="hx-spot-head"><div><h2 class="hx-spot-title">Apple ${earningsQuarter(e)} results</h2><p class="hx-spot-sub">${sub}</p></div></div>
     </div>
     ${hasClock ? `<div class="hx-clock" data-countdown-at="${at}" data-countdown-box role="timer" aria-label="Time until Apple's results">${FactsKit.eventClockUnits(at - Date.now())}</div>` : ''}
@@ -2804,7 +2794,6 @@ function earningsPage({ earnings, pageContent, siteUrl, supabaseUrl, supabaseAno
   <tbody>${past.filter((e) => e.fiscal_year === y).map(row).join('')}</tbody>
 </table></div>`).join('\n');
   const body = `
-${pageEyebrow('Quarterly results')}
 <div class="page-header-row">
   <h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Apple earnings'))}</h1>
   <a class="admin-edit-link" data-admin-href="/admin/" data-admin-label="Admin" style="display:none;"></a>
@@ -2873,7 +2862,7 @@ function siteStatsHtml(s) {
   if (!s || !s.total) return '';
   return `<nav class="live-tile" id="site-stats" aria-label="Apple Sunset at a glance">
     <span class="live-tile-sun" aria-hidden="true"></span>
-    <p class="live-tile-head"><span class="site-stats-dot" aria-hidden="true"></span>Live tracker</p>
+    <p class="live-tile-head">Live tracker</p>
     <a class="live-tile-total" href="/a-z/"><strong data-count>${s.total}</strong> <span>Apple products tracked</span></a>
     <div class="live-tile-pair">
       <a href="/products/"><strong data-count>${s.onSale}</strong> <span>on sale now</span></a>
@@ -2954,7 +2943,6 @@ function homePage({ heroItems, overdueItems, categoryLinks, totalCount, galleryP
 <section class="intro-hero">
   <div class="hx">
     <div class="hx-words">
-      ${pageEyebrow('Apple release dates / Refresh tracker')}
       <h1 class="intro-heading tone-h">${twoTone(pageHeading(pageContent, 'Apple Sunset'))}</h1>
       ${pageIntroHtml(pageContent, siteUrl, 'intro') || `<p class="intro-subtitle">Apple Sunset tracks how long it&rsquo;s been since every Apple product was last refreshed or discontinued.</p>
       <p class="intro-subtitle">See the latest refresh cycles, release timelines, and what&rsquo;s still current, all in one place.</p>`}
@@ -3029,7 +3017,6 @@ function azPage({ items, pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
     return `<li data-search="${escapeHtml([p.name, p.category, year].filter(Boolean).join(' '))}"><a href="/products/${p.slug}/"><span class="az-name">${escapeHtml(p.name)}${isOnSaleNow(p) ? '<span class="sr-only"> (on sale now)</span>' : ''}</span>${isOnSaleNow(p) ? '<span class="az-dot" title="On sale now"></span>' : p.discontinued ? '' : '<span class="az-soon">Soon</span>'}${year ? `<span class="az-year">${year}</span>` : ''}</a></li>`;
   };
   const body = `
-${pageEyebrow('The full index')}
 <h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Products A to Z'))}</h1>
 ${pageStandardLine(pageContent, '<p class="page-intro">Every category and every product on the site, on one page, in alphabetical order.</p>')}
 ${pageIntroHtml(pageContent, siteUrl, 'intro')}
@@ -3075,7 +3062,6 @@ ${pageIntroHtml(pageContent, siteUrl, 'footer')}`;
 // whatever has been typed in the search (app.js).
 function onSalePage({ items, pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
   const head = `
-${pageEyebrow('Available today')}
 <h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Currently on sale'))}</h1>`;
   const body = items.length
     ? `${head}
@@ -3113,7 +3099,6 @@ function discontinuedPage({ items, pageContent, siteUrl, supabaseUrl, supabaseAn
   const decadeCounts = decades.map((d) => items.filter((p) => p.discontinued_date && `${Math.floor(new Date(p.discontinued_date).getFullYear() / 10) * 10}s` === d).length);
   const body = items.length
     ? `
-${pageEyebrow('No longer on sale')}
 <h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Discontinued products'))}</h1>
 ${pageStandardLine(pageContent, `<p class="page-intro">The products Apple no longer sells, when they launched, when they went, and what took their place.</p>`)}
 ${pageIntroHtml(pageContent, siteUrl, 'intro')}
@@ -3128,7 +3113,6 @@ ${filterBar('decade', decades, null, decadeCounts, items.length)}
 </div>
 <div id="pagination" class="pagination"></div>`
     : `
-${pageEyebrow('No longer on sale')}
 <h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Discontinued products'))}</h1>
 <p class="page-intro">No discontinued products yet.</p>`;
   return shell({
@@ -3322,7 +3306,6 @@ function comingSoonPage({ products, pageContent, siteUrl, supabaseUrl, supabaseA
     </a>`;
     };
     body = `
-${pageEyebrow('Launches / Release dates')}
 <h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Coming soon'))}</h1>
 ${pageIntroHtml(pageContent, siteUrl, 'intro')}
 <section class="coming-empty" aria-labelledby="coming-empty-title">
@@ -3414,7 +3397,6 @@ ${pageIntroHtml(pageContent, siteUrl, 'footer')}`;
     order = 0;
     const flatHtml = groups.flatMap((g) => g.products.map((p) => tileHtml(p, g, true))).join('\n  ');
     body = `
-${pageEyebrow('Launches / Release dates')}
 <h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Coming soon'))}</h1>
 ${pageStandardLine(pageContent, '<p class="page-intro">Every Apple product with a release date still to come, soonest first, counting down to the day it reaches shops.</p>')}
 ${pageIntroHtml(pageContent, siteUrl, 'intro')}
@@ -3519,7 +3501,6 @@ function nextExpectedPage({ groups, pageContent, siteUrl, supabaseUrl, supabaseA
   const rows = groups.filter((g) => g.items.some((i) => !i.product.discontinued)).map(categoryRowHtml)
     .sort((a, b) => (a.nextAt === '' ? Infinity : a.nextAt) - (b.nextAt === '' ? Infinity : b.nextAt) || a.category.localeCompare(b.category));
   const body = `
-${pageEyebrow('What to wait for')}
 <h1 class="tone-h">${twoTone(pageHeading(pageContent, 'Next expected'))}</h1>
 ${pageStandardLine(pageContent, `<p class="page-intro">When each Apple product line is next due an update, soonest first. These are our estimates from past releases, not dates from Apple.</p>`)}
 ${pageIntroHtml(pageContent, siteUrl, 'intro')}
@@ -4373,7 +4354,6 @@ function aboutPage({ content, counts, siteUrl, supabaseUrl, supabaseAnonKey }) {
 
   const body = `
 <article class="about-page">
-  ${pageEyebrow('About the site')}
   <h1 class="tone-h">${twoTone(escapeHtml(content.heading || 'About Apple Sunset'))}</h1>
   ${content.image_url ? `<div class="about-image">${cdnImgHtml(content.image_url, 1200, ' alt=""')}</div>` : ''}
   <div class="about-body">${paragraphs}</div>

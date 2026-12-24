@@ -3018,7 +3018,7 @@
     if (!s || !s.total) return '';
     return '<nav class="live-tile" id="site-stats" aria-label="Apple Sunset at a glance">' +
       '<span class="live-tile-sun" aria-hidden="true"></span>' +
-      '<p class="live-tile-head"><span class="site-stats-dot" aria-hidden="true"></span>Live tracker</p>' +
+      '<p class="live-tile-head">Live tracker</p>' +
       '<a class="live-tile-total" href="/a-z/"><strong data-count>' + s.total + '</strong> <span>Apple products tracked</span></a>' +
       '<div class="live-tile-pair">' +
       '<a href="/products/"><strong data-count>' + s.onSale + '</strong> <span>on sale now</span></a>' +
