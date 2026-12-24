@@ -1347,9 +1347,25 @@
     }, 0);
   }
 
-  // Must match keyFact() in src/templates.js.
+  // Must match KEY_FACT_ICONS / keyFact() in src/templates.js.
+  var KEY_FACT_ICONS_JS = {
+      announced: '<path d="M3.5 10v4h3l9 5V5l-9 5h-3z"/><path d="M18.5 9.2a3.2 3.2 0 0 1 0 5.6"/><path d="M7.5 14.5 9 19.5h2.6l-1.3-4.3"/>',
+      preorder: '<circle cx="9.5" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/><path d="M3 4.5h2.2l2.3 10.6a1.5 1.5 0 0 0 1.5 1.2h7.7a1.5 1.5 0 0 0 1.5-1.1L20 8.5H6"/>',
+      release: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="m9 15 2 2 4-4"/>',
+      price: '<path d="M20.4 13.4 13.4 20.4a2 2 0 0 1-2.8 0L3.5 13.3V3.5h9.8l7.1 7.1a2 2 0 0 1 0 2.8z"/><circle cx="8" cy="8" r="1.5"/>',
+      first: '<path d="M12 3.5l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2z"/><path d="M19 16.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>',
+      cycle: '<path d="M19.5 12a7.5 7.5 0 0 1-13.4 4.6"/><path d="M4.5 12a7.5 7.5 0 0 1 13.4-4.6"/><path d="M18.2 3.5v4.2H14"/><path d="M5.8 20.5v-4.2H10"/>',
+      expected: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+      discontinued: '<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9"/><path d="M10 13h4"/>',
+      lifespan: '<path d="M6.5 3.5h11M6.5 20.5h11"/><path d="M7.5 3.5c0 5 4.5 6 4.5 8.5s-4.5 3.5-4.5 8.5"/><path d="M16.5 3.5c0 5-4.5 6-4.5 8.5s4.5 3.5 4.5 8.5"/>',
+      count: '<path d="M12 3.5 3.5 8l8.5 4.5L20.5 8 12 3.5z"/><path d="m3.5 12 8.5 4.5 8.5-4.5"/><path d="m3.5 16 8.5 4.5 8.5-4.5"/>',
+      end: '<path d="M5.5 21V4"/><path d="M5.5 4.5h11l-2.2 4 2.2 4h-11"/>'
+    };
+  function keyFactIconJS(icon) {
+    return KEY_FACT_ICONS_JS[icon] ? '<span class="key-fact-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + KEY_FACT_ICONS_JS[icon] + '</svg></span>' : '';
+  }
   function keyFactJS(label, value, icon) {
-    return value ? '<div class="key-fact"><div class="key-fact-body"><div class="key-fact-text"><p class="key-fact-label">' + label + '</p><p class="key-fact-value">' + value + '</p></div></div></div>' : '';
+    return value ? '<div class="key-fact"><div class="key-fact-body">' + keyFactIconJS(icon) + '<div class="key-fact-text"><p class="key-fact-label">' + label + '</p><p class="key-fact-value">' + value + '</p></div></div></div>' : '';
   }
 
   // Must stay in step with FactsKit.videoInfo() in public/facts-kit.js.
@@ -1445,16 +1461,21 @@
   // src/templates.js: the details cards, the same lines on every product.
   function detailRowJS(label, valueHtml, noneText, icon) {
     var long = valueHtml && (/video-label/.test(valueHtml) || (!/<a /.test(valueHtml) && String(valueHtml).replace(/<[^>]*>/g, '').length > 60));
-    return '<div class="detail-row' + (valueHtml ? '' : ' is-empty') + (long ? ' detail-row--stack' : '') + (icon ? ' detail-row--' + icon : '') + '"><dt>' + label + '</dt><dd>' + (valueHtml || '<span class="detail-none">' + noneText + '</span>') + '</dd></div>';
+    return '<div class="detail-row' + (valueHtml ? '' : ' is-empty') + (long ? ' detail-row--stack' : '') + (icon ? ' detail-row--' + icon : '') + '">' + (window.SeoKit && window.SeoKit.detailIcon ? window.SeoKit.detailIcon(icon) : '') + '<dt>' + label + '</dt><dd>' + (valueHtml || '<span class="detail-none">' + noneText + '</span>') + '</dd></div>';
   }
   // Must match detailNote() in src/templates.js.
   function detailNoteJS(text) {
     var m = /^(.*?)\s*\((.+)\)$/.exec(String(text || ''));
     return m ? m[1] + '<span class="detail-sub">' + m[2].charAt(0).toUpperCase() + m[2].slice(1) + '</span>' : String(text || '');
   }
+  var DETAIL_ICONS_JS = {
+    about: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.2"/></svg>',
+    line: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 8h14"/><path d="M14 4l4 4-4 4"/><path d="M20 16H6"/><path d="M10 12l-4 4 4 4"/></svg>',
+    links: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg>'
+  };
   function detailCardJS(icon, title, rows) {
     var inner = Array.isArray(rows) ? '<dl class="detail-list detail-list--' + icon + '">' + rows.filter(Boolean).join('') + '</dl>' : rows;
-    return '<section class="detail-card detail-card--' + icon + '"><h2 class="detail-card-title">' + title + '</h2>' + inner + '</section>';
+    return '<section class="detail-card detail-card--' + icon + '"><h2 class="detail-card-title"><span class="detail-card-icon" aria-hidden="true">' + DETAIL_ICONS_JS[icon] + '</span>' + title + '</h2>' + inner + '</section>';
   }
 
   // Must stay in step with productKey() in src/templates.js.
@@ -1598,7 +1619,7 @@
     if (!starts.length || !/^\d{4}$/.test(end) || starts[0] > end) return null;
     return { from: starts[0], to: end };
   }
-  var END_LINE_EMBLEM_JS = '<svg viewBox="0 0 64 64" width="64" height="64" focusable="false"><defs><linearGradient id="eol-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5821f"/><stop offset="0.5" stop-color="#f5821f"/><stop offset="1" stop-color="#f5821f"/></linearGradient></defs><circle cx="32" cy="27" r="24" fill="url(#eol-sun)"/><g fill="#1d1b19"><rect x="4" y="25" width="56" height="1.8"/><rect x="4" y="31" width="56" height="2.8"/><rect x="4" y="37.5" width="56" height="3.8"/><rect x="4" y="44.5" width="56" height="8"/></g><g fill="none" stroke-linecap="round" stroke-width="2.4"><path d="M6 50h52" stroke="#f5821f"/><path d="M17 56h30" stroke="#f5821f" opacity="0.75"/><path d="M26 61.5h12" stroke="#f5821f" opacity="0.45"/></g></svg>';
+  var END_LINE_EMBLEM_JS = '<svg viewBox="0 0 64 64" width="64" height="64" focusable="false"><defs><linearGradient id="eol-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7c653"/><stop offset="0.5" stop-color="#ee8130"/><stop offset="1" stop-color="#de4f3a"/></linearGradient></defs><circle cx="32" cy="27" r="24" fill="url(#eol-sun)"/><g fill="#1d1b19"><rect x="4" y="25" width="56" height="1.8"/><rect x="4" y="31" width="56" height="2.8"/><rect x="4" y="37.5" width="56" height="3.8"/><rect x="4" y="44.5" width="56" height="8"/></g><g fill="none" stroke-linecap="round" stroke-width="2.4"><path d="M6 50h52" stroke="#ee8130"/><path d="M17 56h30" stroke="#de4f3a" opacity="0.75"/><path d="M26 61.5h12" stroke="#de4f3a" opacity="0.45"/></g></svg>';
   function endOfLineHalfHtmlJS(product, allProducts) {
     var family = escapeHtmlJS(product.category || '');
     var years = lineYearsJS(product, allProducts);
@@ -1820,14 +1841,14 @@
     var todayIso = new Date().toISOString().slice(0, 10);
     var lineStop = function (linked, raw) {
       return linked
-        ? { href: '/products/' + linked.slug + '/', name: escapeHtmlJS(linked.name), note: window.SeoKit.stopDate(linked.original_launch_date || launchDateJS(linked), todayIso) }
+        ? { href: '/products/' + linked.slug + '/', name: escapeHtmlJS(linked.name), icon: productIconJS(linked, 48), note: window.SeoKit.stopDate(linked.original_launch_date || launchDateJS(linked), todayIso) }
         : { name: readableSlugFallbackJS(raw), icon: categoryIconJS(product.category, 48) };
     };
     var lineage = window.SeoKit && window.SeoKit.lineageHtml ? window.SeoKit.lineageHtml({
       before: predecessor || (product.previous_model && product.previous_model !== '__new__')
         ? lineStop(predecessor, product.previous_model)
         : sortedDates.length && releaseTypeJS(product) === 'First of the line' ? { mark: 'first', name: 'None: first of the line' } : { mark: 'unknown', name: 'Not recorded' },
-      now: { name: escapeHtmlJS(product.name), note: window.SeoKit.stopDate(launch, todayIso) },
+      now: { name: escapeHtmlJS(product.name), icon: productIconJS(product, 48), note: window.SeoKit.stopDate(launch, todayIso) },
       after: successor || product.replaced_by
         ? lineStop(successor, product.replaced_by)
         : endOfLine ? { mark: 'end', name: 'Nothing: end of the line' } : product.discontinued ? { mark: 'unknown', name: 'Not recorded' } : seo && seo.nextStop ? { mark: 'next', name: escapeHtmlJS(seo.nextStop.name), note: escapeHtmlJS(seo.nextStop.note) } : { mark: 'current', name: isOnSaleNowJS(product) ? 'Still current' : 'Nothing newer' }
@@ -1864,6 +1885,7 @@
           '<div class="product-header">' +
             '<div>' +
               '<div class="product-title-row" data-category="' + escapeHtmlJS(product.category || '') + '">' +
+                '<span class="product-title-icon">' + productIconJS(product, 40) + '</span>' +
                 (seo ? seo.h1Html : '<h1 class="tone-plain">' + escapeHtmlJS(product.name) + '</h1>') +
               '</div>' +
             '</div>' +
@@ -2996,7 +3018,7 @@
     if (!s || !s.total) return '';
     return '<nav class="live-tile" id="site-stats" aria-label="Apple Sunset at a glance">' +
       '<span class="live-tile-sun" aria-hidden="true"></span>' +
-      '<p class="live-tile-head">Live tracker</p>' +
+      '<p class="live-tile-head"><span class="site-stats-dot" aria-hidden="true"></span>Live tracker</p>' +
       '<a class="live-tile-total" href="/a-z/"><strong data-count>' + s.total + '</strong> <span>Apple products tracked</span></a>' +
       '<div class="live-tile-pair">' +
       '<a href="/products/"><strong data-count>' + s.onSale + '</strong> <span>on sale now</span></a>' +
