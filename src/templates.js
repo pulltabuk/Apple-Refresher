@@ -3240,12 +3240,12 @@ function comingEmptyArtHtml() {
   const stars = [[46, 44, 1.5], [128, 92, 1.1], [205, 30, 1.6], [286, 74, 1.2], [352, 38, 1.4], [418, 96, 1.1], [476, 26, 1.6], [545, 58, 1.2], [662, 34, 1.4], [731, 84, 1.1], [790, 22, 1.6], [858, 66, 1.2], [934, 40, 1.5], [1012, 96, 1.1], [1088, 30, 1.6], [1160, 72, 1.2]];
   // Thin clouds catching the light, out to the sides.
   const clouds = [[70, 148, 250, 6], [150, 163, 150, 5], [300, 132, 120, 4], [860, 138, 260, 6], [930, 154, 160, 5], [800, 168, 110, 4]];
-  const birds = (y) => `<g transform="translate(0 ${y})" fill="none" stroke="#2a1c30" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M0 0q4-5 8 0q4-5 8 0"/><path d="M24 12q3-4 6 0q3-4 6 0"/><path d="M-20 16q3-4 6 0q3-4 6 0"/></g>`;
+  const birds = (y) => `<g transform="translate(0 ${y})" fill="none" stroke="#102a43" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M0 0q4-5 8 0q4-5 8 0"/><path d="M24 12q3-4 6 0q3-4 6 0"/><path d="M-20 16q3-4 6 0q3-4 6 0"/></g>`;
   return `<svg class="coming-empty-svg" viewBox="0 0 1200 340" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
   <defs>
-    <linearGradient id="ce-sky" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${HORIZON}"><stop offset="0" stop-color="#24162c"/><stop offset="0.45" stop-color="#5b2130"/><stop offset="0.78" stop-color="#b1451f"/><stop offset="1" stop-color="#f0922e"/></linearGradient>
+    <linearGradient id="ce-sky" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${HORIZON}"><stop offset="0" stop-color="#0f2238"/><stop offset="0.45" stop-color="#1b4468"/><stop offset="0.78" stop-color="#2f74a6"/><stop offset="1" stop-color="#8fc0de"/></linearGradient>
     <linearGradient id="ce-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#ff8a3d"/></linearGradient>
-    <linearGradient id="ce-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b1d3a"/><stop offset="1" stop-color="#170f1d"/></linearGradient>
+    <linearGradient id="ce-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#173a5a"/><stop offset="1" stop-color="#0b1a2c"/></linearGradient>
     <radialGradient id="ce-glow"><stop offset="0" stop-color="#ffc46b" stop-opacity="0.55"/><stop offset="1" stop-color="#ffc46b" stop-opacity="0"/></radialGradient>
     <clipPath id="ce-above"><rect width="1200" height="${HORIZON}"/></clipPath>
     <clipPath id="ce-disc"><circle cx="600" cy="190" r="96"/></clipPath>
@@ -3254,7 +3254,7 @@ function comingEmptyArtHtml() {
   <g fill="#fff">${stars.map(([x, y, r]) => `<circle class="ce-star" cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g>
   <g clip-path="url(#ce-above)">
     <ellipse cx="600" cy="205" rx="430" ry="200" fill="url(#ce-glow)"/>
-    <g fill="#ffb36b" opacity="0.26">${clouds.map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}"/>`).join('')}</g>
+    <g fill="#cfe6f3" opacity="0.26">${clouds.map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}"/>`).join('')}</g>
     <g class="ce-sun">
       <circle cx="600" cy="190" r="96" fill="url(#ce-sun)"/>
       <g clip-path="url(#ce-disc)" fill="url(#ce-sky)">${stripes.map(([y, h]) => `<rect x="490" y="${y}" width="220" height="${h}"/>`).join('')}</g>
@@ -5295,7 +5295,7 @@ function uploadPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Apple Sunset: Upload</title>
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#c2540c">
+<meta name="theme-color" content="#1c6495">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Upload">

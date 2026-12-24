@@ -258,15 +258,15 @@
   ARC.half = Math.asin(((ARC.x1 - ARC.x0) / 2) / ARC.r) * 180 / Math.PI;
   const r1 = (n) => Math.round(n * 10) / 10;
   const SKIES = {
-    dawn: ['#fff4de', '#fddcaa', '#f8b071'],
-    morning: ['#cfe7f8', '#e6f1f2', '#fdebd2'],
-    day: ['#bfdff7', '#dfeef6', '#fdf2dd'],
-    afternoon: ['#fdeec6', '#fbd69c', '#f6b473'],
-    dusk: ['#f6b26b', '#ee8a4f', '#d9573f'],
-    late: ['#2a2350', '#7a2f5c', '#d2532f'],
-    predawn: ['#16213f', '#4a2f63', '#e0763a'],
-    night: ['#0f1830', '#1a2146', '#33295a'],
-    sunset: ['#ffe6b0', '#f9b267', '#e4673f'],
+    dawn: ['#eef6fb', '#d3e8f4', '#a9d0e6'],
+    morning: ['#cfe7f8', '#e0eff6', '#f0f7fb'],
+    day: ['#bfdff7', '#dceef8', '#eef6fb'],
+    afternoon: ['#dcecf6', '#bcdcee', '#93c4e0'],
+    dusk: ['#9cc8e2', '#5b9cc6', '#2f74a6'],
+    late: ['#102a43', '#1b4468', '#2f6f9e'],
+    predawn: ['#0f2238', '#173a5a', '#3a7fae'],
+    night: ['#0b1a2c', '#102a43', '#17395a'],
+    sunset: ['#dcecf6', '#a9cfe6', '#5f9fc8'],
     relay: null,
   };
   function skyDefs(id, sky) {
@@ -314,7 +314,7 @@
     if (scene.type === 'cycle') return 'sunset';
     return scene.type === 'relay' ? 'relay' : 'day';
   }
-  const RELAY_STOPS = [['0', '#e0683d'], ['0.3', '#5b2c5e'], ['0.5', '#17203f'], ['0.72', '#5a3566'], ['1', '#f9b877']];
+  const RELAY_STOPS = [['0', '#3a7fae'], ['0.3', '#173a5a'], ['0.5', '#0f2238'], ['0.72', '#1b4468'], ['1', '#9cc8e2']];
   function skyPaint(sky) {
     return sky === 'relay'
       ? 'linear-gradient(90deg,' + RELAY_STOPS.map((st) => st[1] + ' ' + Number(st[0]) * 100 + '%').join(',') + ')'
@@ -482,7 +482,7 @@
     const z = leg(after);
     return '<div class="lineage">' +
       '<svg class="lineage-arc" viewBox="0 0 600 120" preserveAspectRatio="none" aria-hidden="true" focusable="false">' +
-      '<defs><linearGradient id="lineage-ink" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="600" y2="0"><stop offset="0" stop-color="#f6c08a" stop-opacity="0"/><stop offset="0.17" stop-color="#f6b26b"/><stop offset="0.5" stop-color="#e2632f"/><stop offset="0.83" stop-color="#f29a3d"/><stop offset="1" stop-color="#f6c08a" stop-opacity="0"/></linearGradient>' +
+      '<defs><linearGradient id="lineage-ink" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="600" y2="0"><stop offset="0" stop-color="#9cc8e2" stop-opacity="0"/><stop offset="0.17" stop-color="#6aa9d1"/><stop offset="0.5" stop-color="#1c6495"/><stop offset="0.83" stop-color="#4f97c4"/><stop offset="1" stop-color="#9cc8e2" stop-opacity="0"/></linearGradient>' +
       '<linearGradient id="lineage-land" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="600" y2="0"><stop offset="0" stop-color="#14213d" stop-opacity="0"/><stop offset="0.07" stop-color="#14213d" stop-opacity="0.3"/><stop offset="0.27" stop-color="#14213d" stop-opacity="0.3"/><stop offset="0.36" stop-color="#14213d" stop-opacity="0"/><stop offset="0.64" stop-color="#14213d" stop-opacity="0"/><stop offset="0.73" stop-color="#14213d" stop-opacity="0.3"/><stop offset="0.93" stop-color="#14213d" stop-opacity="0.3"/><stop offset="1" stop-color="#14213d" stop-opacity="0"/></linearGradient></defs>' +
       '<path class="lineage-land" d="M0 112L600 112.01"/>' +
       '<path class="lineage-far" d="M0 112L100 80"/><path class="lineage-leg lineage-leg--' + a + '" d="M100 80Q200 48 300 48"/>' +
@@ -568,7 +568,6 @@
               : { scene: { type: 'night', moon: true, seed: seed + 'before' }, big: c.predecessor.name, small: 'came before it' });
         }
       }
-      addSpecs('Price');
       return list;
     }
     if (kind === 'upcoming') {
@@ -578,6 +577,7 @@
           const away = Math.max(0, Math.ceil((asTime(c.comingOn) - asTime(c.today)) / DAY));
           return { scene: { type: 'dawn', sky: 'predawn', below: true, seed }, big: shortDate(c.comingOn), small: away ? 'in ' + days(away) : 'today' };
         })());
+      addSpecs('Price');
       return list;
     }
     if (!c.status) return list;
