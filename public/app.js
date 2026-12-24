@@ -2959,6 +2959,7 @@
         (role ? '<span class="card-featured-role">' + escapeHtmlJS(role.label) + '</span>' : '') +
         '<span class="card-featured-label">Featured</span>' +
         '<div class="card-name-row">' + productIconJS(product, 42) + '<p class="card-name">' + escapeHtmlJS(product.name) + '</p></div>' +
+        (expectedPassed && !isUpcoming ? '<span class="card-featured-gone card-featured-past">' + CROW_PAST_SUN_JS + '<span><span class="card-featured-past-lead">Was expected</span> ' + nextExpected + '</span></span>' : '') +
         countHtml +
         featuredCycleHtmlJS(product, statusInfo, daysInfo) +
         (detailRows.length ? '<div class="card-featured-details">' + detailRows.join('') + '</div>' : '') +

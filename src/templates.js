@@ -2041,12 +2041,17 @@ function featuredCardHtml(product, statusInfo, productsBySlug, role, turn) {
       : '',
     predecessor ? `<div class="card-featured-detail"><span class="card-featured-detail-label">Previous model</span> ${escapeHtml(predecessor.name)}</div>` : '',
   ].filter(Boolean).join('\n');
+  // Once the expected date has gone by, the tile says so: the sun gone
+  // down, and when it was expected. Must match featuredCardHtmlJS().
+  const pastMark = expectedPassed && !isUpcoming
+    ? `<span class="card-featured-gone card-featured-past">${CROW_PAST_SUN}<span><span class="card-featured-past-lead">Was expected</span> ${nextExpected}</span></span>`
+    : '';
   return `<article class="card card--featured${role ? ` card--role-${role.kind}` : ''}" data-category="${escapeHtml(product.category)}"${turn ? ` data-featured-turn="${escapeHtml(product.slug)}"${turn.hidden ? ' hidden' : ''}` : ''}>
   <a class="card-link" href="/products/${product.slug}/">
     ${role ? `<span class="card-featured-role">${escapeHtml(role.label)}</span>` : ''}
     <span class="card-featured-label">Featured</span>
     <div class="card-name-row">${productIcon(product, 42)}<p class="card-name">${escapeHtml(product.name)}</p></div>
-    ${countHtml}
+    ${pastMark}${countHtml}
     ${cycleHtml}
     ${detailRows ? `<div class="card-featured-details">${detailRows}</div>` : ''}
   </a>
