@@ -1405,7 +1405,16 @@ function siteNavHtml(path) {
   const soon = all.length - onSale - gone;
   const under = (href) => (href === '/' ? here === '/' : here.indexOf(href) === 0);
   const mark = (href) => (here === href ? ' aria-current="page"' : under(href) ? ' class="is-here"' : '');
-  const link = (href, label) => `<a href="${href}"${mark(href)}>${label}</a>`;
+  // Icons for the folded menu (phones and upright tablets), where every
+  // entry is a tile; hidden on the wide menu.
+  const linkIcons = {
+    '/categories/': '<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>',
+    '/events/': '<path d="M3 10v4h3l7 4V6l-7 4H3z"/><path d="M17 9.500a4 4 0 0 1 0 5"/>',
+    '/earnings/': '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
+    '/facts/': '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.600.500 1 1.200 1 2.100h5c0-.900.400-1.600 1-2.100A6 6 0 0 0 12 3z"/>',
+    '/gallery/': '<rect x="3" y="5" width="18" height="14" rx="2.500"/><circle cx="8.500" cy="10" r="1.500"/><path d="M21 15.500l-5-5L6 19"/>',
+  };
+  const link = (href, label) => `<a href="${href}"${mark(href)}>${linkIcons[href] ? `<span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">${linkIcons[href]}</svg></span>` : ''}${label}</a>`;
   const panelIcons = {
     sale: '<path d="M3 11.500V4.500A1.500 1.500 0 0 1 4.500 3h7a2 2 0 0 1 1.400.600l8 8a2 2 0 0 1 0 2.800l-6.500 6.500a2 2 0 0 1-2.800 0l-8-8A2 2 0 0 1 3 11.500z"/><circle cx="8" cy="8" r="1.300"/>',
     soon: '<rect x="3.500" y="5" width="17" height="15.500" rx="2.500"/><path d="M3.500 10h17M8 3v4M16 3v4"/>',

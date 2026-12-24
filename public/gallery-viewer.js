@@ -13,13 +13,18 @@
 
   function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
 
-  // Pointer events arrived in Safari 13. On an older iPad or iPhone (iOS 12
-  // and earlier) the same handlers are fed from touch events instead, one
-  // call for each finger that changed.
+  // Fingers are read from touch events, which every iPad and iPhone has
+  // had from the start; pointer events (Safari 13 on) are kept for the
+  // mouse, trackpad and pen. Each handler gets one call per finger that
+  // changed, shaped like a pointer event.
   var HAS_POINTER = !!window.PointerEvent;
+  var HAS_TOUCH = 'ontouchstart' in window;
   var TOUCH_FOR = { pointerdown: 'touchstart', pointermove: 'touchmove', pointerup: 'touchend', pointercancel: 'touchcancel' };
   function onPointer(el, type, handler) {
-    if (HAS_POINTER) { el.addEventListener(type, handler); return; }
+    if (HAS_POINTER) {
+      el.addEventListener(type, HAS_TOUCH ? function (e) { if (e.pointerType !== 'touch') handler(e); } : handler);
+    }
+    if (!HAS_TOUCH) return;
     el.addEventListener(TOUCH_FOR[type], function (e) {
       var stop = function () { if (e.cancelable) e.preventDefault(); };
       for (var i = 0; i < e.changedTouches.length; i++) {
