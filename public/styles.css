@@ -1280,7 +1280,10 @@ label.admin-btn { cursor: pointer; color: #fff; }
 .gp-viewport:focus-visible { box-shadow: 0 0 0 3px var(--accent); }
 /* Slides are stacked; gallery-viewer.js slides the incoming one over the top. */
 .gp-track { position: relative; aspect-ratio: 1; isolation: isolate; } /* keeps slide z-index below the controls */
-.gp-slide { position: absolute; inset: 0; background: #e9eff1; will-change: transform; backface-visibility: hidden; }
+.gp-slide { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: #e9eff1; will-change: transform; backface-visibility: hidden; }
+/* Older Safari (an original iPad Air, say) has no aspect-ratio: the square
+   comes from padding instead. */
+@supports not (aspect-ratio: 1) { .gp-track { height: 0; padding-top: 100%; } }
 .gp-slide.gp-on-top { box-shadow: 0 0 28px rgba(0, 0, 0, 0.22); }
 .gp-slide img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; -webkit-user-drag: none; }
 
@@ -1317,16 +1320,16 @@ label.admin-btn { cursor: pointer; color: #fff; }
 .gp-viewer-lock, .gp-viewer-lock body { overflow: hidden; }
 .gp-viewer {
   --gp-dim: 1;
-  position: fixed; inset: 0; z-index: 1000; background: rgba(255, 255, 255, 0);
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1000; background: rgba(255, 255, 255, 0);
   transition: background-color 300ms ease;
   -webkit-user-select: none; user-select: none;
 }
 .gp-viewer--open { background: rgba(255, 255, 255, calc(var(--gp-dim) * 1)); }
-.gp-viewer-viewport { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: zoom-in; }
+.gp-viewer-viewport { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; touch-action: none; cursor: zoom-in; }
 .gp-viewer--zoomed .gp-viewer-viewport { cursor: zoom-out; }
 .gp-viewer-track { position: relative; height: 100%; isolation: isolate; }
 .gp-viewer-slide {
-  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center;
   will-change: transform; backface-visibility: hidden;
 }
 /* In the viewer the slides are transparent, so just the photo itself
@@ -2960,7 +2963,9 @@ main:has(> .intro-hero) { padding-bottom: 1.75rem; }
 .earnings-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .earnings-table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 520px; }
 .earnings-table th, .earnings-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
-.earnings-table thead th { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-secondary); }
+.earnings-table thead th { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #fff; background: #16446d; border-bottom: 0; vertical-align: middle; }
+.earnings-table thead th:first-child { border-radius: 8px 0 0 8px; }
+.earnings-table thead th:last-child { border-radius: 0 8px 8px 0; }
 .earnings-table tbody th { font-weight: 700; white-space: nowrap; }
 .earnings-table td:last-child { white-space: nowrap; text-align: right; }
 .earnings-table a { color: var(--accent); font-weight: 600; text-decoration: none; }
