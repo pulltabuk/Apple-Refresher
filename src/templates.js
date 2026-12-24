@@ -1406,7 +1406,13 @@ function siteNavHtml(path) {
   const under = (href) => (href === '/' ? here === '/' : here.indexOf(href) === 0);
   const mark = (href) => (here === href ? ' aria-current="page"' : under(href) ? ' class="is-here"' : '');
   const link = (href, label) => `<a href="${href}"${mark(href)}>${label}</a>`;
-  const inPanel = (href, kind, title, note) => `<a class="nav-panel-link nav-panel-link--${kind}" href="${href}"${here === href ? ' aria-current="page"' : ''}><span class="nav-panel-title">${title}</span><span class="nav-panel-note">${note}</span></a>`;
+  const panelIcons = {
+    sale: '<path d="M3 11.500V4.500A1.500 1.500 0 0 1 4.500 3h7a2 2 0 0 1 1.400.600l8 8a2 2 0 0 1 0 2.800l-6.500 6.500a2 2 0 0 1-2.800 0l-8-8A2 2 0 0 1 3 11.500z"/><circle cx="8" cy="8" r="1.300"/>',
+    soon: '<rect x="3.500" y="5" width="17" height="15.500" rx="2.500"/><path d="M3.500 10h17M8 3v4M16 3v4"/>',
+    gone: '<rect x="3" y="4" width="18" height="5" rx="1.500"/><path d="M5 9v9.500A1.500 1.500 0 0 0 6.500 20h11a1.500 1.500 0 0 0 1.500-1.500V9M10 13h4"/>',
+    all: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.010M4 12h.010M4 18h.010"/>',
+  };
+  const inPanel = (href, kind, title, note) => `<a class="nav-panel-link nav-panel-link--${kind}" href="${href}"${here === href ? ' aria-current="page"' : ''}><span class="nav-panel-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">${panelIcons[kind]}</svg></span><span class="nav-panel-title">${title}</span><span class="nav-panel-note">${note}</span></a>`;
   const inProducts = ['/products/', '/coming-soon/', '/discontinued/', '/a-z/'].some(under);
   const count = (n, one, many, none) => (n ? `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}` : none);
   return `<nav class="site-nav" id="site-nav" aria-label="Main">
@@ -3435,6 +3441,9 @@ function aboutHowLong(ms) {
   return `in about ${Math.round(months / 12)} years`;
 }
 
+// The mark on a line whose expected date has passed: the sun gone down.
+const CROW_PAST_SUN = '<svg class="crow-past-sun" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M5.5 14.5a6.500 6.500 0 0 1 13 0z" fill="#f68b2c"/><path d="M2.500 14.500h19M7 19h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+
 // One row per family still going on the Next expected page. Where a product row asks
 // "how long has it been?", this asks "what's next for the family?": the
 // latest release, a New tag for 30 days after one, and when the next is
@@ -3482,14 +3491,17 @@ function categoryRowHtml({ category, items }) {
   const nextAt = next.kind === 'coming' ? new Date(upcoming).getTime()
     : next.kind === 'next' || next.kind === 'due' || next.kind === 'overdue' ? new Date(lastDate).getTime() + cad.avg * 86400000 : '';
   const sortData = `data-name="${escapeHtml(category)}" data-search="${escapeHtml([category].concat(products.map((p) => p.name)).join(' '))}" data-next="${nextAt}" data-latest="${lastDate ? new Date(lastDate).getTime() : ''}"`;
-  const html = `<a class="crow" href="/categories/${slugify(category)}/" data-category="${escapeHtml(category)}" ${sortData}>
+  // A line whose expected date has passed is marked: a tinted row and the
+  // sun gone down beside the words.
+  const datePassed = next.kind === 'due' || next.kind === 'overdue';
+  const html = `<a class="crow${datePassed ? ` crow--${next.kind}` : ''}" href="/categories/${slugify(category)}/" data-category="${escapeHtml(category)}" ${sortData}>
   <span class="crow-icon">${categoryIcon(category, 28)}</span>
   <span class="crow-main">
     <span class="crow-name">${escapeHtml(category)}${isNew ? ' <span class="crow-new">New</span>' : ''}</span>
     <span class="crow-latest">${latest}</span>
     <span class="crow-count">${count}</span>
   </span>
-  <span class="crow-next crow-next--${next.kind}"${next.why ? ` title="${escapeHtml(next.why)}"` : ''}><span class="crow-next-value">${escapeHtml(next.value)}</span><span class="crow-next-caption">${escapeHtml(next.caption)}</span></span>
+  <span class="crow-next crow-next--${next.kind}"${next.why ? ` title="${escapeHtml(next.why)}"` : ''}><span class="crow-next-value">${datePassed ? CROW_PAST_SUN : ''}${escapeHtml(next.value)}</span><span class="crow-next-caption">${escapeHtml(next.caption)}</span></span>
 </a>`;
   return { category, nextAt, html };
 }

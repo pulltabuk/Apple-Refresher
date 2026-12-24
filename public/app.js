@@ -3391,6 +3391,7 @@
     if (months < 24) return 'in about ' + pluralJS(months, 'month', 'months');
     return 'in about ' + Math.round(months / 12) + ' years';
   }
+  var CROW_PAST_SUN_JS = '<svg class="crow-past-sun" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M5.5 14.5a6.500 6.500 0 0 1 13 0z" fill="#f68b2c"/><path d="M2.500 14.500h19M7 19h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
   function categoryRowHtmlJS(category, products) {
     var today = new Date().toISOString().slice(0, 10);
     var current = products.filter(function (p) { return !p.discontinued; });
@@ -3436,7 +3437,8 @@
       : next.kind === 'next' || next.kind === 'due' || next.kind === 'overdue' ? new Date(lastDate).getTime() + cad.avg * 86400000 : '';
     var sortData = 'data-name="' + escapeHtmlJS(category) + '" data-search="' + escapeHtmlJS([category].concat(products.map(function (p) { return p.name; })).join(' ')) +
       '" data-next="' + nextAt + '" data-latest="' + (lastDate ? new Date(lastDate).getTime() : '') + '"';
-    return '<a class="crow" href="/categories/' + slugifyJS(category) + '/" data-category="' + escapeHtmlJS(category) + '" ' + sortData + '>' +
+    var datePassed = next.kind === 'due' || next.kind === 'overdue';
+    return '<a class="crow' + (datePassed ? ' crow--' + next.kind : '') + '" href="/categories/' + slugifyJS(category) + '/" data-category="' + escapeHtmlJS(category) + '" ' + sortData + '>' +
       '<span class="crow-icon">' + categoryIconJS(category, 28) + '</span>' +
       '<span class="crow-main">' +
         '<span class="crow-name">' + escapeHtmlJS(category) + (isNew ? ' <span class="crow-new">New</span>' : '') + '</span>' +
@@ -3444,7 +3446,7 @@
         '<span class="crow-count">' + count + '</span>' +
       '</span>' +
       '<span class="crow-next crow-next--' + next.kind + '"' + (next.why ? ' title="' + escapeHtmlJS(next.why) + '"' : '') + '>' +
-        '<span class="crow-next-value">' + escapeHtmlJS(next.value) + '</span><span class="crow-next-caption">' + escapeHtmlJS(next.caption) + '</span></span>' +
+        '<span class="crow-next-value">' + (datePassed ? CROW_PAST_SUN_JS : '') + escapeHtmlJS(next.value) + '</span><span class="crow-next-caption">' + escapeHtmlJS(next.caption) + '</span></span>' +
     '</a>';
   }
 
