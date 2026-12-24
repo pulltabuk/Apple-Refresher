@@ -3380,12 +3380,10 @@ a.countdown-done-badge:hover .countdown-done-go { transform: translateX(3px); }
 /* "End of the line" is the dark yellow from the top of the sunset logo,
    with navy writing: clear of the navy used everywhere else. */
 .tl-entry-type--end, .badge--end { background: #eba226; color: #102a43; }
-.league-status .badge--end { margin-left: 4px; }
 .key-fact.key-fact--end { background: #112232; border-color: #112232; }
 .key-fact--end .key-fact-label { color: rgba(255, 255, 255, 0.7); }
 .key-fact--end .key-fact-value { color: #fff; }
 @media (max-width: 900px) {
-  .league-status .badge--end { display: block; width: max-content; margin: 6px 0 0; white-space: nowrap; }
 }
 
 /* A key fact quoted from the family ("across iPhone") rather than the product */
@@ -5162,7 +5160,6 @@ a.lineage-node:hover .lineage-name { text-decoration-thickness: 2.5px; }
   .league-name-link { gap: 12px; }
   .league-name-link .placeholder-icon { padding: 8px; }
   .league-name-link .league-name-words > span { font-size: 16px; }
-  .league-status .badge--end { display: inline-block; margin: 6px 0 0; }
 }
 
 /* "Release history ↓": a smaller, tidier pill. The sunset gradient, a
@@ -6966,3 +6963,12 @@ em, i, cite, address, dfn, var { font-style: normal; }
 .search-page-group h2 { margin: 0; padding: 10px 16px; border-radius: 14px 14px 0 0; background: #16446d; color: #fff; letter-spacing: 0.08em; }
 .search-page-group h2 .search-page-count { opacity: 0.75; }
 .search-page-group .search-page-list { border-top: 0; border-radius: 0 0 14px 14px; }
+
+/* A row's status labels ("Discontinued 9 Sept 2014", "End of the line"):
+   the same space between them whether they sit side by side or one
+   wraps under the other, and lined up on the left when they wrap. */
+.league-status .badge { display: inline-block; vertical-align: top; margin: 3px 6px 3px 0; white-space: nowrap; }
+/* Gallery tags: a little more room between them, the same across and down. */
+.gallery-strip-pills, .gallery-tags-row { gap: 6px; }
+.gallery-tags { gap: 6px; }
+.card--event-archive .gallery-tags-row { gap: 8px; }
