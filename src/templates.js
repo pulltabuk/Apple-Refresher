@@ -2331,7 +2331,7 @@ function factsMonthPage({ facts, products, todayKey, history, month, months, sit
 <h1 class="tone-h">${twoTone('Facts from ' + escapeHtml(name))}</h1>
 <p class="page-intro">Every &ldquo;Did you know?&rdquo; shown on the Apple Sunset homepage in ${escapeHtml(name)}, newest first.</p>
 <div class="controls-row facts-controls">
-  <input type="search" id="facts-search" class="search-input" placeholder="Search these facts…" aria-label="Search facts">
+  <input type="search" id="facts-search" class="search-input" placeholder="Search all facts…" aria-label="Search all facts">
 </div>
 <p id="facts-no-results" class="page-intro" hidden>No facts match your search.</p>
 <div id="facts-list" class="facts-list facts-list--month" data-mode="facts" data-only-month="${month}" data-today-key="${escapeHtml(todayKey || '')}" data-history="${escapeHtml(JSON.stringify(history || []))}">${inner}</div>

@@ -3947,7 +3947,10 @@
           todayKey: factsListSection.getAttribute('data-today-key') || '',
           history: history,
           recentMonths: Number(factsListSection.getAttribute('data-recent-months')) || 0,
-          onlyMonth: factsListSection.getAttribute('data-only-month') || '',
+          // A month's page is built with that month alone; here every month
+          // is drawn, the others kept out of sight until someone searches,
+          // so its search finds any fact.
+          showMonth: factsListSection.getAttribute('data-only-month') || '',
         });
         factsListSection.innerHTML = html;
         var noFacts = document.getElementById('no-facts');

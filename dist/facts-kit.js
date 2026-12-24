@@ -2722,7 +2722,9 @@
       return diary.length ? '<div class="facts-grid">' + diary.map(card).join('') + '</div>' : '';
     }
     const months = Array.from(new Set(diary.map((e) => e.shown.slice(0, 7))));
-    const recent = options.recentMonths ? months.slice(0, options.recentMonths) : months;
+    // options.showMonth ('2026-10'): a month's own page once the browser has
+    //   every fact: that month shows, and the rest wait for a search.
+    const recent = options.showMonth ? [options.showMonth] : options.recentMonths ? months.slice(0, options.recentMonths) : months;
     const isOlder = (m) => recent.indexOf(m) === -1;
     let diaryHtml = '';
     let year = '';
@@ -2738,7 +2740,7 @@
           diaryHtml += '<section class="facts-year' + (yearOlder ? ' facts-year--older' : '') + '" data-year="' + y + '"><h2 class="facts-year-title">' + y + '</h2>';
           year = y;
         }
-        diaryHtml += '<section class="facts-month' + (isOlder(m) ? ' facts-month--older' : '') + '" data-month="' + m + '"><h3 class="facts-month-title">' + MONTH_NAMES_LONG[Number(m.slice(5, 7)) - 1] + '</h3><div class="facts-grid">';
+        diaryHtml += '<section class="facts-month' + (isOlder(m) ? ' facts-month--older' : '') + '" data-month="' + m + '"><h3 class="facts-month-title">' + MONTH_NAMES_LONG[Number(m.slice(5, 7)) - 1] + ' <span class="facts-month-year">' + y + '</span></h3><div class="facts-grid">';
         month = m;
       }
       diaryHtml += card(e);
