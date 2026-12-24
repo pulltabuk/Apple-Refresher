@@ -6960,3 +6960,9 @@ em, i, cite, address, dfn, var { font-style: normal; }
 /* A white frame round the whole dropdown (like the ring round the search
    box), so its dark blue heading stands clear of the dark blue header. */
 .site-search-dropdown { top: calc(100% + 13px); box-shadow: 0 0 0 3px #fff, 0 16px 36px rgba(8, 26, 46, 0.38); }
+
+/* Search page: each group's heading ("Categories", "Products", "Photo
+   albums"...) is a dark blue bar across the top of its list, in white. */
+.search-page-group h2 { margin: 0; padding: 10px 16px; border-radius: 14px 14px 0 0; background: #16446d; color: #fff; letter-spacing: 0.08em; }
+.search-page-group h2 .search-page-count { opacity: 0.75; }
+.search-page-group .search-page-list { border-top: 0; border-radius: 0 0 14px 14px; }

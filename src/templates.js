@@ -1527,6 +1527,7 @@ ${bodyHtml}
       <a href="/facts/">Facts</a>
       <a href="/gallery/">Gallery</a>
       <a href="/feed.xml">RSS Feed</a>
+      <a href="/search/">Search</a>
     </nav>
     <p>Apple Sunset is an independent tracker and is not affiliated with Apple Inc.</p>
     <p class="footer-email">Email <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a></p>
