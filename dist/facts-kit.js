@@ -3529,7 +3529,7 @@
       : '';
     // The links sit together as a row of buttons under the fact (the
     // first is the main one: see .fact-actions in styles.css).
-    return '<p class="fact-label">Did you know?</p><p class="fact-kicker">Fact of the day</p>' + subject +
+    return subject +
       '<div class="fact-text" data-fact-key="' + escapeHtml(item.key) + '" data-fact-href="' + href + '" data-fact-name="' + escapeHtml(item.name) + '" data-fact-post="' + escapeHtml(item.post || item.plain) + '">' + body + '</div>' +
       '<div class="fact-actions">' +
       (item.slug ? '<a href="' + href + '" class="fact-more-link fact-related-link">More on the ' + escapeHtml(item.name) + ' <span aria-hidden="true">&rarr;</span></a>' : '') +
