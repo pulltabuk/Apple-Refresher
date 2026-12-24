@@ -1433,7 +1433,7 @@ function siteNavHtml(path) {
             ${inPanel('/products/', 'sale', 'On sale now', count(onSale, 'product you can buy today', 'products you can buy today', 'What you can buy today'))}
             ${inPanel('/coming-soon/', 'soon', 'Coming soon', count(soon, 'announced and on its way', 'announced and on their way', 'Announced, not out yet'))}
             ${inPanel('/discontinued/', 'gone', 'Discontinued', count(gone, 'product Apple has retired', 'products Apple has retired', 'Everything Apple has retired'))}
-            ${inPanel('/a-z/', 'all', 'A&ndash;Z', count(all.length, 'product, by name', 'products, by name', 'Every product, by name'))}
+            ${inPanel('/a-z/', 'all', 'A&ndash;Z All Products', count(all.length, 'product, by name', 'products, by name', 'Every product, by name'))}
           </div>
         </div>
         <span class="nav-label" aria-hidden="true">More</span>
