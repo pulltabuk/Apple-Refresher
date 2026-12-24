@@ -6972,3 +6972,15 @@ em, i, cite, address, dfn, var { font-style: normal; }
 .gallery-strip-pills, .gallery-tags-row { gap: 6px; }
 .gallery-tags { gap: 6px; }
 .card--event-archive .gallery-tags-row { gap: 8px; }
+
+/* Searching facts: every month is searched, and each month in the results
+   is headed with its year too ("October 2026") in place of separate year
+   headings. */
+.facts-month-year { display: none; }
+.facts-list.is-searching .facts-month-year { display: inline; }
+.facts-list.is-searching .facts-year-title { display: none; }
+.facts-list.is-searching .facts-year + .facts-year { padding-top: 1.25rem; border-top-width: 1px; }
+/* A month's own page: its facts alone until someone searches (the page's
+   title already names the month). */
+.facts-list--month:not(.is-searching) :is(.facts-year-title, .facts-month-title) { display: none; }
+.facts-list--month:not(.is-searching) :is(.facts-year, .facts-month) { margin: 0; padding: 0; border: 0; }
