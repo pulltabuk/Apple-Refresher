@@ -6927,3 +6927,29 @@ em, i, cite, address, dfn, var { font-style: normal; }
 @media (min-width: 701px) {
   .hx-featured .hero-stack-cards .card--featured .card-link > .card-featured-role { box-sizing: border-box; min-height: calc(2.4em + 22px); }
 }
+
+/* The folded menu (phones and upright tablets): each entry is a tile in
+   its own shade of blue with its own icon, so they are easy to tell
+   apart. The page you are on is the navy tile with a white edge. */
+.nav-ico { display: none; }
+@media (max-width: 860px) {
+  /* (Space beside the icon is a margin, not a gap: older iPads ignore gap here.) */
+  .site-nav .site-nav-links > a, .site-nav .nav-panel-link { display: flex; align-items: center; gap: 0; background: #1c6495; }
+  .site-nav .nav-ico, .site-nav .nav-panel-ico { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 8px; margin-right: 10px; background: rgba(255, 255, 255, 0.2); color: #fff; }
+  .site-nav .nav-ico svg, .site-nav .nav-panel-ico svg { display: block; width: 16px; height: 16px; }
+  .site-nav a.site-nav-home svg { box-sizing: border-box; width: 28px; height: 28px; padding: 5px; border-radius: 8px; margin-right: 10px; background: rgba(255, 255, 255, 0.2); }
+  .site-nav .site-nav-links > a.site-nav-home { background: #2472a8; }
+  .site-nav .nav-panel-link--sale { background: #1a7f98; }
+  .site-nav .nav-panel-link--soon { background: #3565b5; }
+  .site-nav .nav-panel-link--gone { background: #566f86; }
+  .site-nav .nav-panel-link--all { background: #1d5a8a; }
+  .site-nav .site-nav-links > a[href="/categories/"] { background: #2b7bb0; }
+  .site-nav .site-nav-links > a[href="/events/"] { background: #34509e; }
+  .site-nav .site-nav-links > a[href="/earnings/"] { background: #17708a; }
+  .site-nav .site-nav-links > a[href="/facts/"] { background: #3f6aa0; }
+  .site-nav .site-nav-links > a[href="/gallery/"] { background: #225e80; }
+  .site-nav .site-nav-links a[aria-current], .site-nav .site-nav-links a.is-here { background: #0b2038; box-shadow: inset 0 0 0 2px #fff; }
+}
+@media (max-width: 359px) {
+  .site-nav .nav-ico, .site-nav .nav-panel-ico { display: none; }
+}
