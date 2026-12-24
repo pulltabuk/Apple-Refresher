@@ -3377,7 +3377,9 @@ a.countdown-done-badge:hover .countdown-done-go { transform: translateX(3px); }
 /* The last product of a family whose line has ended: a black "End of
    the line" pill on its timeline entry and in the family list, and a
    black tile on its page. */
-.tl-entry-type--end, .badge--end { background: #112232; color: #fff; }
+/* "End of the line" is the site's sunset orange: the last of its line,
+   and clear of the navy used everywhere else. */
+.tl-entry-type--end, .badge--end { background: #b84e0c; color: #fff; }
 .league-status .badge--end { margin-left: 4px; }
 .key-fact.key-fact--end { background: #112232; border-color: #112232; }
 .key-fact--end .key-fact-label { color: rgba(255, 255, 255, 0.7); }
@@ -5114,7 +5116,6 @@ a.lineage-node:hover .lineage-name { text-decoration-thickness: 2.5px; }
 .league-row--end { --row-edge: #277ecf; --row-tile: #112232; --row-ink: #4190db; }
 .league-table td { padding: 14px 16px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: #fff; transition: background-color 0.15s ease, border-color 0.15s ease; }
 .league-table td:first-child { padding-left: 20px; border-left: 1px solid var(--border); border-radius: 16px 0 0 16px; }
-.league-row--end td:first-child { box-shadow: none; background-image: linear-gradient(180deg, #4190db, #277ecf 55%, #2d48b3); background-size: 5px 100%; background-repeat: no-repeat; }
 .league-table td:last-child { padding-right: 44px; border-right: 1px solid var(--border); border-radius: 0 16px 16px 0; position: relative; }
 .league-table td:last-child::after { content: "\203A"; position: absolute; right: 18px; top: 50%; transform: translateY(-54%); color: #a6b4be; font-size: 24px; font-weight: 400; line-height: 1; transition: transform 0.15s ease, color 0.15s ease; }
 .league-table tbody tr { transition: transform 0.15s ease, filter 0.15s ease; }
@@ -5150,7 +5151,6 @@ a.lineage-node:hover .lineage-name { text-decoration-thickness: 2.5px; }
   .league-table, .league-table tbody { display: block; }
   .league-table thead { display: none; }
   .league-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "rank name price" "rank status status"; align-items: center; gap: 10px 10px; margin: 0 0 10px; padding: 14px 14px 14px 16px; border: 1px solid var(--border); border-radius: 16px; background: #fff; }
-  .league-row--end { box-shadow: none; background: linear-gradient(180deg, #4190db, #277ecf 55%, #2d48b3) 0 0 / 5px 100% no-repeat, #fff; }
   .league-table .league-row td { display: block; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
   .league-table td.league-rank { grid-area: rank; align-self: start; width: auto; padding-top: 12px; }
   .league-table td.league-name { grid-area: name; }
