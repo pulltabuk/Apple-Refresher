@@ -6953,3 +6953,7 @@ em, i, cite, address, dfn, var { font-style: normal; }
 @media (max-width: 359px) {
   .site-nav .nav-ico, .site-nav .nav-panel-ico { display: none; }
 }
+
+/* Search dropdown: the group headings ("Categories", "Products") sit in
+   a dark blue bar, in white. */
+.site-search-dropdown-head { margin: 0; padding: 7px 14px; background: #16446d; color: #fff; font-size: 11px; letter-spacing: 0.08em; }
