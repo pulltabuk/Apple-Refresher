@@ -6916,3 +6916,9 @@ em, i, cite, address, dfn, var { font-style: normal; }
 @media (min-width: 961px) and (max-width: 1120px) {
   .hx-featured .hero-stack-cards .card--featured .card-featured-count-number.card-featured-count-number--long { font-size: 46px; }
 }
+/* Side by side, the three bars are one depth: room for a heading that
+   runs to two lines ("Most recently updated"), so the product names
+   below start level. */
+@media (min-width: 701px) {
+  .hx-featured .hero-stack-cards .card--featured .card-link > .card-featured-role { box-sizing: border-box; min-height: calc(2.4em + 22px); }
+}
