@@ -265,7 +265,9 @@ async function savePost(request, post) {
   const card = {
     label: kind,
     title: oneLine(given.title, 40) || guess.title,
-    headline: oneLine(given.headline, 24) || guess.headline,
+    // (A headline too long for the card is not cut short: the one worked
+    // out from the words is used.)
+    headline: (oneLine(given.headline, 60).length <= 24 && oneLine(given.headline, 60)) || guess.headline,
     line: oneLine(given.line, 110) || guess.line,
     icon: 'auto',
     source: '',
