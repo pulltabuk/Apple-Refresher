@@ -533,21 +533,25 @@
     if (kind === 'discontinued') {
       const from = c.launch;
       const to = p.discontinued_date;
-      if (from || to) {
-        add('When was the ' + n + ' released and discontinued?',
-          'The ' + n + (from ? ' was released ' + onDate(from) : '') + (from && to ? ' and discontinued ' + onDate(to) : to ? ' was discontinued ' + onDate(to) : '') + '.' +
-          (c.announced && c.announced !== from ? ' Apple announced it ' + onDate(c.announced) + '.' : ''), '', true,
-          from && to
-            ? { scene: { type: 'arc', t: 1.2, seed, left: yearOf(from), right: yearOf(to) }, big: monthYear(from) + ' \u2013 ' + monthYear(to), small: 'from release to the end' }
-            : { scene: { type: 'night', set: true, seed }, big: shortDate(to || from), small: to ? 'discontinued' : 'released' });
-      }
+      // One card for when it was on sale and for how long: the number of
+      // days is the answer at a glance, with both dates set out under it.
       if (from && to) {
         const exact = precision(from) === 'day' && precision(to) === 'day';
         const span = spanText(from, to);
-        add('How long was the ' + n + ' sold?',
-          'The ' + n + ' was on sale for ' + (exact ? days(Math.round((asTime(to) - asTime(from)) / DAY)) + ' (' + span + ')' : 'about ' + span) +
-          ', from ' + dateText(from) + ' to ' + dateText(to) + '.', '', true,
-          { scene: { type: 'night', moon: true, seed: seed + 'sold' }, big: exact ? days(Math.round((asTime(to) - asTime(from)) / DAY)) : 'About ' + span, small: exact ? span + ' on sale' : 'on sale' });
+        const count = exact ? days(Math.round((asTime(to) - asTime(from)) / DAY)) : '';
+        const length = exact ? count + ' (' + span + ')' : span ? 'about ' + span : '';
+        add('When was the ' + n + ' released and discontinued?',
+          'The ' + n + ' was released ' + onDate(from) + ' and discontinued ' + onDate(to) + (length ? ', after ' + length + ' on sale' : '') + '.' +
+          (c.announced && c.announced !== from ? ' Apple announced it ' + onDate(c.announced) + '.' : ''), '', true,
+          { scene: { type: 'arc', t: 1.2, seed, left: yearOf(from), right: yearOf(to) },
+            big: exact ? count : span ? 'About ' + span : monthYear(from) + ' \u2013 ' + monthYear(to),
+            small: exact ? span + ' on sale' : span ? 'on sale' : 'from release to the end',
+            dates: [['Released', shortDate(from)], ['Discontinued', shortDate(to)]] });
+      } else if (from || to) {
+        add('When was the ' + n + ' released and discontinued?',
+          'The ' + n + (from ? ' was released ' + onDate(from) : ' was discontinued ' + onDate(to)) + '.' +
+          (c.announced && c.announced !== from ? ' Apple announced it ' + onDate(c.announced) + '.' : ''), '', true,
+          { scene: { type: 'night', set: true, seed }, big: shortDate(to || from), small: to ? 'discontinued' : 'released' });
       }
       addSpecs('Launch price');
       if (c.successor || c.endOfLine || c.predecessor) {
@@ -648,6 +652,8 @@
       sceneHtml(item.scene, 'qs' + i) +
       '<div class="qa-body"><h2 class="qa-q">' + esc(item.q) + '</h2>' +
       (item.big ? '<p class="qa-fig"><span class="qa-fig-big">' + esc(item.big) + '</span>' + (item.small ? ' <span class="qa-fig-small">' + esc(item.small) + '</span>' : '') + '</p>' : '') +
+      // From one date to the other: [['Released', '28 Feb 2006'], ['Discontinued', '5 Sept 2007']].
+      (item.dates && item.dates.length ? '<dl class="qa-dates">' + item.dates.map((d) => '<div class="qa-date"><dt>' + esc(d[0]) + '</dt><dd>' + esc(d[1]) + '</dd></div>').join('<span class="qa-dates-to" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span>') + '</dl>' : '') +
       (/^<ul/.test(item.html) ? item.html : '<p class="qa-a">' + item.html + '</p>') + '</div></div>').join('') + '</section>';
   }
 
