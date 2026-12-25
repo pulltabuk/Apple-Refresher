@@ -1781,7 +1781,16 @@
     // Whose video it is, under it (as the build's FactsKit.videoLabelHtml).
     var videoLabel = videoLabelHtmlJS(product.video_url);
     var pressRow = pressRowJS(product.press_release_url);
-    var videoBlock = !video || video.kind === 'link'
+    // The build looked up the video's title and picture; they ride on
+    // its card, and are kept while the video is the same one.
+    var oldCard = document.querySelector('.product-page .video-card');
+    var sameVideo = oldCard && video && oldCard.getAttribute('data-src') === video.src;
+    var videoCard = video && video.kind === 'embed' && window.SeoKit && window.SeoKit.videoCard ? window.SeoKit.videoCard({
+      src: video.src, host: video.host, vertical: video.vertical, name: product.name,
+      title: sameVideo ? oldCard.getAttribute('data-title') || '' : '', thumb: sameVideo ? oldCard.getAttribute('data-thumb') || '' : '',
+      labelHtml: videoLabel, watchUrl: videoPlainJS(String(product.video_url).trim())
+    }) : '';
+    var videoBlock = !video || video.kind !== 'file'
       ? ''
       : video.kind === 'file'
       ? '<video class="product-video" src="' + escapeHtmlJS(video.src) + '" controls></video>'
@@ -1841,8 +1850,7 @@
     var seo = window.SeoKit ? window.SeoKit.product(productSeoFactsJS(product, status, productsBySlug, {
       launch: launch, latest: latest, endOfLine: endOfLine, announced: newestInfo.announced, hasTimeline: timelinePoints.length > 0,
       pressLabel: pressRow ? pressRow.short : '',
-      video: !video ? null : video.kind === 'link' ? { label: 'Watch on ' + video.host, url: video.src }
-        : video.kind === 'embed' ? { label: 'Watch on ' + video.host, url: videoPlainJS(String(product.video_url).trim()) } : null
+      video: video && video.kind === 'link' ? { label: 'Watch on ' + video.host, url: video.src } : null
     })) : null;
     lastProductSeoJS = seo;
     var todayIso = new Date().toISOString().slice(0, 10);
@@ -1898,6 +1906,7 @@
           (product.did_you_know ? '<aside class="did-you-know"><p class="did-you-know-label">Did you know?</p><div class="did-you-know-text">' + sanitizeRichTextJS(product.did_you_know) + '</div>' + (product.did_you_know_date ? '<p class="did-you-know-date">As of ' + formatDateJS(String(product.did_you_know_date).slice(0, 7)) + '</p>' : '') + '</aside>' : '') +
         '</div>' +
       '</div>' +
+      videoCard +
       // Under the top block, at the page's full width (as productPage() in
       // src/templates.js).
       (product.rumor_note ? '<div class="callout"><div class="callout-head"><h2 class="callout-label tone-h">' + twoToneJS('Notes') + '</h2>' + (releaseHistorySection ? '<a class="jump-pill" href="#release-history">Release history <span aria-hidden="true">&darr;</span></a>' : '') + '</div><div class="callout-body' + (String(product.rumor_note || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().length > 700 ? ' callout-body--cols' : '') + '">' + sanitizeRichTextJS(product.rumor_note) + '</div></div>' : '') +
@@ -2023,6 +2032,44 @@
   // plays once, when its tile first scrolls into view: the sun travels
   // to its place. A live redraw puts new tiles on the page; the ones
   // already seen are left as they stand rather than played again.
+  // A product's video card: pressing it puts the player in the card and
+  // starts it. Nothing is loaded from the video's site before that. Only
+  // the two players the card is ever built for are accepted.
+  document.addEventListener('click', function (e) {
+    var hit = e.target && e.target.closest ? e.target.closest('.video-card-play, .video-card-close') : null;
+    if (!hit) return;
+    var card = hit.closest('.video-card');
+    if (!card) return;
+    var frame = card.querySelector('.video-card-frame');
+    if (hit.classList.contains('video-card-close')) {
+      if (frame) frame.parentNode.removeChild(frame);
+      card.classList.remove('video-card--playing');
+      var again = card.querySelector('.video-card-play');
+      if (again) again.focus();
+      return;
+    }
+    if (frame) return;
+    var play = card.getAttribute('data-play') || '';
+    if (!/^https:\/\/(www\.youtube-nocookie\.com\/embed\/|player\.vimeo\.com\/video\/)/.test(play)) return;
+    var title = card.querySelector('.video-card-title');
+    frame = document.createElement('div');
+    frame.className = 'video-card-frame';
+    var player = document.createElement('iframe');
+    player.src = play;
+    player.title = (title ? title.textContent : 'Video') + ' on ' + (card.getAttribute('data-host') || 'its own site');
+    player.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+    player.referrerPolicy = 'strict-origin-when-cross-origin';
+    player.allowFullscreen = true;
+    var close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'video-card-close';
+    close.textContent = 'Close video';
+    frame.appendChild(player);
+    frame.appendChild(close);
+    card.insertBefore(frame, card.firstChild);
+    card.classList.add('video-card--playing');
+  });
+
   var skiesSeen = {};
   function wireSkies(root) {
     var section = (root || document).querySelector('.qa');
@@ -4126,6 +4173,8 @@
         products.forEach(function (p) { bySlug[p.slug] = p; });
         var product = bySlug[slugFromUrl];
         if (!product) return;
+        // Redrawing would stop a video that is already playing.
+        if (productPageEl.querySelector('.video-card--playing')) return;
         var status = product.discontinued ? null : computeStatusJS(product);
         productPageEl.innerHTML = productBodyHtmlJS(product, status, bySlug, galleryPhotos);
         wireSkies(productPageEl);

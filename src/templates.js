@@ -2141,6 +2141,12 @@ function normalizedAnnouncedProducts(event) {
 
 // The main colour of each event's artwork (src/event-colours.js), keyed by
 // image address, for the tile's frame and glow. Set by build.js.
+// Titles (and Vimeo pictures) of the products' videos, by the player's
+// address: see src/video-titles.js.
+let videoTitles = {};
+function setVideoTitles(map) {
+  videoTitles = map || {};
+}
 let eventTints = {};
 function setEventTints(map) {
   eventTints = map || {};
@@ -4062,12 +4068,19 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
   // repeats what is already above it and in the timeline.
   const timelineCoversOnlyThisProduct = productGenerations(product).length < 2;
 
-  // An uploaded file or a YouTube/Vimeo link plays beside the details;
-  // any other video link is a row in the details (see FactsKit.videoInfo).
+  // An uploaded file plays beside the details. A YouTube or Vimeo video
+  // is a small card under them that plays where it is when pressed
+  // (SeoKit.videoCard). Any other video link is a button with the other
+  // links (see FactsKit.videoInfo).
   const video = FactsKit.videoInfo(product.video_url);
   // Whose video it is (official, Apple-made, independent), under it.
   const videoLabel = FactsKit.videoLabelHtml(product.video_url);
-  const videoBlock = !video || video.kind === 'link'
+  const videoMeta = video && video.kind === 'embed' ? videoTitles[video.src.split('?')[0]] || {} : {};
+  const videoCard = video && video.kind === 'embed' ? SeoKit.videoCard({
+    src: video.src, host: video.host, vertical: video.vertical, name: product.name, title: videoMeta.title || '', thumb: videoMeta.thumb || '',
+    labelHtml: videoLabel, watchUrl: FactsKit.videoPlain(String(product.video_url).trim()),
+  }) : '';
+  const videoBlock = !video || video.kind !== 'file'
     ? ''
     : video.kind === 'file'
     ? `<video class="product-video" src="${escapeHtml(video.src)}" controls></video>`
@@ -4148,9 +4161,9 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
   const seo = SeoKit.product(productSeoFacts(product, status, productsBySlug, {
     launch, latest, endOfLine, announced: newestInfo.announced, hasTimeline: timelinePoints.length > 0,
     pressLabel: pressRow ? pressRow.short : '',
-    // The video's own page on YouTube or Vimeo, when it has one.
-    video: !video ? null : video.kind === 'link' ? { label: `Watch on ${video.host}`, url: video.src }
-      : video.kind === 'embed' ? { label: `Watch on ${video.host}`, url: FactsKit.videoPlain(String(product.video_url).trim()) } : null,
+    // A video that cannot play here, as a button with the other links.
+    // (One that can has its own card, with its own link out.)
+    video: video && video.kind === 'link' ? { label: `Watch on ${video.host}`, url: video.src } : null,
   }));
   const todayIso = new Date().toISOString().slice(0, 10);
   const lineStop = (linked, raw) => linked
@@ -4216,6 +4229,8 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
 
     </div>
   </div>
+
+  ${videoCard}
 
   ${product.rumor_note ? `<div class="callout"><div class="callout-head"><h2 class="callout-label tone-h">${twoTone('Notes')}</h2>${releaseHistorySection ? jumpPillHtml('#release-history') : ''}</div><div class="callout-body${notesLong ? ' callout-body--cols' : ''}">${sanitizeRichText(product.rumor_note, siteUrl)}</div></div>` : ''}
 
@@ -5740,6 +5755,7 @@ module.exports = {
   galleryPinHtml,
   setServedPhotos,
   setEventTints,
+  setVideoTitles,
   setLinkProducts,
   missingProductLinks,
   eventsPage,

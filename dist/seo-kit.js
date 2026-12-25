@@ -210,6 +210,28 @@
   // of the verdict. Its shape follows what the count is: 'count' a
   // number of days, 'soon' a countdown, 'end' the last of a line, 'words'
   // the answer alone. Used by the build and by the redraw in app.js.
+  // A product's video, small: its picture, its title and a play button.
+  // Nothing loads from the video's site until the button is pressed;
+  // app.js then puts the player in the card (data-play). The build's
+  // title and picture ride on the card (data-title, data-thumb) so the
+  // live redraw, which cannot look them up, can draw the same card.
+  // v: { src (the player's address), host, vertical, name, title, thumb,
+  // labelHtml (whose video it is), watchUrl (its own page) }.
+  function videoCard(v) {
+    const src = String((v && v.src) || '');
+    if (!/^https:\/\/(www\.youtube-nocookie\.com\/embed\/|player\.vimeo\.com\/video\/)/.test(src)) return '';
+    const yt = /youtube-nocookie\.com\/embed\/([A-Za-z0-9_-]{11})/.exec(src);
+    const thumb = v.thumb || (yt ? 'https://i.ytimg.com/vi/' + yt[1] + '/hqdefault.jpg' : '');
+    const title = v.title || v.name + ' video';
+    return '<section class="video-card' + (v.vertical ? ' video-card--vertical' : '') + '" data-src="' + esc(src) + '" data-play="' + esc(src + (src.indexOf('?') === -1 ? '?' : '&') + 'autoplay=1') + '" data-title="' + esc(v.title || '') + '" data-thumb="' + esc(v.thumb || '') + '" data-host="' + esc(v.host || '') + '">' +
+      '<button type="button" class="video-card-play" aria-label="Play video: ' + esc(title) + '">' +
+      (thumb ? '<img src="' + esc(thumb) + '" alt="" width="480" height="360" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">' : '') +
+      '<span class="video-card-btn" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" focusable="false"><path d="M8 5.2v13.6a.8.800 0 0 0 1.220.680l10.900-6.800a.8.800 0 0 0 0-1.360L9.220 4.520A.8.800 0 0 0 8 5.200z" fill="currentColor"/></svg></span></button>' +
+      '<div class="video-card-words"><h2 class="video-card-title">' + esc(title) + '</h2>' + (v.labelHtml || '') +
+      '<p class="video-card-meta"><button type="button" class="video-card-play video-card-go">Play video</button>' +
+      (v.watchUrl ? '<a href="' + esc(v.watchUrl) + '" target="_blank" rel="noopener">Watch on ' + esc(v.host || 'its own page') + '&nbsp;&#8599;</a>' : '') + '</p></div></section>';
+  }
+
   function verdictPanel(answerHtml, heroHtml) {
     const a = answerHtml || '';
     const h = heroHtml || '';
@@ -812,7 +834,7 @@
     };
   }
 
-  const SeoKit = { stopDate, product, category, qaHtml, verdictPanel, dateText, onDate, priceText, spanText, detailIcon, lineageHtml };
+  const SeoKit = { stopDate, product, category, qaHtml, verdictPanel, videoCard, dateText, onDate, priceText, spanText, detailIcon, lineageHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = SeoKit;
   if (typeof window !== 'undefined') window.SeoKit = SeoKit;
 })();

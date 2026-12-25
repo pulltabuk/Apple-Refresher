@@ -2,7 +2,8 @@ const fs = require('fs');
 const path = require('path');
 const { computeStatus, withLineHistory } = require('./src/status');
 const shareImages = require('./src/share-images');
-const { isOnSaleNow, appleName, earningsPage, nextEarnings, earningsQuarter, homePage, searchPage, onSalePage, azPage, discontinuedPage, comingSoonPage, nextExpectedPage, categoryPage, productPage, aboutPage, aboutCounts, contactPage, contactThanksPage, notFoundPage, adminPage, uploadPage, galleryPage, galleryPhotoPage, galleryPhotoImages, siteStats, photoLicencePage, factRelatedLink, eventsPage, eventDetailPage, factsPage, factsMonthPage, factsYearPage, factPage, setCustomCategoryIcons, launchDate, slugify, eventSlug, galleryPhotoSlug, rssFeedXml, mostRecentActivityDate, setServedPhotos, setLinkProducts, missingProductLinks, setEventTints } = require('./src/templates');
+const { isOnSaleNow, appleName, earningsPage, nextEarnings, earningsQuarter, homePage, searchPage, onSalePage, azPage, discontinuedPage, comingSoonPage, nextExpectedPage, categoryPage, productPage, aboutPage, aboutCounts, contactPage, contactThanksPage, notFoundPage, adminPage, uploadPage, galleryPage, galleryPhotoPage, galleryPhotoImages, siteStats, photoLicencePage, factRelatedLink, eventsPage, eventDetailPage, factsPage, factsMonthPage, factsYearPage, factPage, setCustomCategoryIcons, launchDate, slugify, eventSlug, galleryPhotoSlug, rssFeedXml, mostRecentActivityDate, setServedPhotos, setLinkProducts, missingProductLinks, setEventTints, setVideoTitles } = require('./src/templates');
+const videoTitles = require('./src/video-titles');
 const { eventColours } = require('./src/event-colours');
 const photoMirror = require('./src/photo-mirror');
 
@@ -361,6 +362,8 @@ async function main() {
   fs.mkdirSync(DIST, { recursive: true });
   // Links typed into notes and descriptions are checked against these.
   setLinkProducts(products);
+  // The titles of the products' videos, for their cards.
+  setVideoTitles(await videoTitles.load(products, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY));
   const aboutContent = await loadSiteContent();
   const categoryIcons = await loadCategoryIcons();
   setCustomCategoryIcons(categoryIcons);
