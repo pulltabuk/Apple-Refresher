@@ -7331,3 +7331,10 @@ em, i, cite, address, dfn, var { font-style: normal; }
 .related-list--sale.product-list > .card[data-status="current"] .prow::after { color: #fff; }
 .related-list--sale.product-list > .card[data-status="current"]:hover .prow::after { color: #ffd166; }
 .related-list--sale > .card[data-status="current"]:hover { border-color: #0f2c48; }
+/* The labels on a sky's dark ground band sit in the middle of the band,
+   whatever size the sky is drawn at. The band is 22 of the drawing's 480
+   units of width tall, so its height is worked out from the sky's width. */
+@supports (height: 1cqw) {
+  .qa-sky { container-type: inline-size; }
+  .qa-sky .qa-end, .qa-item--sky:last-child:nth-child(odd):has(.qa-part + .qa-part) .qa-end { bottom: 0; height: 4.583cqw; line-height: 4.583cqw; }
+}
