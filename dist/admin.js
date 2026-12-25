@@ -3453,7 +3453,6 @@
 
   function onFamilyChanged() {
     renderFamilyPicker();
-    updateTimelineExamples();
     updateProductOptionsByCategory();
     updateCategoryIconPreview();
     renderProductIconPreview();
@@ -3828,59 +3827,16 @@
   document.getElementById('previous_model').addEventListener('change', updatePreviousModelChoice);
   document.getElementById('replaced_by').addEventListener('change', updateReplacedByChoice);
 
-  // --- Timeline group dropdown: "Same as family" (blank), any group
-  // already in use, or "+ New group" to type one. Typed names still
-  // snap to an existing group's exact casing, so a near-match can never
-  // silently start a second, disconnected timeline.
-
-  function timelineMode() {
-    const checked = document.querySelector('input[name="timeline_mode"]:checked');
-    return checked ? checked.value : 'family';
-  }
-
-  function setTimelineMode(mode) {
-    document.querySelector('input[name="timeline_mode"][value="' + (mode === 'own' ? 'own' : 'family') + '"]').checked = true;
-  }
-
-  // The two options are spelled out with this product's and family's real
-  // names, so there's nothing to work out.
-  function updateTimelineExamples() {
-    const name = document.getElementById('name').value.trim();
-    const family = canonicalFamily(document.getElementById('category').value) || 'this family';
-    const siblings = cachedProducts.filter((p) =>
-      (p.category || '').trim().toLowerCase() === family.toLowerCase() && p.id !== editingId);
-    const names = siblings.slice(0, 3).map((p) => p.name);
-    const extra = siblings.length > 3 ? ' and ' + (siblings.length - 3) + ' more' : '';
-    document.getElementById('timeline-own-example').textContent = name
-      ? 'Just the dates you list below for ' + name + '.'
-      : 'Just the dates you list below.';
-    document.getElementById('timeline-family-example').textContent = names.length
-      ? 'Its dates mixed in with ' + names.join(', ') + extra + '.'
-      : 'Nothing else is in ' + family + ' yet, so this looks the same for now.';
-  }
-
-  document.querySelectorAll('input[name="timeline_mode"]').forEach((radio) => {
-    radio.addEventListener('change', () => {
-      if (radio.checked && sharedGroupName) {
-        sharedGroupName = null;
-        const note = document.getElementById('timeline-group-note');
-        note.style.display = 'none';
-        note.textContent = '';
-      }
-    });
-  });
-
-
-
-  // The two buttons decide: everything in the family (no group) or this
-  // product on its own (a group of one, named after the product). A group
-  // shared with another family is rare and is kept as it was found.
-  function getTimelineName() {
-    if (sharedGroupName) return sharedGroupName;
-    return timelineMode() === 'own' ? (document.getElementById('name').value.trim() || null) : null;
-  }
-
+  // --- A product's release history is its family's: every product in
+  // the family on one timeline. (There used to be a choice of "this
+  // product only", which cut products off from their family.) The one
+  // exception is a group shared with products of another family, which
+  // is rare, is kept as it was found, and can be dropped here.
   let sharedGroupName = null;
+
+  function getTimelineName() {
+    return sharedGroupName || null;
+  }
 
   function setTimelineName(value) {
     const ownName = document.getElementById('name').value.trim().toLowerCase();
@@ -3888,27 +3844,20 @@
     sharedGroupName = null;
     note.style.display = 'none';
     note.textContent = '';
-    if (!value) {
-      setTimelineMode('family');
-      return;
-    }
-    if (ownName && value.trim().toLowerCase() === ownName) {
-      setTimelineMode('own');
-      return;
-    }
-    // An existing shared group: shown plainly, with a way to drop it.
+    // No group, or one named after the product itself (the old "this
+    // product only"): the family's history, and saving clears it.
+    if (!value || !String(value).trim() || (ownName && String(value).trim().toLowerCase() === ownName)) return;
     sharedGroupName = value;
-    setTimelineMode('family');
     note.style.display = '';
-    note.textContent = 'This product shares a timeline with the group "' + value + '". ';
+    note.textContent = 'Release history: this product shares a timeline with the group "' + value + '" instead of its family. ';
     const stop = document.createElement('button');
     stop.type = 'button';
     stop.className = 'admin-linkish';
-    stop.textContent = 'Stop sharing';
+    stop.textContent = 'Use its family instead';
     stop.addEventListener('click', () => {
       sharedGroupName = null;
       note.style.display = 'none';
-      setTimelineMode('own');
+      note.textContent = '';
     });
     note.appendChild(stop);
   }
@@ -6396,7 +6345,6 @@
   document.getElementById('name').addEventListener('input', () => {
     document.getElementById('name-error').textContent = '';
     renderRefreshHistory();
-    updateTimelineExamples();
   });
 
   // One video per product: an upload, or a link typed in the box (the
@@ -6647,7 +6595,6 @@
     setPressLink('');
     onFamilyChanged();
     setTimelineName(null);
-    setTimelineMode('own');
     fillProductSelect(document.getElementById('replaced_by'), '');
     fillProductSelect(document.getElementById('previous_model'), '');
     document.querySelector('input[name="previous_model_action"][value="keep"]').checked = true;
