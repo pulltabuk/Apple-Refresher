@@ -7056,3 +7056,28 @@ em, i, cite, address, dfn, var { font-style: normal; }
   .gallery-pin-text { padding: 22px 24px; }
   .gallery-pin-title { font-size: 21px; }
 }
+
+/* Search boxes: a clear button inside the box, on the right, shown once
+   something is typed (added by app.js). The browser's own small cross is
+   switched off so there is only ever one. */
+.search-input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+.search-field { position: relative; display: flex; flex: 1; min-width: 200px; max-width: 360px; }
+.search-field > .search-input { flex: 1 1 auto; width: 100%; min-width: 0; max-width: none; padding-right: 42px; box-sizing: border-box; }
+.search-box .search-field, .search-page-form .search-field { flex: 1 1 auto; min-width: 0; max-width: none; }
+.search-box .search-field > .search-input, .search-box .search-field > .search-input:focus { padding-right: 38px; }
+.search-clear {
+  position: absolute; top: 50%; right: 7px; z-index: 1;
+  width: 28px; height: 28px; margin-top: -14px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 50%;
+  background: #16446d; color: #fff; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+}
+.search-clear[hidden] { display: none; }
+.search-clear::after { content: ""; position: absolute; top: -8px; right: -8px; bottom: -8px; left: -8px; }
+.search-clear:hover { background: #0f2c48; }
+.search-clear:focus-visible { outline: 2px solid #eba226; outline-offset: 2px; }
+.search-box .search-clear { right: 0; }
+@media (max-width: 700px) {
+  .search-field { flex: none; width: 100%; min-width: 0; max-width: 100%; }
+}

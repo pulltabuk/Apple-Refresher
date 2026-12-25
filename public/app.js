@@ -4764,4 +4764,39 @@
     if (state.sort !== 'soon') apply(false);
   })();
 
+  // A clear button inside every search box on the site: shown once
+  // something is typed; pressing it empties the box and the results go
+  // back to everything. (Safari on iPhone and iPad has no clear button
+  // of its own in a search box.)
+  Array.prototype.forEach.call(document.querySelectorAll('input.search-input'), function (input) {
+    if (input.parentNode.classList.contains('search-field')) return;
+    var hadFocus = document.activeElement === input;
+    var field = document.createElement('span');
+    field.className = 'search-field';
+    input.parentNode.insertBefore(field, input);
+    field.appendChild(input);
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'search-clear';
+    btn.setAttribute('aria-label', 'Clear search');
+    btn.title = 'Clear search';
+    btn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    field.appendChild(btn);
+    var sync = function () { btn.hidden = !input.value; };
+    sync();
+    ['input', 'change', 'keyup', 'focus', 'blur'].forEach(function (type) { input.addEventListener(type, sync); });
+    // Boxes filled in from the page address (?search=) are filled as the page starts.
+    setTimeout(sync, 0);
+    window.addEventListener('pageshow', sync);
+    btn.addEventListener('click', function () {
+      input.value = '';
+      var evt;
+      try { evt = new Event('input', { bubbles: true }); } catch (err) { evt = document.createEvent('Event'); evt.initEvent('input', true, true); }
+      input.dispatchEvent(evt);
+      sync();
+      input.focus();
+    });
+    if (hadFocus) input.focus();
+  });
+
 })();
