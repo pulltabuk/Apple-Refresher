@@ -1414,9 +1414,9 @@
     var site = known ? PRESS_SITES_JS[known] : bare;
     var ownSite = site === 'Apple';
     var link = function (words) { return '<a href="' + escapeHtmlJS(href) + '" target="_blank" rel="noopener">' + escapeHtmlJS(words) + '&nbsp;&#8599;</a>'; };
-    if (kind === 'official') return { label: 'Press release', html: link(ownSite ? 'Apple Newsroom' : 'Apple press release') };
-    if (kind === 'apple') return { label: 'Press release', html: link('Apple press release') + (ownSite ? '' : ' <span class="source-tag source-tag--apple">Archive copy' + (site ? ' on ' + escapeHtmlJS(site) : '') + '</span>') };
-    return { label: 'Press release', html: link(site ? 'Coverage on ' + site : 'Read the coverage') + ' <span class="source-tag source-tag--independent">Not from Apple</span>' };
+    if (kind === 'official') return { label: 'Press release', short: 'Press release', html: link(ownSite ? 'Apple Newsroom' : 'Apple press release') };
+    if (kind === 'apple') return { label: 'Press release', short: 'Press release', html: link('Apple press release') + (ownSite ? '' : ' <span class="source-tag source-tag--apple">Archive copy' + (site ? ' on ' + escapeHtmlJS(site) : '') + '</span>') };
+    return { label: 'Press release', short: site ? 'Coverage on ' + site : 'Press coverage', html: link(site ? 'Coverage on ' + site : 'Read the coverage') + ' <span class="source-tag source-tag--independent">Not from Apple</span>' };
   }
   function videoInfoJS(url) {
     var u = videoPlainJS(String(url || '').trim());
@@ -1754,7 +1754,11 @@
       hasTimeline: !!known.hasTimeline,
       specsUrl: link(product.specs_url, product.specs_url_unavailable),
       appleUrl: link(product.apple_url, product.apple_url_unavailable),
-      pressUrl: link(product.press_release_url)
+      pressUrl: link(product.press_release_url),
+      pressLabel: known.pressLabel || '',
+      support: product.discontinued ? appleSupportStatusJS(product) || '' : '',
+      video: known.video && link(known.video.url) ? { label: known.video.label, url: link(known.video.url) } : null,
+      more: link(product.external_link) ? { label: externalLinkLabelJS(product), url: link(product.external_link) } : null
     };
   }
   // What the page says to a search engine (seo-kit.js, loaded before
@@ -1835,7 +1839,10 @@
     var allProducts = productsBySlug ? Object.keys(productsBySlug).map(function (k) { return productsBySlug[k]; }) : [product];
     var timelinePoints = categoryTimelinePointsJS(product, allProducts);
     var seo = window.SeoKit ? window.SeoKit.product(productSeoFactsJS(product, status, productsBySlug, {
-      launch: launch, latest: latest, endOfLine: endOfLine, announced: newestInfo.announced, hasTimeline: timelinePoints.length > 0
+      launch: launch, latest: latest, endOfLine: endOfLine, announced: newestInfo.announced, hasTimeline: timelinePoints.length > 0,
+      pressLabel: pressRow ? pressRow.short : '',
+      video: !video ? null : video.kind === 'link' ? { label: 'Watch on ' + video.host, url: video.src }
+        : video.kind === 'embed' ? { label: 'Watch on ' + video.host, url: videoPlainJS(String(product.video_url).trim()) } : null
     })) : null;
     lastProductSeoJS = seo;
     var todayIso = new Date().toISOString().slice(0, 10);
@@ -1854,20 +1861,7 @@
         : endOfLine ? { mark: 'end', name: 'Nothing: end of the line' } : product.discontinued ? { mark: 'unknown', name: 'Not recorded' } : seo && seo.nextStop ? { mark: 'next', name: escapeHtmlJS(seo.nextStop.name), note: escapeHtmlJS(seo.nextStop.note) } : { mark: 'current', name: isOnSaleNowJS(product) ? 'Still current' : 'Nothing newer' }
     }) : '';
     var specs = [
-      detailCardJS('line', 'Before and after', lineage),
-      detailCardJS('about', 'About', [
-        detailRowJS('Family', pillJS(product.category), 'Not recorded', 'family'),
-        detailRowJS('Status', '<span class="detail-status detail-status--' + (product.discontinued ? 'gone' : 'current') + '">' + (product.discontinued ? 'Discontinued' : 'Current') + '</span>', '', 'status'),
-        detailRowJS('Release type', sortedDates.length ? releaseTypeJS(product) : '', 'Not recorded', 'type'),
-        detailRowJS('Apple support', detailNoteJS(product.discontinued ? appleSupportStatusJS(product) : 'Supported (current product)'), 'Not recorded', 'support')
-      ]),
-      detailCardJS('links', 'Links', [
-        detailRowJS('Apple\u2019s page', appleLinkHtmlJS(product, 'apple_url', 'apple.com', 'No longer on Apple\u2019s website', productsBySlug), 'No link recorded', 'apple'),
-        detailRowJS('Specifications', appleLinkHtmlJS(product, 'specs_url', 'Apple\u2019s spec sheet', 'No longer on Apple\u2019s website', productsBySlug), 'No link recorded', 'specs'),
-        detailRowJS('Press release', pressRow ? pressRow.html : '', 'None', 'press'),
-        detailRowJS('Video', videoRow, 'No video yet', 'video'),
-        detailRowJS('More information', product.external_link ? '<a href="' + product.external_link + '" target="_blank" rel="noopener">' + escapeHtmlJS(externalLinkLabelJS(product)) + '&nbsp;&#8599;</a>' : '', 'Nothing added yet', 'more')
-      ])
+      detailCardJS('line', 'Before and after', lineage)
     ].join('');
 
     var releaseHistorySection = timelinePoints.length ? '<h2 class="tone-h">' + releaseHistoryHeadingJS(product.timeline_name || product.category) + '</h2>' + verticalTimelineHtmlJS(product, allProducts, product.slug) : '';

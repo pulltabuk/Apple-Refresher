@@ -524,15 +524,20 @@
       if (p.category) rows.push(['Family', p.category, c.categoryHref ? '<a href="' + esc(c.categoryHref) + '">' + esc(p.category) + '</a>' : '']);
       if (p.chip) rows.push(['Chip', p.chip]);
       if (priceText(p.price)) rows.push([priceLabel, 'from ' + priceText(p.price)]);
+      // "Obsolete (Apple no longer services it)": the word, and its note under it.
+      const support = /^(.*?)\s*\((.+)\)$/.exec(String(c.support || '')) || (c.support ? [0, String(c.support), ''] : null);
+      if (support) rows.push(['Apple support', support[1], '', support[2] ? support[2].charAt(0).toUpperCase() + support[2].slice(1) : '']);
       if (c.specsUrl) links.push(['Tech specs', c.specsUrl]);
       if (c.appleUrl) links.push(['Apple\u2019s page', c.appleUrl]);
-      if (c.pressUrl) links.push(['Press release', c.pressUrl]);
+      if (c.pressUrl) links.push([c.pressLabel || 'Press release', c.pressUrl]);
+      if (c.video && c.video.url) links.push([c.video.label || 'Watch the video', c.video.url]);
+      if (c.more && c.more.url) links.push([c.more.label || 'More information', c.more.url]);
       if (!rows.length && !links.length) return;
       const text = rows.map((r) => r[0] + ': ' + r[1]).join('. ') + (rows.length ? '.' : '') +
         (links.length ? ' Full specifications: ' + links.map((l) => l[0]).join(', ') + '.' : '');
       // (The family is a link unless the card already links to it.)
       const html = (rows.length ? '<ul class="qa-list">' +
-        rows.map((r) => '<li><span>' + esc(r[0]) + '</span> ' + ((!plainFamily && r[2]) || esc(r[1])) + '</li>').join('') + '</ul>' : '') +
+        rows.map((r) => '<li><span>' + esc(r[0]) + '</span> ' + ((!plainFamily && r[2]) || esc(r[1])) + (r[3] ? '<small>' + esc(r[3]) + '</small>' : '') + '</li>').join('') + '</ul>' : '') +
         (links.length ? '<p class="qa-links">' + links.map((l) => '<a href="' + esc(l[1]) + '" target="_blank" rel="noopener">' + esc(l[0]) + '&nbsp;&#8599;</a>').join('') + '</p>' : '') +
         '';
       // The heading says what is under it, with the product's name: its
