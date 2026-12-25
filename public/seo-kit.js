@@ -415,7 +415,7 @@
       '<g clip-path="url(#' + id + '-above)"><g transform="translate(' + (bike + 3) + ' ' + (HORIZON + 3) + ')">' + sunSvg(id, 45, 104) + '</g></g>' +
       ground(bike + 3) +
       '<path class="qs-join" d="M' + r1(start) + ' ' + (HORIZON + 1.2) + 'H' + (bike + 12) + '" pathLength="100" fill="none" stroke="#f68b2c" stroke-width="2.4" stroke-linecap="round"/>' +
-      posts.map((x) => '<g transform="translate(' + r1(x) + ' ' + HORIZON + ')"><g class="qs-post" style="--d:' + r1(0.15 + (ride > 0 ? (x - start) / ride : 0) * 1.15) + 's">' +
+      posts.map((x) => '<g transform="translate(' + r1(x) + ' ' + HORIZON + ')"><g class="qs-post" style="--d:' + r1(0.2 + (ride > 0 ? (x - start) / ride : 0) * 1.53) + 's">' +
         '<path d="M0 0V-16" stroke="' + INK + '" stroke-width="2" stroke-linecap="round"/><path d="M1 -16.8L9.6 -13.4L1 -10Z" fill="' + INK + '"/></g></g>').join('') +
       '<g transform="translate(' + bike + ' ' + HORIZON + ')"><g class="qs-ride" style="--ride:' + r1(-ride) + 'px;--turn:' + Math.round(-ride / 69.2 * 360) + 'deg"><g transform="scale(1.45)">' + RIDER + '</g></g></g>';
   }
