@@ -7305,3 +7305,12 @@ em, i, cite, address, dfn, var { font-style: normal; }
 @media (max-width: 600px) {
   .video-card-close { width: 100%; min-width: 0; }
 }
+@media (min-width: 701px) {
+  /* The one wide tile with two answers and the facts-and-links part:
+     the answers stack on the left, the facts and links take the right. */
+  .qa-item--sky:last-child:nth-child(odd) .qa-body:has(.qa-part--more) .qa-part:not(.qa-part--more) { grid-column: 1; }
+  .qa-item--sky:last-child:nth-child(odd) .qa-body:has(.qa-part--more) .qa-part--more { grid-column: 2; grid-row: 1 / span 3; }
+  .qa-item--sky:last-child:nth-child(odd):has(.qa-part + .qa-part) .qa-body:has(.qa-part--more) .qa-part:not(.qa-part--more) + .qa-part:not(.qa-part--more) { align-self: start; margin-top: 16px; padding: 16px 0 0; border-left: 0; border-top: 1px solid #d5e4f0; }
+  .qa-item--sky:last-child:nth-child(odd):has(.qa-part + .qa-part + .qa-part) .qa-part:first-child { justify-content: flex-start; gap: 7px; }
+  .qa-item--sky:last-child:nth-child(odd):has(.qa-part + .qa-part + .qa-part) .qa-part:not(.qa-part--more) .qa-fig-big { font-size: 34px; }
+}
