@@ -7275,9 +7275,9 @@ em, i, cite, address, dfn, var { font-style: normal; }
 .video-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0; font-size: 14px; font-weight: 700; }
 .video-card-meta a { color: #16446d; text-decoration: none; }
 .video-card-meta a:hover { text-decoration: underline; }
-.video-card-go { position: static; flex: none; display: inline-flex; align-items: center; width: auto; aspect-ratio: auto; min-height: 36px; padding: 6px 16px; border-radius: 999px; background: #0f2c48; color: #fff; font-size: 14px; font-weight: 800; }
+.video-card-go { position: static; flex: none; display: inline-flex; align-items: center; width: auto; aspect-ratio: auto; min-height: 36px; padding: 6px 16px; border-radius: 999px; background: #ffd166; color: #0f2c48; font-size: 14px; font-weight: 800; }
 .video-card-go::after { content: none; }
-.video-card-go:hover { background: #16446d; color: #ffd166; }
+.video-card-go:hover { background: #f5b942; color: #0f2c48; }
 /* Playing: the player takes the card's width, the words go under it. */
 .video-card--playing { display: block; }
 .video-card--playing > .video-card-play, .video-card--playing .video-card-go { display: none; }
