@@ -7144,3 +7144,5 @@ em, i, cite, address, dfn, var { font-style: normal; }
 .x-ask-status.x-start-note, .x-ask-results.x-start-note, .x-ask-results { margin-left: 0; }
 .x-ask-results .x-draft-body { grid-template-columns: minmax(0, 1fr); }
 .x-ask-results .x-draft-pic { max-width: 560px; }
+.x-ask-where { margin: 0 0 10px; }
+.x-ask-steps .x-ask-open { display: inline-block; margin: 0 6px 4px 0; text-decoration: none; }

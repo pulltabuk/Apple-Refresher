@@ -5053,10 +5053,11 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
             <p class="admin-hint x-start-note" id="x-ask-note">Claude researches the idea, writes the posts and designs a picture for each, all on this page, usually in 2 to 5 minutes. Then send the one you like with its own buttons.</p>
             <div class="x-ask-connect x-start-note" id="x-ask-connect" hidden>
               <p class="x-ask-connect-title">Connect Claude (once)</p>
+              <p class="admin-hint x-ask-where">The token is a long code that Claude makes for you. It isn&rsquo;t on this page yet: you get it from Claude in steps 1 and 2.</p>
               <ol class="x-ask-steps">
-                <li>Open <a href="https://claude.ai/code/routines/trig_011iuYA7DGagAsiEgsM4YXHy" target="_blank" rel="noopener">the &ldquo;Write X posts on request&rdquo; task in Claude</a>, open the menu next to its name and choose <b>Edit</b>.</li>
-                <li>In the <b>Trigger</b> row press <b>+</b> and choose <b>API</b>, then press <b>Generate token</b> and copy the token (it is shown once).</li>
-                <li>Paste it here:</li>
+                <li><a class="admin-btn admin-btn--primary x-ask-open" href="https://claude.ai/code/routines/trig_011iuYA7DGagAsiEgsM4YXHy" target="_blank" rel="noopener">Open the task in Claude &#8599;</a> It opens in a new tab: the task is called &ldquo;Write X posts on request&rdquo;. Open the menu next to its name and choose <b>Edit</b>.</li>
+                <li>In the <b>Trigger</b> row press <b>+</b> and choose <b>API</b>, then press <b>Generate token</b>. Claude shows the token, a long code starting <b>sk-ant-</b>. Copy it (it is shown once).</li>
+                <li>Come back to this tab and paste it here:</li>
               </ol>
               <div class="x-start-field">
                 <input type="password" id="x-ask-token" placeholder="sk-ant-&hellip;" autocomplete="off" spellcheck="false" aria-label="The task&rsquo;s API token">
