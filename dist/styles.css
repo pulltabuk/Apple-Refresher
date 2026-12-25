@@ -7172,33 +7172,33 @@ em, i, cite, address, dfn, var { font-style: normal; }
 
 /* Family pages: what is on sale now stands out from what has gone. Its
    row is the site's deep blue with white words, and the sun's yellow
-   on its meter. (Only where a family has both: with nothing
-   discontinued there is nothing to stand out from.) */
-.league-table:has(.league-row--discontinued) .league-row[data-status="current"] { --row-tile: rgba(255, 255, 255, 0.16); --row-ink: #fff; }
-.league-table:has(.league-row--discontinued) .league-row[data-status="current"] .league-name-link { color: #fff; }
-.league-table:has(.league-row--discontinued) .league-row[data-status="current"] .league-name-link:hover { color: #ffd166; }
-.league-table:has(.league-row--discontinued) .league-row[data-status="current"] .league-sub,
-.league-table:has(.league-row--discontinued) .league-row[data-status="current"] .league-name-link .league-name-words .league-cycle-note { color: #cfe2f2; }
-.league-table:has(.league-row--discontinued) .league-row[data-status="current"] .league-meter { background: rgba(255, 255, 255, 0.24); }
-.league-table:has(.league-row--discontinued) .league-row[data-status="current"] .league-name-link .league-meter .league-meter-fill { background: linear-gradient(90deg, #ffd166, #f5b942); }
-.league-table:has(.league-row--discontinued) .league-row[data-status="current"] td.league-rank { color: #cfe2f2; }
-.league-table:has(.league-row--discontinued) .league-row[data-status="current"] td.league-launch,
-.league-table:has(.league-row--discontinued) .league-row[data-status="current"] td.league-price { color: #fff; }
-.league-table:has(.league-row--discontinued) .league-row[data-status="current"] td.league-price--none { color: #9fbdd6; }
-.league-table:has(.league-row--discontinued) .league-row[data-status="current"] .badge--fresh { background: #fff; color: #0d4455; }
-.league-table:has(.league-row--discontinued) .league-row[data-status="current"] .badge--aging { background: #d3e6f6; color: #0c2f52; }
-.league-table:has(.league-row--discontinued) .league-row[data-status="current"] .badge--overdue { background: #ffd166; color: #102a43; }
+   on its meter, in every family, so a model on sale looks the same
+   everywhere on the site. */
+.league-table .league-row[data-status="current"] { --row-tile: rgba(255, 255, 255, 0.16); --row-ink: #fff; }
+.league-table .league-row[data-status="current"] .league-name-link { color: #fff; }
+.league-table .league-row[data-status="current"] .league-name-link:hover { color: #ffd166; }
+.league-table .league-row[data-status="current"] .league-sub,
+.league-table .league-row[data-status="current"] .league-name-link .league-name-words .league-cycle-note { color: #cfe2f2; }
+.league-table .league-row[data-status="current"] .league-meter { background: rgba(255, 255, 255, 0.24); }
+.league-table .league-row[data-status="current"] .league-name-link .league-meter .league-meter-fill { background: linear-gradient(90deg, #ffd166, #f5b942); }
+.league-table .league-row[data-status="current"] td.league-rank { color: #cfe2f2; }
+.league-table .league-row[data-status="current"] td.league-launch,
+.league-table .league-row[data-status="current"] td.league-price { color: #fff; }
+.league-table .league-row[data-status="current"] td.league-price--none { color: #9fbdd6; }
+.league-table .league-row[data-status="current"] .badge--fresh { background: #fff; color: #0d4455; }
+.league-table .league-row[data-status="current"] .badge--aging { background: #d3e6f6; color: #0c2f52; }
+.league-table .league-row[data-status="current"] .badge--overdue { background: #ffd166; color: #102a43; }
 @media (min-width: 641px) {
-  .league-table:has(.league-row--discontinued) .league-row[data-status="current"] td,
-  .league-table:has(.league-row--discontinued) tbody .league-row[data-status="current"]:hover td { background-color: #16446d; border-color: #16446d; }
-  .league-table:has(.league-row--discontinued) .league-row[data-status="current"] td.league-rank,
-  .league-table:has(.league-row--discontinued) tbody .league-row[data-status="current"]:hover td.league-rank { background-color: #1f5c8f; border-color: #1f5c8f; }
-  .league-table:has(.league-row--discontinued) .league-row[data-status="current"] td.league-name { background-image: linear-gradient(90deg, #1f5c8f, rgba(31, 92, 143, 0) 78%); }
-  .league-table:has(.league-row--discontinued) .league-row[data-status="current"] td:last-child::after,
-  .league-table:has(.league-row--discontinued) tbody .league-row[data-status="current"]:hover td:last-child::after { color: #fff; }
+  .league-table .league-row[data-status="current"] td,
+  .league-table tbody .league-row[data-status="current"]:hover td { background-color: #16446d; border-color: #16446d; }
+  .league-table .league-row[data-status="current"] td.league-rank,
+  .league-table tbody .league-row[data-status="current"]:hover td.league-rank { background-color: #1f5c8f; border-color: #1f5c8f; }
+  .league-table .league-row[data-status="current"] td.league-name { background-image: linear-gradient(90deg, #1f5c8f, rgba(31, 92, 143, 0) 78%); }
+  .league-table .league-row[data-status="current"] td:last-child::after,
+  .league-table tbody .league-row[data-status="current"]:hover td:last-child::after { color: #fff; }
 }
 @media (max-width: 640px) {
-  .league-table:has(.league-row--discontinued) .league-row[data-status="current"] { border-color: #16446d; background: linear-gradient(100deg, #1f5c8f, #16446d 62%); }
+  .league-table .league-row[data-status="current"] { border-color: #16446d; background: linear-gradient(100deg, #1f5c8f, #16446d 62%); }
 }
 /* A fact with a note under it ("Obsolete": Apple no longer services it). */
 .qa-list li small { font-size: 12px; font-weight: 600; line-height: 1.3; color: #4a657d; }
