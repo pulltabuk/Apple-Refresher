@@ -1825,15 +1825,15 @@
         : null, 'lifespan'),
       keyFactJS('Launch price from', product.price ? escapeHtmlJS(formatPriceJS(product.price)) : null, 'price'),
       keyFactJS('First release', product.original_launch_date && product.original_launch_date !== latest ? formatDateJS(product.original_launch_date) : null, 'first'),
-      keyFactJS('Typical cycle', status && !product.discontinued && status.hasCycle ? 'About every ' + pluralJS(status.avgCycleDays, 'day', 'days') + (sortedDates.length <= 1 ? '<span class="key-fact-note">counting the models it replaced</span>' : '')
+      keyFactJS('Typical cycle', status && !product.discontinued && status.hasCycle ? null
         : !product.discontinued && cycle && cycle.single ? 'About every ' + pluralJS(cycle.days, 'day', 'days') + '<span class="key-fact-note">across ' + escapeHtmlJS(cycle.family || 'the family') + '</span>' : null, 'cycle'),
       (function () {
         if (!status || !status.hasCycle || product.discontinued) return '';
-        if (!status.canForecast) return keyFactJS('Next expected', 'Too early to tell<span class="key-fact-note">two releases on record</span>', 'expected');
+        if (!status.canForecast) return keyFactJS('Next expected', 'Too early to tell', 'expected');
         var due = new Date(new Date(status.lastRefresh).getTime() + status.avgCycleDays * 86400000);
         return keyFactJS(due.getTime() < Date.now() ? 'Was expected' : 'Next expected', due.toLocaleDateString('en-GB', { year: 'numeric', month: 'short' }), 'expected');
       })(),
-      keyFactJS('Releases recorded', sortedDates.length > 1 ? String(sortedDates.length) : null, 'count')
+      keyFactJS('Releases recorded', product.discontinued && sortedDates.length > 1 ? String(sortedDates.length) : null, 'count')
     ].filter(Boolean);
     // Must match productPage() in src/templates.js.
     var familyAll = productsBySlug ? Object.keys(productsBySlug).map(function (k) { return productsBySlug[k]; }) : [product];
