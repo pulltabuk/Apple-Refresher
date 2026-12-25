@@ -7223,3 +7223,24 @@ em, i, cite, address, dfn, var { font-style: normal; }
   .qa-item--sky:last-child:nth-child(odd):has(.qa-part + .qa-part) .qa-end--l { left: 24px; }
   .qa-item--sky:last-child:nth-child(odd):has(.qa-part + .qa-part) .qa-end--r { right: 24px; }
 }
+/* The facts and the link buttons sit on one grid, so every box and
+   every button is the same size however many there are. */
+.qa-part .qa-list, .qa-part .qa-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-auto-rows: 1fr; gap: 8px; }
+.qa-part .qa-list li { justify-content: center; }
+.qa .qa-links a, .qa .qa-links a.qa-link-main { justify-content: center; gap: 7px; min-height: 46px; padding: 7px 12px; font-size: 14px; line-height: 1.25; text-align: center; text-wrap: balance; box-shadow: none; }
+/* Further reading (Wikipedia): the same size, in the darkest blue. */
+.qa .qa-links a.qa-link-main { border-color: #0f2c48; background: #0f2c48; color: #fff; }
+.qa .qa-links a.qa-link-main:hover { border-color: #16446d; background: #16446d; color: #ffd166; }
+@media (min-width: 701px) {
+  /* The one wide tile: its left part is spread over the height of the
+     right, heading at the top and the dates at the foot, with a larger
+     figure between. */
+  .qa-item--sky:last-child:nth-child(odd):has(.qa-part + .qa-part) .qa-body { align-items: stretch; padding: 24px 28px 26px; }
+  .qa-item--sky:last-child:nth-child(odd):has(.qa-part + .qa-part) .qa-part:first-child { justify-content: space-between; gap: 14px; }
+  .qa-item--sky:last-child:nth-child(odd):has(.qa-part + .qa-part) .qa-part:first-child .qa-fig-big { font-size: 38px; }
+  .qa-item--sky:last-child:nth-child(odd):has(.qa-part + .qa-part) .qa-part:first-child .qa-fig-small { font-size: 15px; }
+  .qa-item--sky:last-child:nth-child(odd):has(.qa-part + .qa-part) .qa-part:first-child .qa-dates { margin: 0; }
+  .qa-item--sky:last-child:nth-child(odd):has(.qa-part + .qa-part) .qa-part:first-child .qa-date { padding: 13px 18px 14px; }
+  .qa-item--sky:last-child:nth-child(odd):has(.qa-part + .qa-part) .qa-part:first-child .qa-date dd { font-size: 20px; }
+  .qa-item--sky:last-child:nth-child(odd):has(.qa-part + .qa-part) .qa-part + .qa-part { gap: 10px; }
+}
