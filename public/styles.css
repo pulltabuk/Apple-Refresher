@@ -7244,3 +7244,15 @@ em, i, cite, address, dfn, var { font-style: normal; }
   .qa-item--sky:last-child:nth-child(odd):has(.qa-part + .qa-part) .qa-part:first-child .qa-date dd { font-size: 20px; }
   .qa-item--sky:last-child:nth-child(odd):has(.qa-part + .qa-part) .qa-part + .qa-part { gap: 10px; }
 }
+/* Boxes and buttons in two columns that always end flush: with an odd
+   number, the first one runs the full width, so none is left on its own. */
+.qa-part .qa-list, .qa-part .qa-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.qa-part .qa-list li:first-child:nth-last-child(odd), .qa-part .qa-links a:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+/* The other links in the fact boxes' light blue; Wikipedia stays dark. */
+.qa .qa-links a { border-color: #c9dcec; background: #eef5fb; }
+.qa .qa-links a:hover { border-color: #16446d; background: #16446d; color: #fff; }
+.qa .qa-links a.qa-link-main { border-color: #0f2c48; background: #0f2c48; }
+.qa .qa-links a.qa-link-main:hover { border-color: #16446d; background: #16446d; color: #ffd166; }
+/* Wikipedia always runs the full width, on one line; when the links
+   after it are an odd number, the first of them does too. */
+.qa-part .qa-links a.qa-link-main, .qa-part .qa-links a.qa-link-main + a:nth-last-child(odd) { grid-column: 1 / -1; }

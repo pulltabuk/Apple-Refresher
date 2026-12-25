@@ -532,7 +532,7 @@
       const support = /^(.*?)\s*\((.+)\)$/.exec(String(c.support || '')) || (c.support ? [0, String(c.support), ''] : null);
       if (support) rows.push(['Apple support', support[1], support[2] ? support[2].charAt(0).toUpperCase() + support[2].slice(1) : '']);
       // Further reading first, as the one filled button.
-      if (c.more && c.more.url) links.push([c.more.label || 'More information', c.more.url, true]);
+      if (c.more && c.more.url) links.push([/(^|\.)wikipedia\.org\//i.test(String(c.more.url).replace(/^https?:\/\//i, '')) ? 'Read more on Wikipedia' : c.more.label || 'More information', c.more.url, true]);
       if (c.specsUrl) links.push(['Tech specs', c.specsUrl]);
       if (c.appleUrl) links.push(['Apple\u2019s page', c.appleUrl]);
       if (c.pressUrl) links.push([c.pressLabel || 'Press release', c.pressUrl]);
