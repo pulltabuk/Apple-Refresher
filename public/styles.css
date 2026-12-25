@@ -7297,3 +7297,11 @@ em, i, cite, address, dfn, var { font-style: normal; }
   .video-card-go { display: none; }
   .video-card .video-label-note { display: none; }
 }
+/* Close video: a large button centred under the player, in the site's
+   deep blue with the sun's yellow on its cross. */
+.video-card-close { display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 240px; min-height: 52px; margin: 14px auto 4px; padding: 12px 34px; border: 0; border-radius: 999px; background: linear-gradient(100deg, #1f5c8f, #0f2c48 75%); color: #fff; font-size: 17px; font-weight: 800; box-shadow: 0 10px 22px -12px rgba(15, 44, 72, 0.85); transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease; }
+.video-card-close::before { content: "\00d7"; font-size: 26px; font-weight: 700; line-height: 0.8; color: #ffd166; }
+.video-card-close:hover { border: 0; background: #0f2c48; color: #ffd166; transform: translateY(-1px); }
+@media (max-width: 600px) {
+  .video-card-close { width: 100%; min-width: 0; }
+}
