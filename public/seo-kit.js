@@ -517,7 +517,7 @@
     const seed = p.slug || n;
     const familyLink = c.categoryHref ? '<a href="' + esc(c.categoryHref) + '">' + esc(p.category) + ' release history</a>' : '';
     // What is on the product's record, as a small table. Model
-    // identifiers and OS history are not kept, so they are never stated.
+    // identifiers and OS history are not kept, so they are never promised.
     const addSpecs = (priceLabel, plainFamily) => {
       const rows = [];
       const links = [];
@@ -534,8 +534,11 @@
       const html = (rows.length ? '<ul class="qa-list">' +
         rows.map((r) => '<li><span>' + esc(r[0]) + '</span> ' + ((!plainFamily && r[2]) || esc(r[1])) + '</li>').join('') + '</ul>' : '') +
         (links.length ? '<p class="qa-links">' + links.map((l) => '<a href="' + esc(l[1]) + '" target="_blank" rel="noopener">' + esc(l[0]) + '&nbsp;&#8599;</a>').join('') + '</p>' : '') +
-        '<p class="qa-note">Model identifiers and OS versions are not on record for this product.</p>';
-      add('Key specs, model identifiers & OS history', text.trim(), html, false, { scene: { type: 'noon' }, tile: 'line', raw: true });
+        '';
+      // The heading says what is under it, with the product's name: its
+      // specs, and its price when there is one.
+      const hasPrice = !!priceText(p.price);
+      add(n + ' specs' + (hasPrice ? ' and ' + priceLabel.toLowerCase() : ''), text.trim(), html, false, { scene: { type: 'noon' }, tile: 'line', raw: true });
     };
     if (kind === 'discontinued') {
       const from = c.launch;
