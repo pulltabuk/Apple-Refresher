@@ -4612,14 +4612,14 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
             <span class="admin-subfield-label">Release history on this product&rsquo;s page</span>
             <div class="choice-cards" role="radiogroup" aria-label="Release history shown">
               <label class="choice-card">
-                <input type="radio" name="timeline_mode" value="own" checked>
+                <input type="radio" name="timeline_mode" value="own">
                 <span class="choice-card-body">
                   <span class="choice-card-title">This product only</span>
                   <span class="choice-card-note" id="timeline-own-example">Shows the dates below and nothing else.</span>
                 </span>
               </label>
               <label class="choice-card">
-                <input type="radio" name="timeline_mode" value="family">
+                <input type="radio" name="timeline_mode" value="family" checked>
                 <span class="choice-card-body">
                   <span class="choice-card-title">Everything in this family</span>
                   <span class="choice-card-note" id="timeline-family-example">Shows the dates below plus the other products in this family.</span>

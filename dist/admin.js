@@ -6880,7 +6880,11 @@
     const p = {
       name,
       category: family,
-      timeline_name: text(d.timeline_name) || null,
+      // A product joins its family's release history. A timeline named
+      // after the product itself would cut it off from the family, so
+      // that is never taken from an import; a group shared with other
+      // products still is.
+      timeline_name: text(d.timeline_name) && text(d.timeline_name).toLowerCase() !== String(name || '').trim().toLowerCase() ? text(d.timeline_name) : null,
       price,
       did_you_know: text(d.did_you_know) ? '<p>' + importEsc(text(d.did_you_know)) + '</p>' : '',
       rumor_note: importNotes(d.notes),
