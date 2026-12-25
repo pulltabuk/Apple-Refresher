@@ -7110,3 +7110,37 @@ em, i, cite, address, dfn, var { font-style: normal; }
   background-size: 14px 14px;
 }
 .browse-tools .sort-select { background-position: right 18px center; }
+
+/* X posts: "Write with Claude" on the page (Create a post, step 1). The
+   idea, how many posts and Write; the one-time connect steps; the line
+   saying what Claude is doing; and its drafts, each with Claude's picture. */
+.x-chat[hidden], .x-ask-connect[hidden], .x-ask-status[hidden], .x-ask-watch[hidden], .x-draft-pic-toggle[hidden], .x-draft-pic-note[hidden] { display: none; }
+.x-ask-field .x-ask-count { flex: 0 0 auto; font: inherit; padding: 8px 30px 8px 11px; border: 1px solid var(--border); border-radius: 9px; background-color: #fff; color: inherit; }
+.x-ask-connect { padding: 14px 16px; border: 1px solid #c9d9e6; border-radius: 12px; background: #f3f8fc; }
+.x-ask-connect-title { margin: 0 0 8px; font-weight: 700; font-size: 14px; color: #16446d; }
+.x-ask-steps { margin: 0 0 10px; padding-left: 20px; font-size: 13px; line-height: 1.55; }
+.x-ask-steps li + li { margin-top: 4px; }
+.x-ask-connect .admin-hint { margin: 8px 0 0; }
+.x-ask-status { padding: 10px 14px; border-radius: 10px; font-size: 14px; line-height: 1.45; background: #eef4f9; border: 1px solid #c9d9e6; color: #102a43; }
+.x-ask-status.is-working { font-weight: 600; }
+.x-ask-status.is-done { background: #edf7ee; border-color: #b9dcbd; color: #1d4d24; }
+.x-ask-status.is-error { background: #fdf1ee; border-color: #efc4b9; color: #8a2a12; }
+.x-ask-watch { margin-left: 8px; font-weight: 700; color: #16446d; white-space: nowrap; }
+.x-ask-results { margin: 0 0 4px; }
+.x-ask-results:empty { display: none; }
+.x-ask-other { margin-top: 2px; }
+.x-ask-other .x-chat-toggle { margin-left: 0; }
+.x-draft-pic { min-width: 0; }
+.x-draft-pic-note { margin: 6px 0 0; font-size: 12px; }
+.x-draft-pic-toggle { display: inline-block; margin: 6px 0 0; font-size: 12px; }
+.x-draft-confidence { margin-top: 2px; }
+@media (max-width: 700px) {
+  .x-ask-field { flex-wrap: wrap; }
+  .x-ask-field input { flex: 1 1 100%; }
+  .x-ask-field .x-ask-count { flex: 1 1 auto; }
+}
+/* Claude's drafts sit in the narrow "Start from" column: the full width
+   of it, picture on top, words and buttons under. */
+.x-ask-status.x-start-note, .x-ask-results.x-start-note, .x-ask-results { margin-left: 0; }
+.x-ask-results .x-draft-body { grid-template-columns: minmax(0, 1fr); }
+.x-ask-results .x-draft-pic { max-width: 560px; }
