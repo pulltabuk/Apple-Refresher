@@ -2171,6 +2171,14 @@
       if (show) visibleCount++;
     });
     if (noResults) noResults.style.display = visibleCount === 0 ? '' : 'none';
+    // Gallery: the pinned album is the banner above the tiles; during a
+    // search the banner steps aside and the album is a tile like the rest.
+    var galleryPinSlot = document.getElementById('gallery-pin-slot');
+    if (galleryPinSlot) {
+      galleryPinSlot.hidden = !!query;
+      var galleryGrid = document.getElementById('grid');
+      if (galleryGrid) galleryGrid.classList.toggle('is-searching', !!query);
+    }
     updateReleasedNote(!query, visibleCount);
     // On sale: the A to Z links take what was typed with them.
     document.querySelectorAll('[data-az-link]').forEach(function (a) { a.setAttribute('href', '/a-z/' + (query ? '?search=' + encodeURIComponent(query) : '')); });
@@ -3789,7 +3797,31 @@
     return rows.length ? '<div class="gallery-tags">' + rows.join('') + '</div>' : '';
   }
 
-  function galleryPhotoCardHtmlJS(photo, index) {
+  // Must match galleryPinned() and galleryPinHtml() in src/templates.js.
+  function galleryPinnedJS(photos) {
+    for (var n = 0; n < (photos || []).length; n++) if (photos[n] && photos[n].pinned === true) return photos[n];
+    return null;
+  }
+  function galleryPinHtmlJS(photo) {
+    if (!photo) return '';
+    var displayName = photo.caption || (photo.tags && photo.tags[0]) || 'Untitled photo';
+    var images = galleryPhotoImagesJS(photo);
+    var place = [photo.location, photo.country].filter(Boolean).join(', ');
+    var meta = [photo.date_taken ? formatDateJS(photo.date_taken) : '', escapeHtmlJS(place), images.length > 1 ? images.length + ' photos' : ''].filter(Boolean).map(function (part) { return '<span>' + part + '</span>'; }).join(' \u00b7 ');
+    return '<a class="gallery-pin" href="/gallery/' + galleryPhotoSlugJS(photo) + '/" data-pin="' + escapeHtmlJS(String(photo.id)) + '">' +
+      '<span class="gallery-pin-text">' +
+        '<span class="gallery-pin-title" role="heading" aria-level="2">' + keepAppleNamesJS(escapeHtmlJS(displayName)) + '</span>' +
+        (meta ? '<span class="gallery-pin-meta">' + meta + '</span>' : '') +
+        (photo.story ? '<span class="gallery-pin-story">' + escapeHtmlJS(storyPreviewJS(photo.story)) + '</span>' : '') +
+        '<span class="gallery-pin-go">View album \u2192</span>' +
+      '</span>' +
+      '<span class="gallery-pin-photos gallery-pin-photos--' + Math.min(images.length, 4) + '">' +
+        images.slice(0, 4).map(function (u, n) { return '<span class="gallery-pin-photo">' + photoImgHtmlJS(u, ' alt="' + (n === 0 ? escapeHtmlJS(displayName) : '') + '"' + (n === 0 ? ' fetchpriority="high"' : '')) + '</span>'; }).join('') +
+      '</span>' +
+    '</a>';
+  }
+
+  function galleryPhotoCardHtmlJS(photo, index, isPinned) {
     var i = typeof index === 'number' ? index : 99;
     var displayName = photo.caption || (photo.tags && photo.tags[0]) || 'Untitled photo';
     var searchText = [photo.caption, photo.story, photo.location, photo.country].concat(photo.tags || []).filter(Boolean).join(' ').toLowerCase();
@@ -3806,7 +3838,7 @@
           '</span></span>' +
           '<span class="gallery-strip-count">' + images.length + ' photos</span>'
       : (images[0] ? photoImgHtmlJS(images[0], ' alt="' + escapeHtmlJS(displayName) + '"' + tileLoadingJS(i, true)) : '');
-    return '<article class="card" data-date="' + dateToTimestampJS(photo.date_taken) + '" data-created="' + dateToTimestampJS(photo.created_at) + '" data-search="' + escapeHtmlJS(searchText) + '">' +
+    return '<article class="card' + (isPinned === true ? ' card--pinned' : '') + '" data-date="' + dateToTimestampJS(photo.date_taken) + '" data-created="' + dateToTimestampJS(photo.created_at) + '" data-search="' + escapeHtmlJS(searchText) + '">' +
       '<a class="card-link" href="/gallery/' + galleryPhotoSlugJS(photo) + '/">' +
         '<div class="card-image">' + media + '</div>' +
         '<p class="card-name album-title">' + keepAppleNamesJS(escapeHtmlJS(displayName)) + '</p>' +
@@ -3967,10 +3999,26 @@
       .then(function (res) { return res.json(); })
       .then(function (photos) {
         if (!Array.isArray(photos)) return;
-        var fresh = photos.map(galleryPhotoCardHtmlJS).join('');
+        var pinned = galleryPinnedJS(photos);
+        var fresh = photos.map(function (photo, i) { return galleryPhotoCardHtmlJS(photo, i, !!pinned && photo.id === pinned.id); }).join('');
+        // The pinned album's banner: redrawn only when it says or shows
+        // something different, so its photos aren't fetched again.
+        var pinSlot = document.getElementById('gallery-pin-slot');
+        var pinSame = true;
+        if (pinSlot) {
+          var pinHtml = galleryPinHtmlJS(pinned);
+          var pinProbe = document.createElement('div');
+          pinProbe.innerHTML = pinHtml;
+          var pinSig = function (root) {
+            var link = root.querySelector('a');
+            return [link ? link.getAttribute('href') : '', root.textContent.replace(/\s+/g, '')].concat(Array.prototype.map.call(root.querySelectorAll('img'), function (img) { return img.getAttribute('data-full') || img.getAttribute('src'); })).join('|');
+          };
+          pinSame = pinSig(pinSlot) === pinSig(pinProbe);
+          if (!pinSame) pinSlot.innerHTML = pinHtml;
+        }
         // Unchanged since the page was built: leave it, so photos already
         // loading or loaded aren't thrown away and fetched again.
-        if (sameCardsJS(gridSection, fresh)) return;
+        if (pinSame && sameCardsJS(gridSection, fresh)) return;
         gridSection.innerHTML = fresh;
         applySort(true);
         applyFilters(true);

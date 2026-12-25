@@ -1705,14 +1705,14 @@ function tileLoading(index, first) {
   return index < 3 ? '' : ' loading="lazy"';
 }
 
-function galleryPhotoCardHtml(photo, index) {
+function galleryPhotoCardHtml(photo, index, isPinned) {
   const i = typeof index === 'number' ? index : 99;
   const displayName = photo.caption || (photo.tags && photo.tags[0]) || 'Untitled photo';
   const searchText = [photo.caption, photo.story, photo.location, photo.country, ...(photo.tags || [])].filter(Boolean).join(' ');
   const images = galleryPhotoImages(photo);
   const tagsHtml = galleryTagsHtml(photo);
   const footer = tagsHtml ? `<div class="gallery-card-footer">${tagsHtml}</div>` : '';
-  return `<article class="card" data-date="${dateToTimestamp(photo.date_taken)}" data-created="${dateToTimestamp(photo.created_at)}" data-search="${escapeHtml(searchText.toLowerCase())}">
+  return `<article class="card${isPinned === true ? ' card--pinned' : ''}" data-date="${dateToTimestamp(photo.date_taken)}" data-created="${dateToTimestamp(photo.created_at)}" data-search="${escapeHtml(searchText.toLowerCase())}">
   <a class="card-link" href="/gallery/${galleryPhotoSlug(photo)}/">
     <div class="card-image">
       ${images.length > 1
@@ -1931,7 +1931,34 @@ function galleryPhotoPage({ photo, prevPhoto, nextPhoto, siteUrl, supabaseUrl, s
   });
 }
 
+// The album pinned in admin (Gallery: "Pin to top"): a wide banner across
+// the top of the Gallery page, its words on dark blue beside its first
+// photos. If more than one is somehow pinned, the newest. Keep in step
+// with galleryPinHtmlJS() in app.js.
+function galleryPinned(photos) {
+  return (photos || []).find((p) => p && p.pinned === true) || null;
+}
+function galleryPinHtml(photo) {
+  if (!photo) return '';
+  const displayName = photo.caption || (photo.tags && photo.tags[0]) || 'Untitled photo';
+  const images = galleryPhotoImages(photo);
+  const place = [photo.location, photo.country].filter(Boolean).join(', ');
+  const meta = [photo.date_taken ? formatDate(photo.date_taken) : '', escapeHtml(place), images.length > 1 ? `${images.length} photos` : ''].filter(Boolean).map((part) => `<span>${part}</span>`).join(' &middot; ');
+  return `<a class="gallery-pin" href="/gallery/${galleryPhotoSlug(photo)}/" data-pin="${escapeHtml(String(photo.id))}">` +
+    '<span class="gallery-pin-text">' +
+      `<span class="gallery-pin-title" role="heading" aria-level="2">${keepAppleNames(escapeHtml(displayName))}</span>` +
+      (meta ? `<span class="gallery-pin-meta">${meta}</span>` : '') +
+      (photo.story ? `<span class="gallery-pin-story">${escapeHtml(storyPreview(photo.story))}</span>` : '') +
+      '<span class="gallery-pin-go">View album &rarr;</span>' +
+    '</span>' +
+    `<span class="gallery-pin-photos gallery-pin-photos--${Math.min(images.length, 4)}">` +
+      images.slice(0, 4).map((url, n) => `<span class="gallery-pin-photo">${photoImgHtml(url, ` alt="${n === 0 ? escapeHtml(displayName) : ''}"${n === 0 ? ' fetchpriority="high"' : ''}`)}</span>`).join('') +
+    '</span>' +
+  '</a>';
+}
+
 function galleryPage({ photos, pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
+  const pinned = galleryPinned(photos);
   const body = photos.length
     ? `
 <div class="page-header-row">
@@ -1945,8 +1972,9 @@ ${pageIntroHtml(pageContent, siteUrl, 'intro')}
   ${sortSelect(GALLERY_SORT_OPTIONS)}
 </div>
 <p id="no-results" class="page-intro" style="display:none;">No photos match your search.</p>
+<div class="gallery-pin-slot" id="gallery-pin-slot">${galleryPinHtml(pinned)}</div>
 <div class="card-grid" id="grid" data-mode="gallery">
-  ${photos.map(galleryPhotoCardHtml).join('\n')}
+  ${photos.map((photo, i) => galleryPhotoCardHtml(photo, i, !!pinned && photo.id === pinned.id)).join('\n')}
 </div>`
     : `
 <div class="page-header-row">
@@ -4793,6 +4821,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
   <div id="tab-gallery" class="admin-tab-panel" style="display:none;">
     <div id="gallery-list-view">
       <button id="new-photo-btn" class="admin-btn admin-btn--primary">Add new photo</button>
+      <p class="admin-hint" id="gallery-pin-hint"><strong>Pin to top</strong> spreads one album across the top of the Gallery page as a wide banner. Pinning another moves the banner to it; <strong>Unpin</strong> takes the banner away.</p>
       <div id="gallery-speed" class="gallery-speed" hidden>
         <p id="gallery-speed-text"></p>
         <button type="button" id="gallery-speed-btn" class="admin-btn">Make quick-loading copies</button>
@@ -5687,6 +5716,7 @@ module.exports = {
   photoLicencePage,
   factRelatedLink,
   galleryPhotoCardHtml,
+  galleryPinHtml,
   setServedPhotos,
   setEventTints,
   setLinkProducts,
