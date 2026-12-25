@@ -1719,7 +1719,7 @@
     var cat = product.category || 'this category';
     return '<section class="related-section"><div class="related-head"><h2 class="tone-h">More in ' + toneNameJS(escapeHtmlJS(cat) + '.') + '</h2>' +
       (jumpToHistory ? '<a class="jump-pill" href="#release-history">Release history <span aria-hidden="true">&darr;</span></a>' : '') + '</div>' +
-      '<div class="card-grid product-list related-list">' + rows + '</div>' +
+      '<div class="card-grid product-list related-list' + (siblings.some(function (p) { return !p.discontinued; }) && (product.discontinued || siblings.some(function (p) { return p.discontinued; })) ? ' related-list--mixed' : '') + '">' + rows + '</div>' +
       '<p class="see-all"><a class="intro-cta" href="/categories/' + slugifyJS(product.category || 'other') + '/">All ' +
       escapeHtmlJS(product.category || 'products') + ' &rarr;</a></p></section>';
   }
