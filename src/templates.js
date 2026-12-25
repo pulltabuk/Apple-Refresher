@@ -5040,14 +5040,39 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
             <p class="admin-hint x-start-note x-bookmarklet-row">A button for your browser: drag <a id="x-bookmarklet" class="x-bookmarklet" href="#">&#8599; Tweet this</a> to your bookmarks bar (in Chrome, show the bar with Ctrl+Shift+B, or Cmd+Shift+B on a Mac). Click it while reading any article and the post and card are made for you.</p>
             <div class="x-start-row">
               <span class="x-start-label">Claude</span>
-              <div class="x-start-field">
-                <input type="text" id="x-topic" placeholder="An idea, e.g. the first iPod" autocomplete="off" aria-label="Idea for Claude">
-                <button type="button" id="x-claude-btn" class="admin-btn">Write</button>
+              <div class="x-start-field x-ask-field">
+                <input type="text" id="x-topic" placeholder="An idea, e.g. Christmas, or the first iPod" autocomplete="off" aria-label="Idea for Claude">
+                <select id="x-ask-count" class="x-ask-count" aria-label="How many posts">
+                  <option value="1">1 post</option>
+                  <option value="3" selected>3 posts</option>
+                  <option value="5">5 posts</option>
+                </select>
+                <button type="button" id="x-ask-btn" class="admin-btn admin-btn--primary">Write</button>
               </div>
             </div>
-            <p class="admin-hint x-start-note" id="x-claude-note">Claude writes 5 posts, each checked against two sources. Copy the one you like into step 2.</p>
+            <p class="admin-hint x-start-note" id="x-ask-note">Claude researches the idea, writes the posts and designs a picture for each, all on this page: the posts in about 3 minutes, the pictures a few minutes after. Then send the one you like with its own buttons.</p>
+            <div class="x-ask-connect x-start-note" id="x-ask-connect" hidden>
+              <p class="x-ask-connect-title">Connect Claude (once)</p>
+              <ol class="x-ask-steps">
+                <li>Open <a href="https://claude.ai/code/routines/trig_011iuYA7DGagAsiEgsM4YXHy" target="_blank" rel="noopener">the &ldquo;Write X posts on request&rdquo; task in Claude</a>, open the menu next to its name and choose <b>Edit</b>.</li>
+                <li>In the <b>Trigger</b> row press <b>+</b> and choose <b>API</b>, then press <b>Generate token</b> and copy the token (it is shown once).</li>
+                <li>Paste it here:</li>
+              </ol>
+              <div class="x-start-field">
+                <input type="password" id="x-ask-token" placeholder="sk-ant-&hellip;" autocomplete="off" spellcheck="false" aria-label="The task&rsquo;s API token">
+                <button type="button" class="admin-btn admin-btn--primary" id="x-ask-connect-btn">Connect</button>
+              </div>
+              <p class="admin-hint">It is kept encrypted on the site, never shown again, and can only start that one task. It runs on your own Claude plan: there is nothing extra to pay.</p>
+              <p class="form-error" id="x-ask-connect-error"></p>
+            </div>
+            <div class="x-ask-status x-start-note" id="x-ask-status" hidden>
+              <span class="x-ask-status-text" id="x-ask-status-text" aria-live="polite"></span>
+              <a class="x-ask-watch" id="x-ask-watch" href="#" target="_blank" rel="noopener" hidden>Watch Claude work</a>
+            </div>
+            <div class="x-drafts-list x-ask-results" id="x-ask-results"></div>
+            <p class="admin-hint x-start-note x-ask-other"><span id="x-ask-connected" hidden>Claude is connected. <button type="button" class="x-chat-toggle" id="x-ask-reconnect">Change the token</button> &middot; </span>Or <button type="button" class="x-chat-toggle x-ask-app" id="x-claude-btn">open it in the Claude app instead</button> <span id="x-claude-note"></span></p>
             <textarea id="x-claude-request" class="x-chat-request" rows="5" readonly hidden aria-label="The request for Claude"></textarea>
-            <div class="x-chat x-start-note" id="x-chat">
+            <div class="x-chat x-start-note" id="x-chat" hidden>
               <p class="admin-hint x-chat-line"><span id="x-chat-status">Opens a new Claude chat each time.</span> <button type="button" class="x-chat-toggle" id="x-chat-edit" aria-expanded="false" aria-controls="x-chat-form">Use one chat</button></p>
               <div class="x-chat-form" id="x-chat-form" hidden>
                 <label class="x-chat-label" for="x-chat-link">Link to your &ldquo;Social Media Posts&rdquo; chat in Claude</label>

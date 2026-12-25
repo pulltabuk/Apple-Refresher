@@ -1384,6 +1384,7 @@
     loadClaudeChat();
 
     $x('x-claude-btn').addEventListener('click', () => {
+      $x('x-chat').hidden = false;
       const prompt = window.FactsKit.xPostPrompt($x('x-topic').value.trim());
       const target = window.FactsKit.claudePostTarget(prompt, claudeChatLink);
       const box = $x('x-claude-request');
@@ -1405,8 +1406,190 @@
       window.open(target.url, '_blank', 'noopener');
     });
     $x('x-topic').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); $x('x-claude-btn').click(); }
+      if (e.key === 'Enter') { e.preventDefault(); $x('x-ask-btn').click(); }
     });
+
+    // --- Write with Claude, on this page (netlify/functions/x-ask.js).
+    // Write starts a Claude run on the owner's own Claude plan: it
+    // researches the idea, writes the posts and designs a picture for
+    // each. They arrive below as drafts (and in Review drafts), each with
+    // its own send buttons: no Claude app, no download, no upload.
+    const ASK_URL = '/.netlify/functions/x-ask';
+    const ASK_SLOW_MS = 20 * 60000;
+    let askId = null;
+    let askStarted = 0;
+    let askPoll = null;
+    let askTick = null;
+    let askNote = '';
+    let askOver = false;
+    let askWaitingTopic = '';
+    const askItems = {};
+    async function askCall(payload) {
+      const token = await ownerToken();
+      if (!token) return { ok: false, error: 'You\u2019re signed out. Log in again.' };
+      try {
+        const res = await fetch(ASK_URL, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok && !body.error) body.error = 'The site answered ' + res.status + '. Try again in a minute.';
+        return body;
+      } catch (err) {
+        return { ok: false, error: 'Couldn\u2019t reach the site: ' + err.message };
+      }
+    }
+    const askClock = () => {
+      const secs = Math.max(0, Math.floor((Date.now() - askStarted) / 1000));
+      return Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0');
+    };
+    function askStatus(text, state) {
+      const box = $x('x-ask-status');
+      box.hidden = !text;
+      box.classList.toggle('is-working', state === 'working');
+      box.classList.toggle('is-error', state === 'error');
+      box.classList.toggle('is-done', state === 'done');
+      $x('x-ask-status-text').textContent = text || '';
+      if (state !== 'working') $x('x-ask-watch').hidden = true;
+    }
+    function askBusy(on) {
+      $x('x-ask-btn').disabled = on;
+      $x('x-ask-btn').textContent = on ? 'Writing\u2026' : 'Write';
+    }
+    function askConnectShow(on) {
+      $x('x-ask-connect').hidden = !on;
+      if (on) $x('x-ask-connect-error').textContent = '';
+    }
+    function askStop() {
+      clearInterval(askPoll);
+      clearInterval(askTick);
+      askPoll = null;
+      askTick = null;
+      askBusy(false);
+    }
+    function askShowWorking() {
+      if (askOver) return;
+      const slow = Date.now() - askStarted > ASK_SLOW_MS;
+      askStatus((askNote || 'Claude is starting up\u2026') + ' (' + askClock() + ')' + (slow ? ' This is taking longer than usual: anything Claude finishes will also be in Review drafts.' : ''), 'working');
+    }
+    async function askCheck() {
+      if (!askId) return;
+      const id = askId;
+      const [req, drafts] = await Promise.all([
+        client.from('x_requests').select('*').eq('id', id).maybeSingle(),
+        client.from('x_drafts').select('*').eq('request_id', id).order('created_at', { ascending: true }),
+      ]);
+      if (id !== askId) return;
+      let fresh = false;
+      (drafts.data || []).forEach((d) => {
+        const card = d.card || {};
+        if (!askItems[d.id]) {
+          // Still waiting to be sent: drawn with its buttons. One sent or
+          // rejected already (a run picked up again later) is not shown.
+          if (d.status !== 'new') { askItems[d.id] = { gone: true }; return; }
+          const item = draftItem(d);
+          askItems[d.id] = { item };
+          $x('x-ask-results').appendChild(item);
+          fresh = true;
+        } else if (askItems[d.id].item) {
+          if (card.image) askItems[d.id].item.setPicture(card.image, card.image_alt);
+          if (!card.image_pending) askItems[d.id].item.pictureDone();
+        }
+      });
+      if (fresh) loadDrafts();
+      const r = req.data;
+      if (!r) return;
+      askNote = r.note ? 'Claude: ' + r.note : '';
+      if (/^https:\/\/claude\.ai\//.test(r.session_url || '')) { $x('x-ask-watch').href = r.session_url; $x('x-ask-watch').hidden = false; }
+      const count = Object.keys(askItems).filter((k) => askItems[k].item).length;
+      if (r.status === 'done' || r.status === 'failed') {
+        askOver = true;
+        askStop();
+        Object.keys(askItems).forEach((k) => { if (askItems[k].item) askItems[k].item.pictureDone(); });
+        if (r.status === 'done' && count) askStatus('Done in ' + askClock() + ': ' + count + (count === 1 ? ' post' : ' posts') + ' below, ready to send. ' + (r.note || '') + ' Any you don\u2019t send stay in Review drafts.', 'done');
+        else askStatus((r.status === 'failed' ? 'Claude couldn\u2019t do this one: ' : 'Claude finished without any posts: ') + (r.note || 'no reason given') + ' Try wording the idea differently.', 'error');
+        loadDrafts();
+        return;
+      }
+      if (Date.now() - askStarted > 45 * 60000) {
+        askOver = true;
+        askStop();
+        askStatus('Claude didn\u2019t finish this one in 45 minutes. Anything it wrote is below and in Review drafts; press Write to try again.', 'error');
+        return;
+      }
+      askShowWorking();
+    }
+    function askFollow(id, startedAt, topic, sessionUrl) {
+      askStop();
+      askId = id;
+      askStarted = startedAt;
+      askNote = '';
+      askOver = false;
+      Object.keys(askItems).forEach((k) => { delete askItems[k]; });
+      $x('x-ask-results').innerHTML = '';
+      $x('x-ask-watch').hidden = !/^https:\/\/claude\.ai\//.test(sessionUrl || '');
+      if (sessionUrl) $x('x-ask-watch').href = sessionUrl;
+      if (topic && !$x('x-topic').value.trim()) $x('x-topic').value = topic;
+      askBusy(true);
+      askShowWorking();
+      askTick = setInterval(askShowWorking, 1000);
+      askPoll = setInterval(() => { askCheck().catch(() => {}); }, 5000);
+      askCheck().catch(() => {});
+    }
+    async function askStart() {
+      const topic = $x('x-topic').value.trim();
+      if (!topic) { askStatus('Type an idea first, e.g. \u201cChristmas\u201d or \u201cthe first iPod\u201d.', 'error'); $x('x-topic').focus(); return; }
+      askBusy(true);
+      askStarted = Date.now();
+      askOver = false;
+      askStatus('Starting Claude\u2026', 'working');
+      const body = await askCall({ action: 'ask', topic, count: Number($x('x-ask-count').value) || 3 });
+      if (body.setup) {
+        askBusy(false);
+        askWaitingTopic = topic;
+        askStatus('', '');
+        askConnectShow(true);
+        $x('x-ask-connected').hidden = true;
+        $x('x-ask-token').focus();
+        return;
+      }
+      if (!body.ok) { askBusy(false); askStatus(body.error || 'Claude couldn\u2019t be started.', 'error'); return; }
+      askFollow(body.id, askStarted, topic, body.session_url);
+    }
+    $x('x-ask-btn').addEventListener('click', askStart);
+    $x('x-ask-connect-btn').addEventListener('click', async () => {
+      const pasted = $x('x-ask-token').value.trim();
+      const err = $x('x-ask-connect-error');
+      if (!pasted) { err.textContent = 'Paste the token first.'; return; }
+      $x('x-ask-connect-btn').disabled = true;
+      err.textContent = '';
+      const body = await askCall({ action: 'connect', token: pasted });
+      $x('x-ask-connect-btn').disabled = false;
+      if (!body.ok) { err.textContent = body.error || 'The token didn\u2019t save.'; return; }
+      $x('x-ask-token').value = '';
+      askConnectShow(false);
+      $x('x-ask-connected').hidden = false;
+      // The idea typed before connecting is written now.
+      if (askWaitingTopic && $x('x-topic').value.trim()) { askWaitingTopic = ''; askStart(); }
+    });
+    $x('x-ask-token').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); $x('x-ask-connect-btn').click(); }
+    });
+    $x('x-ask-reconnect').addEventListener('click', () => { askConnectShow($x('x-ask-connect').hidden); if (!$x('x-ask-connect').hidden) $x('x-ask-token').focus(); });
+    // When the tab opens: is Claude connected, and is a run still going
+    // (started here, or on another device)? Asked once.
+    let askLoaded = false;
+    async function askLoad() {
+      if (askLoaded) return;
+      askLoaded = true;
+      askCall({ action: 'check' }).then((body) => {
+        if (!body || !body.ok) return;
+        $x('x-ask-connected').hidden = !body.connected;
+        if (!body.connected) askConnectShow(true);
+      });
+      try {
+        const since = new Date(Date.now() - 25 * 60000).toISOString();
+        const { data } = await client.from('x_requests').select('id,topic,created_at,status').in('status', ['asked', 'working']).gte('created_at', since).order('created_at', { ascending: false }).limit(1);
+        if (data && data[0] && !askId) askFollow(data[0].id, Date.parse(data[0].created_at), data[0].topic, '');
+      } catch (e) { /* the table isn't there yet: nothing to pick up */ }
+    }
 
     ['x-text', 'x-link'].forEach((id) => $x(id).addEventListener('input', refresh));
     $x('x-card-label').addEventListener('input', () => { cardLabelOwn = true; refresh(); });
@@ -2324,7 +2507,7 @@
       const shown = Array.from($x('x-drafts-list').children).map((el) => el.getAttribute('data-draft-id')).sort().join(',');
       if (data.map((r) => String(r.id)).sort().join(',') !== shown) loadDrafts();
     }
-    xDraftsLoader = () => { loadDrafts(); loadScheduled(); loadClaudeChat(); loadReplies(); };
+    xDraftsLoader = () => { loadDrafts(); loadScheduled(); loadClaudeChat(); loadReplies(); askLoad(); };
 
     // --- Reply ideas: news stories from the morning brief about products
     // on the site, each with a reply made from the site's own figures
@@ -2612,7 +2795,7 @@
       meta.className = 'x-draft-meta';
       meta.innerHTML = '<span class="x-idea-kind"></span><span class="x-draft-origin"></span><span class="x-draft-date"></span>';
       meta.children[0].textContent = d.kind || 'Post';
-      meta.children[1].textContent = d.origin === 'brief' ? 'From your morning brief' : d.origin === 'claude' ? 'Researched by Claude' : 'From your data';
+      meta.children[1].textContent = d.origin === 'brief' ? 'From your morning brief' : d.origin === 'claude' ? (card.topic ? 'Written by Claude: \u201c' + card.topic + '\u201d' : 'Researched by Claude') : 'From your data';
       meta.children[1].classList.toggle('is-claude', d.origin === 'claude' || d.origin === 'brief');
       meta.children[2].textContent = whenText(d.created_at);
       if (postOn) {
@@ -2627,6 +2810,23 @@
       const img = document.createElement('img');
       img.className = 'x-draft-card';
       img.alt = 'The card for this post';
+      // A draft Claude wrote on request comes with a picture Claude
+      // designed for it (card.image, saved by x-ask.js). It goes out in
+      // place of the standard card unless the owner switches back.
+      const pic = document.createElement('div');
+      pic.className = 'x-draft-pic';
+      const picNote = document.createElement('p');
+      picNote.className = 'admin-hint x-draft-pic-note';
+      picNote.hidden = true;
+      const picToggle = document.createElement('button');
+      picToggle.type = 'button';
+      picToggle.className = 'x-chat-toggle x-draft-pic-toggle';
+      picToggle.hidden = true;
+      pic.appendChild(img);
+      pic.appendChild(picNote);
+      pic.appendChild(picToggle);
+      let picture = /^https:\/\//.test(card.image || '') ? card.image : '';
+      let usePicture = !!picture;
       const main = document.createElement('div');
       main.className = 'x-draft-main';
       const text = document.createElement('textarea');
@@ -2693,6 +2893,12 @@
         });
         main.appendChild(src);
       }
+      if (card.confidence) {
+        const sure = document.createElement('p');
+        sure.className = 'x-draft-sources x-draft-confidence';
+        sure.textContent = 'Claude\u2019s confidence: ' + card.confidence;
+        main.appendChild(sure);
+      }
       const actions = document.createElement('div');
       actions.className = 'x-actions x-draft-actions';
       const btn = (labelText, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'admin-btn' + (cls ? ' ' + cls : ''); b.textContent = labelText; actions.appendChild(b); return b; };
@@ -2710,13 +2916,45 @@
       const note = document.createElement('p');
       note.className = 'admin-hint x-draft-note';
       main.appendChild(note);
-      body.appendChild(img);
+      body.appendChild(pic);
       body.appendChild(main);
       item.appendChild(meta);
       item.appendChild(body);
 
-      // The card, drawn here as it will go out.
-      window.FactsKit.xCardPreview(draftWords, label, fields).then((p) => { img.src = p.url; }).catch(() => { img.hidden = true; });
+      // The picture as it will go out: Claude's, or the standard card
+      // drawn here.
+      const drawCard = () => window.FactsKit.xCardPreview(draftWords, label, fields).then((p) => { if (!usePicture) { img.hidden = false; img.src = p.url; } }).catch(() => { if (!usePicture) img.hidden = true; });
+      function showPicture() {
+        img.onerror = null;
+        if (usePicture) {
+          // (If Claude's picture won't load, the standard card stands in.)
+          img.onerror = () => { img.onerror = null; usePicture = false; showPicture(); };
+          img.hidden = false;
+          img.alt = card.image_alt || 'The picture Claude designed for this post';
+          img.src = picture;
+        } else {
+          img.alt = 'The card for this post';
+          drawCard();
+        }
+        picToggle.hidden = !picture;
+        picToggle.textContent = usePicture ? 'Use the standard card instead' : 'Use Claude\u2019s picture';
+        picNote.hidden = !(card.image_pending && !picture);
+        picNote.textContent = 'Claude is designing a picture for this one\u2026 The standard card is shown until it arrives.';
+        // The composer makes standard cards only, so a draft going out
+        // with Claude's picture is edited here, in its own box.
+        editBtn.hidden = usePicture;
+      }
+      picToggle.addEventListener('click', () => { usePicture = !usePicture; showPicture(); });
+      // Claude's picture arrived (or was replaced) after the draft was drawn.
+      item.setPicture = (url, alt) => {
+        if (!/^https:\/\//.test(url || '') || url === picture) return;
+        picture = url;
+        card.image_alt = alt || card.image_alt || '';
+        usePicture = true;
+        showPicture();
+      };
+      item.pictureDone = () => { card.image_pending = false; picNote.hidden = true; };
+      showPicture();
 
       const busy = (on) => { [queueBtn, nowBtn, schedBtn, editBtn, rejectBtn].forEach((b) => { b.disabled = on; }); };
       async function send(mode, dueAt) {
@@ -2728,7 +2966,7 @@
           const words = wordsOnly();
           if (!postBody) throw new Error('the post is empty');
           if (window.FactsKit.xPostLength(postBody) > 280) throw new Error('it is over X\u2019s 280 characters: shorten it a little');
-          const imageUrl = await cardImageUrl(words, label, fields);
+          const imageUrl = usePicture ? picture : await cardImageUrl(words, label, fields);
           const sent = await sendToBuffer({ text: postBody, imageUrl, reply: draftReply() }, mode, dueAt);
           await markDraft(d.id, { status: mode === 'schedule' ? 'scheduled' : 'queued', buffer_post_id: sent.id || null, scheduled_for: sent.dueAt || dueAt || null, text: words });
           item.classList.add('is-done', 'is-sent');
