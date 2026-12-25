@@ -2070,7 +2070,12 @@
     card.classList.add('video-card--playing');
   });
 
+  // When each sky's animation began (by its place on the page). A live
+  // redraw swaps the tiles for new ones: a sky still part-way through is
+  // carried on from where it had got to (--qs-skip, a negative delay),
+  // so the sun does not jump; one that has finished is simply left still.
   var skiesSeen = {};
+  var SKY_PLAY_MS = 4200;
   function wireSkies(root) {
     var section = (root || document).querySelector('.qa');
     if (!section || !('IntersectionObserver' in window)) return;
@@ -2082,14 +2087,20 @@
       entries.forEach(function (entry) {
         if (!entry.isIntersecting) return;
         entry.target.classList.add('is-seen');
-        skiesSeen[entry.target.getAttribute('data-sky')] = true;
+        skiesSeen[entry.target.getAttribute('data-sky')] = Date.now();
         watcher.unobserve(entry.target);
       });
     }, { threshold: 0.35 });
     Array.prototype.forEach.call(items, function (item, i) {
       item.setAttribute('data-sky', String(i));
-      if (skiesSeen[i]) item.classList.add('is-seen', 'is-still');
-      else watcher.observe(item);
+      if (!skiesSeen[i]) { watcher.observe(item); return; }
+      var gone = Date.now() - skiesSeen[i];
+      if (gone < SKY_PLAY_MS) {
+        item.style.setProperty('--qs-skip', '-' + gone + 'ms');
+        item.classList.add('is-seen');
+      } else {
+        item.classList.add('is-seen', 'is-still');
+      }
     });
   }
   wireSkies(document);
