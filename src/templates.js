@@ -5050,7 +5050,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
                 <button type="button" id="x-ask-btn" class="admin-btn admin-btn--primary">Write</button>
               </div>
             </div>
-            <p class="admin-hint x-start-note" id="x-ask-note">Claude researches the idea, writes the posts and designs a picture for each, all on this page: the posts in about 3 minutes, the pictures a few minutes after. Then send the one you like with its own buttons.</p>
+            <p class="admin-hint x-start-note" id="x-ask-note">Claude researches the idea, writes the posts and designs a picture for each, all on this page, usually in 2 to 5 minutes. Then send the one you like with its own buttons.</p>
             <div class="x-ask-connect x-start-note" id="x-ask-connect" hidden>
               <p class="x-ask-connect-title">Connect Claude (once)</p>
               <ol class="x-ask-steps">
