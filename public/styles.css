@@ -7200,3 +7200,5 @@ em, i, cite, address, dfn, var { font-style: normal; }
 @media (max-width: 640px) {
   .league-table:has(.league-row--discontinued) .league-row[data-status="current"] { border-color: #16446d; background: linear-gradient(100deg, #1f5c8f, #16446d 62%); }
 }
+/* A fact with a note under it ("Obsolete": Apple no longer services it). */
+.qa-list li small { font-size: 12px; font-weight: 600; line-height: 1.3; color: #4a657d; }

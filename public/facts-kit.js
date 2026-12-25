@@ -1433,9 +1433,9 @@
     const link = (words) => '<a href="' + esc(href) + '" target="_blank" rel="noopener">' + esc(words) + '&nbsp;&#8599;</a>';
     const site = linkSite(href);
     const ownSite = site === 'Apple';
-    if (kind === 'official') return { label: 'Press release', html: link(ownSite ? 'Apple Newsroom' : 'Apple press release') };
-    if (kind === 'apple') return { label: 'Press release', html: link('Apple press release') + (ownSite ? '' : ' <span class="source-tag source-tag--apple">Archive copy' + (site ? ' on ' + esc(site) : '') + '</span>') };
-    return { label: 'Press release', html: link(site ? 'Coverage on ' + site : 'Read the coverage') + ' <span class="source-tag source-tag--independent">Not from Apple</span>' };
+    if (kind === 'official') return { label: 'Press release', short: 'Press release', html: link(ownSite ? 'Apple Newsroom' : 'Apple press release') };
+    if (kind === 'apple') return { label: 'Press release', short: 'Press release', html: link('Apple press release') + (ownSite ? '' : ' <span class="source-tag source-tag--apple">Archive copy' + (site ? ' on ' + esc(site) : '') + '</span>') };
+    return { label: 'Press release', short: site ? 'Coverage on ' + site : 'Press coverage', html: link(site ? 'Coverage on ' + site : 'Read the coverage') + ' <span class="source-tag source-tag--independent">Not from Apple</span>' };
   }
 
   function videoInfo(url) {

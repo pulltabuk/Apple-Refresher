@@ -4132,9 +4132,8 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
   ].filter(Boolean).slice(0, 6)
     .join('\n');
 
-  // The details, as three cards: what came before and after it (across
-  // the top), what it is, and where to read and watch more.
-  // The same lines in the same order on every product (see detailRow).
+  // What came before and after it, as one card. (What it is, and where
+  // to read and watch more, are in the quick answers above: SeoKit.)
   // Must match public/app.js.
   const endOfLine = isEndOfLine(product, allProducts);
   // A video playing at the top of the page: its own page on YouTube or
@@ -4148,6 +4147,10 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
   // that the line ended with it).
   const seo = SeoKit.product(productSeoFacts(product, status, productsBySlug, {
     launch, latest, endOfLine, announced: newestInfo.announced, hasTimeline: timelinePoints.length > 0,
+    pressLabel: pressRow ? pressRow.short : '',
+    // The video's own page on YouTube or Vimeo, when it has one.
+    video: !video ? null : video.kind === 'link' ? { label: `Watch on ${video.host}`, url: video.src }
+      : video.kind === 'embed' ? { label: `Watch on ${video.host}`, url: FactsKit.videoPlain(String(product.video_url).trim()) } : null,
   }));
   const todayIso = new Date().toISOString().slice(0, 10);
   const lineStop = (linked, raw) => linked
@@ -4164,19 +4167,6 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
   });
   const specs = [
     detailCard('line', 'Before and after', lineage),
-    detailCard('about', 'About', [
-      detailRow('Family', categoryPill(product.category), 'Not recorded', 'family'),
-      detailRow('Status', `<span class="detail-status detail-status--${product.discontinued ? 'gone' : 'current'}">${product.discontinued ? 'Discontinued' : 'Current'}</span>`, '', 'status'),
-      detailRow('Release type', sortedDates.length ? releaseType(product) : '', 'Not recorded', 'type'),
-      detailRow('Apple support', detailNote(product.discontinued ? appleSupportStatus(product) : 'Supported (current product)'), 'Not recorded', 'support'),
-    ]),
-    detailCard('links', 'Links', [
-      detailRow('Apple\u2019s page', appleLinkHtml(product, 'apple_url', 'apple.com', 'No longer on Apple\u2019s website', productsBySlug), 'No link recorded', 'apple'),
-      detailRow('Specifications', appleLinkHtml(product, 'specs_url', 'Apple\u2019s spec sheet', 'No longer on Apple\u2019s website', productsBySlug), 'No link recorded', 'specs'),
-      detailRow('Press release', pressRow ? pressRow.html : '', 'None', 'press'),
-      detailRow('Video', videoRow, 'No video yet', 'video'),
-      detailRow('More information', product.external_link ? `<a href="${product.external_link}" target="_blank" rel="noopener">${escapeHtml(externalLinkLabel(product))}&nbsp;&#8599;</a>` : '', 'Nothing added yet', 'more'),
-    ]),
   ].join('\n');
 
   // Named after what the timeline shows: the family, or the product's own
@@ -4344,6 +4334,11 @@ function productSeoFacts(product, status, productsBySlug, known) {
     specsUrl: link(product.specs_url, product.specs_url_unavailable),
     appleUrl: link(product.apple_url, product.apple_url_unavailable),
     pressUrl: link(product.press_release_url),
+    pressLabel: known.pressLabel || '',
+    // A discontinued product: whether Apple still services it.
+    support: product.discontinued ? appleSupportStatus(product) || '' : '',
+    video: known.video && link(known.video.url) ? { label: known.video.label, url: link(known.video.url) } : null,
+    more: link(product.external_link) ? { label: externalLinkLabel(product), url: link(product.external_link) } : null,
   };
 }
 
