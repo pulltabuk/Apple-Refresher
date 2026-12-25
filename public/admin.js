@@ -7538,6 +7538,13 @@
 
       const captionTd = document.createElement('td');
       captionTd.textContent = photo.caption || '\u2014';
+      if (photo.pinned === true) {
+        const pinMark = document.createElement('span');
+        pinMark.className = 'admin-pin-mark';
+        pinMark.textContent = 'Pinned to top';
+        captionTd.appendChild(document.createTextNode(' '));
+        captionTd.appendChild(pinMark);
+      }
 
       const dateTd = document.createElement('td');
       dateTd.textContent = photo.date_taken || '\u2014';
@@ -7547,6 +7554,13 @@
 
       const actionsTd = document.createElement('td');
       actionsTd.className = 'admin-row-actions';
+      // One album at a time is the wide banner across the top of the
+      // Gallery page (galleryPinHtml in src/templates.js).
+      const pinBtn = document.createElement('button');
+      pinBtn.type = 'button';
+      pinBtn.textContent = photo.pinned === true ? 'Unpin' : 'Pin to top';
+      pinBtn.addEventListener('click', () => pinGalleryPhoto(photo.id, photo.pinned !== true, pinBtn));
+      actionsTd.appendChild(pinBtn);
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
       editBtn.textContent = 'Edit';
@@ -7567,6 +7581,23 @@
     });
     table.appendChild(tbody);
     galleryListEl.appendChild(table);
+  }
+
+  // Pin (or unpin) an album: any other pinned album is unpinned first,
+  // so there is only ever one banner.
+  async function pinGalleryPhoto(id, pin, btn) {
+    if (btn) btn.disabled = true;
+    const needsColumn = (err) => /pinned/.test((err && err.message) || '');
+    const cleared = await client.from('gallery_photos').update({ pinned: false }).eq('pinned', true).neq('id', id);
+    const result = cleared.error ? cleared : await client.from('gallery_photos').update({ pinned: pin }).eq('id', id);
+    if (result.error) {
+      window.alert(needsColumn(result.error)
+        ? 'Could not pin: run supabase-schema-update-42.sql in the Supabase SQL editor first, so an album can be pinned.'
+        : 'Could not ' + (pin ? 'pin' : 'unpin') + ': ' + result.error.message);
+      if (btn) btn.disabled = false;
+      return;
+    }
+    await loadGalleryPhotos();
   }
 
   function renderGalleryTags() {
