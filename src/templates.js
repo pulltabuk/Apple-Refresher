@@ -4131,17 +4131,22 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
       : null, 'lifespan'),
     keyFact('Launch price from', product.price ? escapeHtml(formatPrice(product.price)) : null, 'price'),
     keyFact('First release', product.original_launch_date && product.original_launch_date !== latest ? formatDate(product.original_launch_date) : null, 'first'),
-    keyFact('Typical cycle', status && !product.discontinued && status.hasCycle ? `About every ${plural(status.avgCycleDays, 'day', 'days')}${sortedDates.length <= 1 ? '<span class="key-fact-note">counting the models it replaced</span>' : ''}`
-      // One release: the family's cycle, said to be the family's.
+    // The product's own cycle is said in the sentence above and drawn in
+    // the answer tiles below, so it is not a key fact as well. With one
+    // release there is no cycle of its own: the family's is shown here,
+    // said to be the family's, as nothing else on the page gives it.
+    keyFact('Typical cycle', status && !product.discontinued && status.hasCycle ? null
       : !product.discontinued && cycle && cycle.single ? `About every ${plural(cycle.days, 'day', 'days')}<span class="key-fact-note">across ${escapeHtml(cycle.family || 'the family')}</span>` : null, 'cycle'),
     (() => {
       if (!status || !status.hasCycle || product.discontinued) return '';
-      if (!status.canForecast) return keyFact('Next expected', 'Too early to tell<span class="key-fact-note">two releases on record</span>', 'expected');
+      if (!status.canForecast) return keyFact('Next expected', 'Too early to tell', 'expected');
       const due = new Date(new Date(status.lastRefresh).getTime() + status.avgCycleDays * 86400000);
       const label = due.getTime() < Date.now() ? 'Was expected' : 'Next expected';
       return keyFact(label, due.toLocaleDateString('en-GB', { year: 'numeric', month: 'short' }), 'expected');
     })(),
-    keyFact('Releases recorded', sortedDates.length > 1 ? String(sortedDates.length) : null, 'count'),
+    // On sale, the answer tiles give the number of releases; once
+    // discontinued they do not, so it is a key fact only then.
+    keyFact('Releases recorded', product.discontinued && sortedDates.length > 1 ? String(sortedDates.length) : null, 'count'),
   ].filter(Boolean).slice(0, 6)
     .join('\n');
 
