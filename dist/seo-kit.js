@@ -524,7 +524,47 @@
   // Each: { q, text (plain, for the FAQ data), html, question (false for
   // a heading that isn't a question) }.
   function productLink(p) { return '<a href="/products/' + esc(p.slug) + '/">' + esc(p.name) + '</a>'; }
+  // --- Saying each thing once. An answer can name the fact its figure
+  // states (says: { big: 'count:1', small: 'no-cycle' }); the tiles are
+  // then checked against each other before they are drawn:
+  //  1. an answer marked weak is left out when every fact it states is
+  //     already stated by the other answers (a "1 release, no cycle yet"
+  //     tile beside "No cycle yet, one release so far");
+  //  2. a fact that is one answer's headline figure is not also said in
+  //     another's small print;
+  //  3. a tile left holding nothing but the facts-and-links part joins
+  //     the other tile, so the page shows one tile, not a thin second one.
+  function settle(list) {
+    const facts = (item) => Object.keys(item.says || {}).map((k) => item.says[k]).filter(Boolean);
+    let kept = list.filter((item) => {
+      const mine = item.weak ? facts(item) : [];
+      if (!mine.length) return true;
+      const said = [];
+      list.forEach((other) => { if (other !== item && !other.weak) facts(other).forEach((f) => said.push(f)); });
+      return !mine.every((f) => said.indexOf(f) !== -1);
+    });
+    const headline = {};
+    kept.forEach((item) => { if (item.big && item.says && item.says.big && !headline[item.says.big]) headline[item.says.big] = item; });
+    kept = kept.map((item) => {
+      const f = item.small && item.says ? item.says.small : '';
+      return f && headline[f] && headline[f] !== item ? Object.assign({}, item, { small: '' }) : item;
+    });
+    const drawn = kept.filter((item) => !item.elsewhere);
+    const keys = drawn.map((item) => item.tile || '').filter((k, i, all) => all.indexOf(k) === i);
+    if (keys.length === 2) {
+      const thin = keys.filter((k) => drawn.filter((item) => (item.tile || '') === k).every((item) => item.raw))[0];
+      if (thin !== undefined) {
+        const other = keys.filter((k) => k !== thin)[0];
+        kept = kept.map((item) => (!item.elsewhere && (item.tile || '') === thin ? Object.assign({}, item, { tile: other }) : item));
+      }
+    }
+    return kept;
+  }
+
   function productQa(c) {
+    return settle(productAnswers(c));
+  }
+  function productAnswers(c) {
     const p = c.product;
     const n = p.name;
     const kind = kindOf(c);
@@ -658,7 +698,7 @@
         : 'Its successor is the ' + productLink(s) + '.';
     } else if (c.status.hasCycle && !c.status.canForecast) {
       next = 'Apple has not announced one, and with only two releases on record, ' + days(c.status.avgCycleDays) + ' apart, it is too early to tell.';
-      nextLook = { scene: Object.assign({ type: 'arc', t: c.status.ratio, seed, chip: pct !== null ? num(pct) + '% of the last gap' : '' }, cycleEnds, { right: 'Last gap' }), big: 'Too early to tell', small: 'two releases on record' };
+      nextLook = { scene: Object.assign({ type: 'arc', t: c.status.ratio, seed, chip: pct !== null ? num(pct) + '% of the last gap' : '' }, cycleEnds, { right: 'Last gap' }), big: 'Too early to tell', small: 'two releases on record', says: { small: 'count:2' } };
       nextNote = 'Apple has not announced one.';
     } else if (c.status.hasCycle && c.status.avgCycleDays > 0) {
       const due = new Date(new Date(c.status.lastRefresh).getTime() + c.status.avgCycleDays * DAY);
@@ -673,7 +713,7 @@
       nextNote = over > 0 ? 'Apple has not announced one. This goes by its usual refresh cycle.' : 'Apple has not announced one, so this goes by its usual refresh cycle.';
     } else {
       next = 'Apple has not announced one, and with a single release so far there is no refresh cycle to forecast from.';
-      nextLook = { scene: { type: 'arc', t: 0.12, open: true, seed, left: 'Released', right: 'Next: unknown' }, big: 'No cycle yet', small: 'one release so far' };
+      nextLook = { scene: { type: 'arc', t: 0.12, open: true, seed, left: 'Released', right: 'Next: unknown' }, big: 'No cycle yet', small: 'one release so far', says: { big: 'no-cycle', small: 'count:1' } };
       nextNote = 'Apple has not announced one.';
     }
     add('When is the next ' + n + ' coming out?', next, nextHtml, true, Object.assign({ tile: 'when', note: nextNote }, nextLook));
@@ -691,6 +731,9 @@
           scene: { type: 'cycle', dates, seed, left: dates.length > 1 ? yearOf(dates[0]) : '', right: dates.length > 1 ? yearOf(dates[dates.length - 1]) : '' },
           big: count >= 2 ? num(count) + ' releases' : '1 release',
           small: count >= 2 && c.status.hasCycle ? (c.status.canForecast ? 'about ' : '') + days(c.status.avgCycleDays) + ' apart' : 'no cycle to measure yet',
+          // Left out when the answer before it has already said all of this.
+          weak: true,
+          says: { big: 'count:' + (count >= 2 ? count : 1), small: count >= 2 && c.status.hasCycle ? 'gap' : 'no-cycle' },
         };
       })());
     addSpecs('line');
@@ -708,7 +751,7 @@
     const arrow = '<span class="qa-dates-to" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span>';
     const part = (item) => {
       const words = typeof item.note === 'string' ? item.note : item.html;
-      return '<div class="qa-part' + (item.tone ? ' qa-part--' + esc(item.tone) : '') + '">' + (item.q ? '<h2 class="qa-q">' + esc(item.q) + '</h2>' : '') +
+      return '<div class="qa-part' + (item.tone ? ' qa-part--' + esc(item.tone) : '') + (item.raw ? ' qa-part--more' : '') + '">' + (item.q ? '<h2 class="qa-q">' + esc(item.q) + '</h2>' : '') +
         (item.big ? '<p class="qa-fig"><span class="qa-fig-big">' + esc(item.big) + '</span>' + (item.small ? ' <span class="qa-fig-small">' + esc(item.small) + '</span>' : '') + '</p>' : '') +
         // From one date to the other: [['Released', '28 Feb 2006'], ['Discontinued', '5 Sept 2007']].
         (item.dates && item.dates.length ? '<dl class="qa-dates">' + item.dates.map((d) => '<div class="qa-date"><dt>' + esc(d[0]) + '</dt><dd>' + esc(d[1]) + '</dd></div>').join(arrow) + '</dl>' : '') +
