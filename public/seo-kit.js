@@ -338,6 +338,8 @@
     const line = dark ? '#ffffff' : '#14213d';
     return skyDefs(id, sky) + skyBack(id) +
       (dark ? starField(seeded(scene.seed), 26, 56, 0.8) : '') +
+      // The last of its line: a crescent moon is up as its sun goes down.
+      (scene.moon ? '<mask id="' + id + '-moon"><rect x="-16" y="-16" width="32" height="32" fill="#fff"/><circle cx="5.6" cy="-3.6" r="11.2" fill="#000"/></mask><g transform="translate(58 30)"><circle r="13" fill="#f4e8c8" mask="url(#' + id + '-moon)"/></g>' : '') +
       '<path d="' + ARC_PATH + '" fill="none" stroke="' + line + '" stroke-opacity="' + (dark ? 0.4 : 0.28) + '" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="' + (scene.open ? '1.5 7' : '5 6') + '"/>' +
       (scene.open ? '' : '<path class="qs-travelled" d="' + ARC_PATH + '" pathLength="100" fill="none" stroke="#f0792c" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="' + r1(Math.min(t, 1) * 100) + ' 200" style="--len:' + r1(Math.min(t, 1) * 100) + '"/>') +
       '<g clip-path="url(#' + id + '-above)"><g class="qs-orbit" style="--a:' + r1(pt.deg) + 'deg;--from:' + r1(-ARC.half - 4) + 'deg;transform-origin:' + SKY_W / 2 + 'px ' + r1(ARC.cy) + 'px"><g class="qs-upright" style="transform-origin:' + SKY_W / 2 + 'px ' + ARC.top + 'px"><g transform="translate(' + SKY_W / 2 + ' ' + ARC.top + ')">' + sunSvg(id, 15, 44) + '</g></g></g></g>' +
@@ -513,37 +515,38 @@
     //   note: what the card says under the figure, in place of the full
     //     sentence (which repeats the figure): only what the figure
     //     doesn't already say. '' for nothing.
-    const add = (q, text, html, question, look) => { if (text) list.push(Object.assign({ q, text, html: html || esc(text), question: question !== false }, look || {})); };
+    const add = (q, text, html, question, look) => { if (text) list.push(Object.assign({ q, text, html: html || esc(text), question: question !== false && !!q }, look || {})); };
     const seed = p.slug || n;
     const familyLink = c.categoryHref ? '<a href="' + esc(c.categoryHref) + '">' + esc(p.category) + ' release history</a>' : '';
-    // What is on the product's record, as a small table. Model
-    // identifiers and OS history are not kept, so they are never promised.
-    const addSpecs = (priceLabel, plainFamily) => {
+    // What is on the product's record that the page doesn't already say
+    // above: the chip, Apple's support for it, and where to read more.
+    // (The price and the family are above, so they are left out. Model
+    // identifiers and OS history are not kept, so they are never
+    // promised.) A link that is not on record is not shown. tile: which
+    // card it joins.
+    const addSpecs = (tile) => {
       const rows = [];
       const links = [];
-      if (p.category) rows.push(['Family', p.category, c.categoryHref ? '<a href="' + esc(c.categoryHref) + '">' + esc(p.category) + '</a>' : '']);
       if (p.chip) rows.push(['Chip', p.chip]);
-      if (priceText(p.price)) rows.push([priceLabel, 'from ' + priceText(p.price)]);
       // "Obsolete (Apple no longer services it)": the word, and its note under it.
       const support = /^(.*?)\s*\((.+)\)$/.exec(String(c.support || '')) || (c.support ? [0, String(c.support), ''] : null);
-      if (support) rows.push(['Apple support', support[1], '', support[2] ? support[2].charAt(0).toUpperCase() + support[2].slice(1) : '']);
+      if (support) rows.push(['Apple support', support[1], support[2] ? support[2].charAt(0).toUpperCase() + support[2].slice(1) : '']);
+      // Further reading first, as the one filled button.
+      if (c.more && c.more.url) links.push([c.more.label || 'More information', c.more.url, true]);
       if (c.specsUrl) links.push(['Tech specs', c.specsUrl]);
       if (c.appleUrl) links.push(['Apple\u2019s page', c.appleUrl]);
       if (c.pressUrl) links.push([c.pressLabel || 'Press release', c.pressUrl]);
       if (c.video && c.video.url) links.push([c.video.label || 'Watch the video', c.video.url]);
-      if (c.more && c.more.url) links.push([c.more.label || 'More information', c.more.url]);
       if (!rows.length && !links.length) return;
       const text = rows.map((r) => r[0] + ': ' + r[1]).join('. ') + (rows.length ? '.' : '') +
-        (links.length ? ' Full specifications: ' + links.map((l) => l[0]).join(', ') + '.' : '');
-      // (The family is a link unless the card already links to it.)
+        (links.length ? ' More: ' + links.map((l) => l[0]).join(', ') + '.' : '');
+      const book = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 6.500c-2-1.300-4.500-1.800-7.500-1.500v13c3-.3 5.500.2 7.500 1.500 2-1.300 4.500-1.800 7.500-1.500V5c-3-.3-5.500.2-7.500 1.500z"/><path d="M12 6.500v13"/></svg>';
       const html = (rows.length ? '<ul class="qa-list">' +
-        rows.map((r) => '<li><span>' + esc(r[0]) + '</span> ' + ((!plainFamily && r[2]) || esc(r[1])) + (r[3] ? '<small>' + esc(r[3]) + '</small>' : '') + '</li>').join('') + '</ul>' : '') +
-        (links.length ? '<p class="qa-links">' + links.map((l) => '<a href="' + esc(l[1]) + '" target="_blank" rel="noopener">' + esc(l[0]) + '&nbsp;&#8599;</a>').join('') + '</p>' : '') +
-        '';
-      // The heading says what is under it, with the product's name: its
-      // specs, and its price when there is one.
-      const hasPrice = !!priceText(p.price);
-      add(n + ' specs' + (hasPrice ? ' and ' + priceLabel.toLowerCase() : ''), text.trim(), html, false, { scene: { type: 'noon' }, tile: 'line', raw: true });
+        rows.map((r) => '<li><span>' + esc(r[0]) + '</span> ' + esc(r[1]) + (r[2] ? '<small>' + esc(r[2]) + '</small>' : '') + '</li>').join('') + '</ul>' : '') +
+        (links.length ? '<p class="qa-links">' + links.map((l) => '<a' + (l[2] ? ' class="qa-link-main"' : '') + ' href="' + esc(l[1]) + '" target="_blank" rel="noopener">' + (l[2] ? book : '') + esc(l[0]) + '&nbsp;&#8599;</a>').join('') + '</p>' : '');
+      // Headed "specs" only when there is a spec under it: the chip, or
+      // Apple's spec sheet.
+      add(p.chip || c.specsUrl ? n + ' specs' : '', text.trim(), html, false, { scene: { type: 'noon' }, tile, raw: true });
     };
     if (kind === 'discontinued') {
       const from = c.launch;
@@ -559,7 +562,7 @@
         add('When was the ' + n + ' released and discontinued?',
           'The ' + n + ' was released ' + onDate(from) + ' and discontinued ' + onDate(to) + (length ? ', after ' + length + ' on sale' : '') + '.' +
           (c.announced && c.announced !== from ? ' Apple announced it ' + onDate(c.announced) + '.' : ''), '', true,
-          { tile: 'when', note: announcedNote, scene: { type: 'arc', t: 1.2, seed, left: yearOf(from), right: yearOf(to) },
+          { tile: 'when', note: announcedNote, scene: { type: 'arc', t: 1.2, seed, moon: !!c.endOfLine && !c.successor, left: yearOf(from), right: yearOf(to) },
             big: exact ? count : span ? 'About ' + span : monthYear(from) + ' \u2013 ' + monthYear(to),
             small: exact ? span + ' on sale' : span ? 'on sale' : 'from release to the end',
             dates: [['Released', shortDate(from)], ['Discontinued', shortDate(to)]] });
@@ -580,16 +583,12 @@
           : esc(lead);
         const beforeHtml = c.predecessor ? (lead ? ' It followed the ' : 'The ' + esc(n) + ' followed the ') + productLink(c.predecessor) + '.' : '';
         if (lead || before) {
-          add('What replaced the ' + n + '?', lead + before,
-            leadHtml + beforeHtml + (familyLink ? ' See every model in the ' + familyLink + '.' : ''), true,
-            Object.assign({ tile: 'line', note: (beforeHtml && (s || c.endOfLine) ? 'It followed the ' + productLink(c.predecessor) + '.' : '') + (familyLink ? (beforeHtml && (s || c.endOfLine) ? ' ' : '') + 'See every model in the ' + familyLink + '.' : '') },
-            s ? { scene: { type: 'relay' }, big: s.name, small: s.released ? 'released ' + shortDate(s.released) : s.due ? 'due ' + shortDate(s.due) : 'took its place' }
-              // The sun went down in the card above; here it is night, under the moon.
-              : c.endOfLine ? { scene: { type: 'night', moon: true, seed: seed + 'end' }, big: 'Nothing', small: 'it was the last of its line', tone: 'gone' }
-              : { scene: { type: 'night', moon: true, seed: seed + 'before' }, big: c.predecessor.name, small: 'came before it' }));
+          // Asked over the Before and after card, which shows the answer
+          // (elsewhere: 'line'), so it is not drawn again as a tile.
+          add('What replaced the ' + n + '?', lead + before, leadHtml + beforeHtml, true, { elsewhere: 'line' });
         }
       }
-      addSpecs('Launch price', list.some((item) => item.tile === 'line' && familyLink));
+      addSpecs('when');
       return list;
     }
     if (kind === 'upcoming') {
@@ -599,7 +598,7 @@
           const away = Math.max(0, Math.ceil((asTime(c.comingOn) - asTime(c.today)) / DAY));
           return { tile: 'when', note: c.announced ? 'Apple announced it ' + onDate(c.announced) + '.' : '', scene: { type: 'dawn', sky: 'predawn', below: true, seed }, big: shortDate(c.comingOn), small: away ? 'in ' + days(away) : 'today' };
         })());
-      addSpecs('Price');
+      addSpecs('line');
       return list;
     }
     if (!c.status) return list;
@@ -672,7 +671,7 @@
           small: count >= 2 && c.status.hasCycle ? (c.status.canForecast ? 'about ' : '') + days(c.status.avgCycleDays) + ' apart' : 'no cycle to measure yet',
         };
       })());
-    addSpecs('Price', !!familyLink);
+    addSpecs('line');
     return list;
   }
   // Answers that share a tile are drawn as one card: one sky, then each
@@ -680,14 +679,14 @@
   function qaHtml(list) {
     if (!list || !list.length) return '';
     const tiles = [];
-    list.forEach((item) => {
+    list.filter((item) => !item.elsewhere).forEach((item) => {
       const found = item.tile ? tiles.find((t) => t.key === item.tile) : null;
       if (found) found.parts.push(item); else tiles.push({ key: item.tile || '', parts: [item] });
     });
     const arrow = '<span class="qa-dates-to" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span>';
     const part = (item) => {
       const words = typeof item.note === 'string' ? item.note : item.html;
-      return '<div class="qa-part' + (item.tone ? ' qa-part--' + esc(item.tone) : '') + '"><h2 class="qa-q">' + esc(item.q) + '</h2>' +
+      return '<div class="qa-part' + (item.tone ? ' qa-part--' + esc(item.tone) : '') + '">' + (item.q ? '<h2 class="qa-q">' + esc(item.q) + '</h2>' : '') +
         (item.big ? '<p class="qa-fig"><span class="qa-fig-big">' + esc(item.big) + '</span>' + (item.small ? ' <span class="qa-fig-small">' + esc(item.small) + '</span>' : '') + '</p>' : '') +
         // From one date to the other: [['Released', '28 Feb 2006'], ['Discontinued', '5 Sept 2007']].
         (item.dates && item.dates.length ? '<dl class="qa-dates">' + item.dates.map((d) => '<div class="qa-date"><dt>' + esc(d[0]) + '</dt><dd>' + esc(d[1]) + '</dd></div>').join(arrow) + '</dl>' : '') +
@@ -773,6 +772,8 @@
       answerHtml: answer.html,
       qa,
       qaHtml: qaHtml(qa),
+      // The question the Before and after card answers, when there is one.
+      lineQ: (qa.filter((item) => item.elsewhere === 'line')[0] || {}).q || '',
       nextStop: nextStop(c),
     };
   }

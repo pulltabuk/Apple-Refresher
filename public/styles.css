@@ -7202,3 +7202,24 @@ em, i, cite, address, dfn, var { font-style: normal; }
 }
 /* A fact with a note under it ("Obsolete": Apple no longer services it). */
 .qa-list li small { font-size: 12px; font-weight: 600; line-height: 1.3; color: #4a657d; }
+/* Further reading (Wikipedia): the one filled button, in the site's blue
+   with the sun's yellow on its book. */
+.qa .qa-links a.qa-link-main { gap: 8px; min-height: 40px; padding: 8px 16px; border-color: #16446d; background: linear-gradient(100deg, #1f5c8f, #16446d 70%); font-size: 15px; color: #fff; box-shadow: 0 6px 14px -8px rgba(22, 68, 109, 0.8); }
+.qa .qa-links a.qa-link-main svg { flex: none; color: #ffd166; }
+.qa .qa-links a.qa-link-main:hover { border-color: #0f2c48; background: #0f2c48; color: #ffd166; }
+/* A part with no heading of its own (facts and links only). */
+.qa-part > .qa-list:first-child, .qa-part > .qa-links:first-child { margin-top: 1px; }
+/* One tile on its own with two parts (a discontinued product): the sky
+   runs across the top, and the two parts sit side by side under it. */
+@media (min-width: 701px) {
+  .qa-item--sky:last-child:nth-child(odd):has(.qa-part + .qa-part) { flex-direction: column; }
+  .qa-item--sky:last-child:nth-child(odd):has(.qa-part + .qa-part) .qa-sky { width: 100%; }
+  .qa-item--sky:last-child:nth-child(odd):has(.qa-part + .qa-part) .qa-body { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 28px; align-items: start; padding: 20px 24px 22px; }
+  .qa-item--sky:last-child:nth-child(odd) .qa-part + .qa-part { margin-top: 0; padding-top: 0; border-top: 0; }
+  .qa-item--sky:last-child:nth-child(odd):has(.qa-part + .qa-part) .qa-part + .qa-part { align-self: stretch; padding-left: 28px; border-left: 1px solid #d5e4f0; }
+}
+@media (min-width: 701px) {
+  .qa-item--sky:last-child:nth-child(odd):has(.qa-part + .qa-part) .qa-end { bottom: 7px; font-size: 11.5px; }
+  .qa-item--sky:last-child:nth-child(odd):has(.qa-part + .qa-part) .qa-end--l { left: 24px; }
+  .qa-item--sky:last-child:nth-child(odd):has(.qa-part + .qa-part) .qa-end--r { right: 24px; }
+}

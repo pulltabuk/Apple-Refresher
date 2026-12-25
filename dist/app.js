@@ -1861,7 +1861,7 @@
         : endOfLine ? { mark: 'end', name: 'Nothing: end of the line' } : product.discontinued ? { mark: 'unknown', name: 'Not recorded' } : seo && seo.nextStop ? { mark: 'next', name: escapeHtmlJS(seo.nextStop.name), note: escapeHtmlJS(seo.nextStop.note) } : { mark: 'current', name: isOnSaleNowJS(product) ? 'Still current' : 'Nothing newer' }
     }) : '';
     var specs = [
-      detailCardJS('line', 'Before and after', lineage)
+      detailCardJS('line', seo && seo.lineQ ? escapeHtmlJS(seo.lineQ) : 'Before and after', lineage)
     ].join('');
 
     var releaseHistorySection = timelinePoints.length ? '<h2 class="tone-h">' + releaseHistoryHeadingJS(product.timeline_name || product.category) + '</h2>' + verticalTimelineHtmlJS(product, allProducts, product.slug) : '';
