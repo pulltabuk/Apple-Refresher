@@ -4608,26 +4608,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
             </div>
             <p class="admin-hint">Leave blank to use the family icon.</p>
           </div>
-          <div class="admin-subfield">
-            <span class="admin-subfield-label">Release history on this product&rsquo;s page</span>
-            <div class="choice-cards" role="radiogroup" aria-label="Release history shown">
-              <label class="choice-card">
-                <input type="radio" name="timeline_mode" value="own">
-                <span class="choice-card-body">
-                  <span class="choice-card-title">This product only</span>
-                  <span class="choice-card-note" id="timeline-own-example">Shows the dates below and nothing else.</span>
-                </span>
-              </label>
-              <label class="choice-card">
-                <input type="radio" name="timeline_mode" value="family" checked>
-                <span class="choice-card-body">
-                  <span class="choice-card-title">Everything in this family</span>
-                  <span class="choice-card-note" id="timeline-family-example">Shows the dates below plus the other products in this family.</span>
-                </span>
-              </label>
-            </div>
-            <p class="admin-hint" id="timeline-group-note" style="display:none;"></p>
-          </div>
+          <p class="admin-hint" id="timeline-group-note" style="display:none;"></p>
 
           <div class="admin-subfield admin-subfield--price">
             <span class="admin-subfield-label">Launch price <span class="admin-required">Required</span> <span class="admin-optional">the price this version launched at</span><span class="price-missing-tag" aria-hidden="true">Not added yet</span></span>
