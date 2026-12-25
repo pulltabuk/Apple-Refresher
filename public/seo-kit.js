@@ -506,33 +506,41 @@
     const kind = kindOf(c);
     const list = [];
     // look: { scene, big, small, tone }: the sky over the answer and the
-    // few words that are the answer at a glance.
+    // few words that are the answer at a glance. Also:
+    //   tile: answers with the same tile share one card, under the sky of
+    //     the first of them that has one ('when': the dates; 'line': the
+    //     line it belongs to and what is on record).
+    //   note: what the card says under the figure, in place of the full
+    //     sentence (which repeats the figure): only what the figure
+    //     doesn't already say. '' for nothing.
     const add = (q, text, html, question, look) => { if (text) list.push(Object.assign({ q, text, html: html || esc(text), question: question !== false }, look || {})); };
     const seed = p.slug || n;
     const familyLink = c.categoryHref ? '<a href="' + esc(c.categoryHref) + '">' + esc(p.category) + ' release history</a>' : '';
     // What is on the product's record, as a small table. Model
     // identifiers and OS history are not kept, so they are never stated.
-    const addSpecs = (priceLabel) => {
+    const addSpecs = (priceLabel, plainFamily) => {
       const rows = [];
       const links = [];
       if (p.category) rows.push(['Family', p.category, c.categoryHref ? '<a href="' + esc(c.categoryHref) + '">' + esc(p.category) + '</a>' : '']);
       if (p.chip) rows.push(['Chip', p.chip]);
       if (priceText(p.price)) rows.push([priceLabel, 'from ' + priceText(p.price)]);
-      if (c.specsUrl) links.push(['Apple\u2019s technical specifications', c.specsUrl]);
-      if (c.appleUrl) links.push(['Apple\u2019s page for it', c.appleUrl]);
+      if (c.specsUrl) links.push(['Tech specs', c.specsUrl]);
+      if (c.appleUrl) links.push(['Apple\u2019s page', c.appleUrl]);
       if (c.pressUrl) links.push(['Press release', c.pressUrl]);
       if (!rows.length && !links.length) return;
       const text = rows.map((r) => r[0] + ': ' + r[1]).join('. ') + (rows.length ? '.' : '') +
         (links.length ? ' Full specifications: ' + links.map((l) => l[0]).join(', ') + '.' : '');
-      const html = '<ul class="qa-list">' +
-        rows.map((r) => '<li><span>' + esc(r[0]) + '</span> ' + (r[2] || esc(r[1])) + '</li>').join('') +
-        links.map((l) => '<li><a href="' + esc(l[1]) + '" target="_blank" rel="noopener">' + esc(l[0]) + '&nbsp;&#8599;</a></li>').join('') +
-        '</ul><p class="qa-note">Apple Sunset records dates, prices and what came before and after. Model identifiers and OS versions are not on record for this product.</p>';
-      add('Key specs, model identifiers & OS history', text.trim(), html, false, { scene: { type: 'noon' } });
+      // (The family is a link unless the card already links to it.)
+      const html = (rows.length ? '<ul class="qa-list">' +
+        rows.map((r) => '<li><span>' + esc(r[0]) + '</span> ' + ((!plainFamily && r[2]) || esc(r[1])) + '</li>').join('') + '</ul>' : '') +
+        (links.length ? '<p class="qa-links">' + links.map((l) => '<a href="' + esc(l[1]) + '" target="_blank" rel="noopener">' + esc(l[0]) + '&nbsp;&#8599;</a>').join('') + '</p>' : '') +
+        '<p class="qa-note">Model identifiers and OS versions are not on record for this product.</p>';
+      add('Key specs, model identifiers & OS history', text.trim(), html, false, { scene: { type: 'noon' }, tile: 'line', raw: true });
     };
     if (kind === 'discontinued') {
       const from = c.launch;
       const to = p.discontinued_date;
+      const announcedNote = c.announced && c.announced !== from ? 'Apple announced it ' + onDate(c.announced) + '.' : '';
       // One card for when it was on sale and for how long: the number of
       // days is the answer at a glance, with both dates set out under it.
       if (from && to) {
@@ -543,7 +551,7 @@
         add('When was the ' + n + ' released and discontinued?',
           'The ' + n + ' was released ' + onDate(from) + ' and discontinued ' + onDate(to) + (length ? ', after ' + length + ' on sale' : '') + '.' +
           (c.announced && c.announced !== from ? ' Apple announced it ' + onDate(c.announced) + '.' : ''), '', true,
-          { scene: { type: 'arc', t: 1.2, seed, left: yearOf(from), right: yearOf(to) },
+          { tile: 'when', note: announcedNote, scene: { type: 'arc', t: 1.2, seed, left: yearOf(from), right: yearOf(to) },
             big: exact ? count : span ? 'About ' + span : monthYear(from) + ' \u2013 ' + monthYear(to),
             small: exact ? span + ' on sale' : span ? 'on sale' : 'from release to the end',
             dates: [['Released', shortDate(from)], ['Discontinued', shortDate(to)]] });
@@ -551,9 +559,8 @@
         add('When was the ' + n + ' released and discontinued?',
           'The ' + n + (from ? ' was released ' + onDate(from) : ' was discontinued ' + onDate(to)) + '.' +
           (c.announced && c.announced !== from ? ' Apple announced it ' + onDate(c.announced) + '.' : ''), '', true,
-          { scene: { type: 'night', set: true, seed }, big: shortDate(to || from), small: to ? 'discontinued' : 'released' });
+          { tile: 'when', note: announcedNote, scene: { type: 'night', set: true, seed }, big: shortDate(to || from), small: to ? 'discontinued' : 'released' });
       }
-      addSpecs('Launch price');
       if (c.successor || c.endOfLine || c.predecessor) {
         const s = c.successor;
         const lead = s
@@ -567,12 +574,14 @@
         if (lead || before) {
           add('What replaced the ' + n + '?', lead + before,
             leadHtml + beforeHtml + (familyLink ? ' See every model in the ' + familyLink + '.' : ''), true,
+            Object.assign({ tile: 'line', note: (beforeHtml && (s || c.endOfLine) ? 'It followed the ' + productLink(c.predecessor) + '.' : '') + (familyLink ? (beforeHtml && (s || c.endOfLine) ? ' ' : '') + 'See every model in the ' + familyLink + '.' : '') },
             s ? { scene: { type: 'relay' }, big: s.name, small: s.released ? 'released ' + shortDate(s.released) : s.due ? 'due ' + shortDate(s.due) : 'took its place' }
               // The sun went down in the card above; here it is night, under the moon.
               : c.endOfLine ? { scene: { type: 'night', moon: true, seed: seed + 'end' }, big: 'Nothing', small: 'it was the last of its line', tone: 'gone' }
-              : { scene: { type: 'night', moon: true, seed: seed + 'before' }, big: c.predecessor.name, small: 'came before it' });
+              : { scene: { type: 'night', moon: true, seed: seed + 'before' }, big: c.predecessor.name, small: 'came before it' }));
         }
       }
+      addSpecs('Launch price', list.some((item) => item.tile === 'line' && familyLink));
       return list;
     }
     if (kind === 'upcoming') {
@@ -580,7 +589,7 @@
         'The ' + n + ' is due ' + onDate(c.comingOn) + '.' + (c.announced ? ' Apple announced it ' + onDate(c.announced) + '.' : ''), '', true,
         (() => {
           const away = Math.max(0, Math.ceil((asTime(c.comingOn) - asTime(c.today)) / DAY));
-          return { scene: { type: 'dawn', sky: 'predawn', below: true, seed }, big: shortDate(c.comingOn), small: away ? 'in ' + days(away) : 'today' };
+          return { tile: 'when', note: c.announced ? 'Apple announced it ' + onDate(c.announced) + '.' : '', scene: { type: 'dawn', sky: 'predawn', below: true, seed }, big: shortDate(c.comingOn), small: away ? 'in ' + days(away) : 'today' };
         })());
       addSpecs('Price');
       return list;
@@ -592,14 +601,18 @@
         'The ' + n + ' was released ' + onDate(c.latest) + ', ' + days(c.status.daysSince) + ' ago.' +
         (c.announced && c.announced !== c.latest ? ' Apple announced it ' + onDate(c.announced) + '.' : '') +
         (c.launch && c.launch !== c.latest ? ' It first went on sale ' + onDate(c.launch) + '.' : ''), '', true,
-        { scene: { type: 'dawn' }, big: shortDate(c.latest), small: days(c.status.daysSince) + ' ago' });
+        { tile: 'when', big: shortDate(c.latest), small: days(c.status.daysSince) + ' ago',
+          note: (c.announced && c.announced !== c.latest ? 'Apple announced it ' + onDate(c.announced) + '.' : '') +
+            (c.launch && c.launch !== c.latest ? (c.announced && c.announced !== c.latest ? ' ' : '') + 'It first went on sale ' + onDate(c.launch) + '.' : '') });
     }
     const s = c.successor;
     let next = '';
     let nextHtml = '';
     let nextLook = null;
+    let nextNote = '';
     const pct = cyclePercent(c);
-    const cycleEnds = { left: 'Released', right: c.status.hasCycle ? 'Usual refresh \u00b7 ' + days(c.status.avgCycleDays) : '' };
+    // (How long the cycle is stands in the card beside this one.)
+    const cycleEnds = { left: 'Released', right: c.status.hasCycle ? 'Usual refresh' : '' };
     if (s && (s.out || s.due)) {
       const came = s.released ? ' came out ' + onDate(s.released) : ' is already out';
       next = s.out
@@ -611,9 +624,13 @@
       nextLook = s.out
         ? { scene: { type: 'relay' }, big: 'Already here', small: 'the ' + s.name + (s.released ? ', out ' + shortDate(s.released) : '') }
         : { scene: { type: 'dawn', sky: 'predawn', below: true, seed }, big: shortDate(s.due), small: 'the ' + s.name + ' is due' };
+      nextNote = s.out
+        ? 'The ' + productLink(s) + ' has replaced it. The ' + esc(n) + ' is still on sale alongside it.'
+        : 'Its successor is the ' + productLink(s) + '.';
     } else if (c.status.hasCycle && !c.status.canForecast) {
       next = 'Apple has not announced one, and with only two releases on record, ' + days(c.status.avgCycleDays) + ' apart, it is too early to tell.';
-      nextLook = { scene: Object.assign({ type: 'arc', t: c.status.ratio, seed, chip: pct !== null ? num(pct) + '% of the last gap' : '' }, cycleEnds, { right: 'Last gap \u00b7 ' + days(c.status.avgCycleDays) }), big: 'Too early to tell', small: 'two releases on record' };
+      nextLook = { scene: Object.assign({ type: 'arc', t: c.status.ratio, seed, chip: pct !== null ? num(pct) + '% of the last gap' : '' }, cycleEnds, { right: 'Last gap' }), big: 'Too early to tell', small: 'two releases on record' };
+      nextNote = 'Apple has not announced one.';
     } else if (c.status.hasCycle && c.status.avgCycleDays > 0) {
       const due = new Date(new Date(c.status.lastRefresh).getTime() + c.status.avgCycleDays * DAY);
       const when = MONTHS[due.getUTCMonth()] + ' ' + due.getUTCFullYear();
@@ -623,13 +640,14 @@
       const shortWhen = SHORT_MONTHS[due.getUTCMonth()] + ' ' + due.getUTCFullYear();
       nextLook = over > 0
         ? { scene: Object.assign({ type: 'arc', t: c.status.ratio, seed, chip: 'Past its usual cycle' }, cycleEnds), big: days(over) + ' overdue', small: 'an update was due around ' + shortWhen, tone: 'over' }
-        : { scene: Object.assign({ type: 'arc', t: c.status.ratio, seed, chip: pct !== null ? num(pct) + '% of its usual cycle' : '' }, cycleEnds), big: 'Around ' + shortWhen, small: 'in about ' + days(Math.max(1, c.status.avgCycleDays - c.status.daysSince)) + ', going by its cycle' };
+        : { scene: Object.assign({ type: 'arc', t: c.status.ratio, seed, chip: pct !== null ? num(pct) + '% of its usual cycle' : '' }, cycleEnds), big: 'Around ' + shortWhen, small: 'in about ' + days(Math.max(1, c.status.avgCycleDays - c.status.daysSince)) };
+      nextNote = over > 0 ? 'Apple has not announced one. This goes by its usual refresh cycle.' : 'Apple has not announced one, so this goes by its usual refresh cycle.';
     } else {
       next = 'Apple has not announced one, and with a single release so far there is no refresh cycle to forecast from.';
       nextLook = { scene: { type: 'arc', t: 0.12, open: true, seed, left: 'Released', right: 'Next: unknown' }, big: 'No cycle yet', small: 'one release so far' };
+      nextNote = 'Apple has not announced one.';
     }
-    add('When is the next ' + n + ' coming out?', next, nextHtml, true, nextLook);
-    addSpecs('Price');
+    add('When is the next ' + n + ' coming out?', next, nextHtml, true, Object.assign({ tile: 'when', note: nextNote }, nextLook));
     const count = Number(c.lineCount) || 0;
     const history = count >= 2 && c.status.hasCycle
       ? num(count) + ' releases are on record for this line, ' + (c.status.canForecast ? 'about ' + days(c.status.avgCycleDays) + ' apart on average.' : days(c.status.avgCycleDays) + ' apart.')
@@ -639,23 +657,39 @@
       (() => {
         const dates = (c.lineDates || []).filter((d) => d <= c.today);
         return {
+          tile: 'line',
+          note: [c.hasTimeline ? '<a href="#release-history">See the full timeline&nbsp;&darr;</a>' : '', familyLink ? (c.hasTimeline ? 'More in the ' : 'See the ') + familyLink + '.' : ''].filter(Boolean).join(' '),
           scene: { type: 'cycle', dates, seed, left: dates.length > 1 ? yearOf(dates[0]) : '', right: dates.length > 1 ? yearOf(dates[dates.length - 1]) : '' },
           big: count >= 2 ? num(count) + ' releases' : '1 release',
           small: count >= 2 && c.status.hasCycle ? (c.status.canForecast ? 'about ' : '') + days(c.status.avgCycleDays) + ' apart' : 'no cycle to measure yet',
         };
       })());
+    addSpecs('Price', !!familyLink);
     return list;
   }
+  // Answers that share a tile are drawn as one card: one sky, then each
+  // answer under its own heading.
   function qaHtml(list) {
     if (!list || !list.length) return '';
-    return '<section class="qa" aria-label="Quick answers">' + list.map((item, i) =>
-      '<div class="qa-item' + (item.scene ? ' qa-item--sky' : '') + (item.tone ? ' qa-item--' + esc(item.tone) : '') + '">' +
-      sceneHtml(item.scene, 'qs' + i) +
-      '<div class="qa-body"><h2 class="qa-q">' + esc(item.q) + '</h2>' +
-      (item.big ? '<p class="qa-fig"><span class="qa-fig-big">' + esc(item.big) + '</span>' + (item.small ? ' <span class="qa-fig-small">' + esc(item.small) + '</span>' : '') + '</p>' : '') +
-      // From one date to the other: [['Released', '28 Feb 2006'], ['Discontinued', '5 Sept 2007']].
-      (item.dates && item.dates.length ? '<dl class="qa-dates">' + item.dates.map((d) => '<div class="qa-date"><dt>' + esc(d[0]) + '</dt><dd>' + esc(d[1]) + '</dd></div>').join('<span class="qa-dates-to" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span>') + '</dl>' : '') +
-      (/^<ul/.test(item.html) ? item.html : '<p class="qa-a">' + item.html + '</p>') + '</div></div>').join('') + '</section>';
+    const tiles = [];
+    list.forEach((item) => {
+      const found = item.tile ? tiles.find((t) => t.key === item.tile) : null;
+      if (found) found.parts.push(item); else tiles.push({ key: item.tile || '', parts: [item] });
+    });
+    const arrow = '<span class="qa-dates-to" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span>';
+    const part = (item) => {
+      const words = typeof item.note === 'string' ? item.note : item.html;
+      return '<div class="qa-part' + (item.tone ? ' qa-part--' + esc(item.tone) : '') + '"><h2 class="qa-q">' + esc(item.q) + '</h2>' +
+        (item.big ? '<p class="qa-fig"><span class="qa-fig-big">' + esc(item.big) + '</span>' + (item.small ? ' <span class="qa-fig-small">' + esc(item.small) + '</span>' : '') + '</p>' : '') +
+        // From one date to the other: [['Released', '28 Feb 2006'], ['Discontinued', '5 Sept 2007']].
+        (item.dates && item.dates.length ? '<dl class="qa-dates">' + item.dates.map((d) => '<div class="qa-date"><dt>' + esc(d[0]) + '</dt><dd>' + esc(d[1]) + '</dd></div>').join(arrow) + '</dl>' : '') +
+        (!words ? '' : item.raw && words === item.html ? words : '<p class="qa-a">' + words + '</p>') + '</div>';
+    };
+    return '<section class="qa" aria-label="Quick answers">' + tiles.map((tile, i) => {
+      const sky = (tile.parts.find((item) => item.scene) || {}).scene;
+      return '<div class="qa-item' + (sky ? ' qa-item--sky' : '') + (tile.key ? ' qa-item--' + esc(tile.key) : '') + '">' +
+        sceneHtml(sky, 'qs' + i) + '<div class="qa-body">' + tile.parts.map(part).join('') + '</div></div>';
+    }).join('') + '</section>';
   }
 
   // --- Meta description -------------------------------------------------
