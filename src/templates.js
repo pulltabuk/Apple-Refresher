@@ -3798,12 +3798,12 @@ function relatedProductsHtml(product, productsBySlug, statusBySlug, jumpToHistor
     .slice(0, 6);
   if (!siblings.length) return '';
   const rows = siblings.map((p) => cardHtml(p, statusBySlug ? statusBySlug[p.slug] : null)).join('\n');
-  // Models on sale stand out (deep blue) where the family, this product
-  // included, also has discontinued ones. Must match public/app.js.
-  const mixed = siblings.some((p) => !p.discontinued) && (product.discontinued || siblings.some((p) => p.discontinued));
+  // Models on sale are deep blue in this list, always (styles.css:
+  // .related-list--sale). Must match public/app.js.
+  const mixed = siblings.some((p) => !p.discontinued);
   return `<section class="related-section">
     <div class="related-head"><h2 class="tone-h">More in ${toneName(escapeHtml(product.category || 'this category') + '.')}</h2>${jumpToHistory ? jumpPillHtml('#release-history') : ''}</div>
-    <div class="card-grid product-list related-list${mixed ? ' related-list--mixed' : ''}">${rows}</div>
+    <div class="card-grid product-list related-list${mixed ? ' related-list--sale' : ''}">${rows}</div>
     <p class="see-all"><a class="intro-cta" href="/categories/${slugify(product.category || 'other')}/">All ${escapeHtml(product.category || 'products')} &rarr;</a></p>
   </section>`;
 }

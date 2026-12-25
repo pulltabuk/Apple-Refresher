@@ -7314,21 +7314,20 @@ em, i, cite, address, dfn, var { font-style: normal; }
   .qa-item--sky:last-child:nth-child(odd):has(.qa-part + .qa-part + .qa-part) .qa-part:first-child { justify-content: flex-start; gap: 7px; }
   .qa-item--sky:last-child:nth-child(odd):has(.qa-part + .qa-part + .qa-part) .qa-part:not(.qa-part--more) .qa-fig-big { font-size: 34px; }
 }
-/* "More in <family>" on a product page: where the list mixes models on
-   sale with discontinued ones, the ones on sale are deep blue with white
-   words, as on the family pages. */
-.related-list--mixed > .card[data-status="current"] { border-color: #16446d; background: linear-gradient(100deg, #1f5c8f, #16446d 62%); box-shadow: 0 12px 26px -18px rgba(22, 68, 109, 0.9); }
-.related-list--mixed > .card[data-status="current"] .card-name,
-.related-list--mixed > .card[data-status="current"] .prow-num { color: #fff; }
-.related-list--mixed > .card[data-status="current"] .prow-meta,
-.related-list--mixed > .card[data-status="current"] .prow-unit { color: #cfe2f2; }
-.related-list--mixed > .card[data-status="current"] .prow-bar { background: rgba(255, 255, 255, 0.24); }
-.related-list--mixed > .card[data-status="current"] .prow-bar > span { background: linear-gradient(90deg, #ffd166, #f5b942); }
-.related-list--mixed > .card[data-status="current"] .prow-status--fresh { background: #fff; color: #0d4455; }
-.related-list--mixed > .card[data-status="current"] .prow-status--aging { background: #d3e6f6; color: #0c2f52; }
-.related-list--mixed > .card[data-status="current"] .prow-status--overdue { background: #ffd166; color: #102a43; }
-.related-list--mixed > .card[data-status="current"] .prow-icon { background: rgba(255, 255, 255, 0.16); color: #fff; }
-.related-list--mixed > .card[data-status="current"] .prow-icon:has(img) { background: #fff; box-shadow: none; }
-.related-list--mixed.product-list > .card[data-status="current"] .prow::after { color: #fff; }
-.related-list--mixed.product-list > .card[data-status="current"]:hover .prow::after { color: #ffd166; }
-.related-list--mixed > .card[data-status="current"]:hover { border-color: #0f2c48; }
+/* "More in <family>" on a product page: the models on sale are deep
+   blue with white words, whatever else is in the list. */
+.related-list--sale > .card[data-status="current"] { border-color: #16446d; background: linear-gradient(100deg, #1f5c8f, #16446d 62%); box-shadow: 0 12px 26px -18px rgba(22, 68, 109, 0.9); }
+.related-list--sale > .card[data-status="current"] .card-name,
+.related-list--sale > .card[data-status="current"] .prow-num { color: #fff; }
+.related-list--sale > .card[data-status="current"] .prow-meta,
+.related-list--sale > .card[data-status="current"] .prow-unit { color: #cfe2f2; }
+.related-list--sale > .card[data-status="current"] .prow-bar { background: rgba(255, 255, 255, 0.24); }
+.related-list--sale > .card[data-status="current"] .prow-bar > span { background: linear-gradient(90deg, #ffd166, #f5b942); }
+.related-list--sale > .card[data-status="current"] .prow-status--fresh { background: #fff; color: #0d4455; }
+.related-list--sale > .card[data-status="current"] .prow-status--aging { background: #d3e6f6; color: #0c2f52; }
+.related-list--sale > .card[data-status="current"] .prow-status--overdue { background: #ffd166; color: #102a43; }
+.related-list--sale > .card[data-status="current"] .prow-icon { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.related-list--sale > .card[data-status="current"] .prow-icon:has(img) { background: #fff; box-shadow: none; }
+.related-list--sale.product-list > .card[data-status="current"] .prow::after { color: #fff; }
+.related-list--sale.product-list > .card[data-status="current"]:hover .prow::after { color: #ffd166; }
+.related-list--sale > .card[data-status="current"]:hover { border-color: #0f2c48; }
