@@ -7338,3 +7338,18 @@ em, i, cite, address, dfn, var { font-style: normal; }
   .qa-sky { container-type: inline-size; }
   .qa-sky .qa-end, .qa-item--sky:last-child:nth-child(odd):has(.qa-part + .qa-part) .qa-end { bottom: 0; height: 4.583cqw; line-height: 4.583cqw; }
 }
+/* The sun's travel, slower and even: it eases away from the horizon and
+   settles, with no quick start. --qs-skip (set by app.js when a live
+   redraw lands part-way through) carries every part on from where it
+   had got to, so nothing jumps. */
+@media (prefers-reduced-motion: no-preference) {
+  .qa--live .qa-item.is-seen:not(.is-still) .qs-orbit { animation: qs-orbit 3.4s cubic-bezier(0.45, 0.05, 0.25, 1) var(--qs-skip, 0s) both; }
+  .qa--live .qa-item.is-seen:not(.is-still) .qs-upright { animation: qs-upright 3.4s cubic-bezier(0.45, 0.05, 0.25, 1) var(--qs-skip, 0s) both; }
+  .qa--live .qa-item.is-seen:not(.is-still) .qs-travelled { animation: qs-draw 3.4s cubic-bezier(0.45, 0.05, 0.25, 1) var(--qs-skip, 0s) both; }
+  .qa--live .qa-item.is-seen:not(.is-still) .qs-rise { animation: qs-rise 2.8s cubic-bezier(0.4, 0.05, 0.25, 1) var(--qs-skip, 0s) both; }
+  .qa--live .qa-item.is-seen:not(.is-still) .qs-light { animation: qs-fade 0.9s ease calc(2.1s + var(--qs-skip, 0s)) both; }
+  .qa--live .qa-item.is-seen:not(.is-still) .qs-join { animation-delay: var(--qs-skip, 0s); }
+  .qa--live .qa-item.is-seen:not(.is-still) .qs-post { animation-delay: calc(var(--d, 0.2s) + var(--qs-skip, 0s)); }
+  .qa--live .qa-item.is-seen:not(.is-still) .qs-ride { animation-delay: var(--qs-skip, 0s); }
+  .qa--live .qa-item.is-seen:not(.is-still) .qs-wheel { animation-delay: var(--qs-skip, 0s); }
+}
