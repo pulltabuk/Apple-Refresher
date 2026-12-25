@@ -568,7 +568,8 @@
           add('What replaced the ' + n + '?', lead + before,
             leadHtml + beforeHtml + (familyLink ? ' See every model in the ' + familyLink + '.' : ''), true,
             s ? { scene: { type: 'relay' }, big: s.name, small: s.released ? 'released ' + shortDate(s.released) : s.due ? 'due ' + shortDate(s.due) : 'took its place' }
-              : c.endOfLine ? { scene: { type: 'night', set: true, seed: seed + 'end' }, big: 'Nothing', small: 'it was the last of its line', tone: 'gone' }
+              // The sun went down in the card above; here it is night, under the moon.
+              : c.endOfLine ? { scene: { type: 'night', moon: true, seed: seed + 'end' }, big: 'Nothing', small: 'it was the last of its line', tone: 'gone' }
               : { scene: { type: 'night', moon: true, seed: seed + 'before' }, big: c.predecessor.name, small: 'came before it' });
         }
       }
