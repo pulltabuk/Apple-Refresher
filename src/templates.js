@@ -4166,7 +4166,7 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
       : endOfLine ? { mark: 'end', name: 'Nothing: end of the line' } : product.discontinued ? { mark: 'unknown', name: 'Not recorded' } : seo.nextStop ? { mark: 'next', name: escapeHtml(seo.nextStop.name), note: escapeHtml(seo.nextStop.note) } : { mark: 'current', name: isOnSaleNow(product) ? 'Still current' : 'Nothing newer' },
   });
   const specs = [
-    detailCard('line', 'Before and after', lineage),
+    detailCard('line', seo.lineQ ? escapeHtml(seo.lineQ) : 'Before and after', lineage),
   ].join('\n');
 
   // Named after what the timeline shows: the family, or the product's own
