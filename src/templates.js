@@ -5340,7 +5340,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
       <div id="banner-slots" class="banner-slots"></div>
       <p class="banner-add-row"><button type="button" id="banner-add" class="admin-btn">+ Add a banner</button></p>
       <div class="admin-save-bar">
-        <button type="button" id="banner-save" class="admin-btn admin-btn--primary">Save banner</button>
+        <button type="button" id="banner-save" class="admin-btn admin-btn--primary banner-save-btn">Save all banners</button>
         <span id="banner-status" class="admin-hint" role="status"></span>
       </div>
     </div>

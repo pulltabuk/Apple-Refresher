@@ -7455,3 +7455,11 @@ details.banner-slot.is-pinned { border-color: #e0a52e; }
 .banner-slot.is-pinned[open] > .banner-slot-head { margin-bottom: 14px; border-radius: 12px 12px 0 0; }
 .banner-slot.is-pinned .banner-slot-name strong, .banner-slot.is-pinned .banner-slot-name span { color: #0f2c48; }
 .banner-slot.is-pinned .banner-slot-toggle { border-color: #0f2c48; }
+
+/* Banner admin: Save, large, right under the pin box in each banner and
+   in the bar at the foot of the page. */
+.admin-form .admin-btn.banner-save-btn { min-height: 48px; padding: 12px 28px; border-radius: 12px; font-size: 16px; font-weight: 800; box-shadow: 0 6px 16px -6px rgba(15, 44, 72, 0.55); }
+.banner-slot-save { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 4px 0 14px; border-bottom: 1px solid var(--border); }
+.banner-slot-save [data-save-status] { flex: 1 1 240px; margin: 0; }
+.banner-slot-save [data-save-status] a { color: var(--accent-dark); font-weight: 700; }
+@media (max-width: 560px) { .banner-slot-save .banner-save-btn { flex: 1 1 100%; justify-content: center; text-align: center; } }

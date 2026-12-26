@@ -9668,6 +9668,7 @@
           '<label class="banner-check"><input type="checkbox" data-f="ad"> Paid or affiliate link (shows a small \u201cAd\u201d tag)</label>' +
         '</div>' +
         '<label class="banner-check banner-check--pin"><input type="checkbox" data-f="pin"> Pin to the home page: always one of the three showing</label>' +
+        '<div class="banner-slot-save"><button type="button" class="admin-btn admin-btn--primary banner-save-btn" data-act="save">Save banner</button><p class="admin-hint" data-save-status hidden></p></div>' +
         '<div class="banner-slot-actions">' +
           '<label class="admin-btn admin-btn--small">Choose a picture<input type="file" accept="image/*" data-act="upload" class="admin-file-input"></label>' +
           '<button type="button" class="admin-btn admin-btn--small" data-act="nopic">Remove picture</button>' +
@@ -9793,9 +9794,9 @@
     const live = Array.from(drawn).map((a) => {
       const img = a.querySelector('.promo-art img');
       const link = a.querySelector('[data-promo-link]') || a;
-      return [link.getAttribute('href'), text(a.querySelector('.promo-title')), text(a.querySelector('.promo-line')), img ? img.getAttribute('src') : ''].join('\n');
+      return [link.getAttribute('href'), text(a.querySelector('.promo-title')), text(a.querySelector('.promo-line')), img ? img.getAttribute('src') : '', a.hasAttribute('data-promo-pin') ? 'pinned' : ''].join('\n');
     });
-    const want = order.map((s) => [s.url, s.title.slice(0, 90), s.line.slice(0, 110).trim(), /^https:\/\//i.test(s.image) ? s.image : ''].join('\n'));
+    const want = order.map((s) => [s.url, s.title.slice(0, 90), s.line.slice(0, 110).trim(), /^https:\/\//i.test(s.image) ? s.image : '', s.pin ? 'pinned' : ''].join('\n'));
     return live.length === want.length && live.every((v, i) => v === want[i]);
   }
   async function watchBannerLive(slides, setStatus, every) {
@@ -9824,6 +9825,16 @@
     if (mine === bannerLiveWatch) setStatus('Saved, but the home page hasn\u2019t changed after six minutes. Press Publish changes, then check the home page.', true);
   }
   if (bannerSlotsEl) {
+    // Saved from inside a banner: what the line at the foot of the page
+    // says is shown beside that button too.
+    let bannerSaidIn = null;
+    new MutationObserver(() => {
+      const said = bannerSaidIn && bannerSaidIn.querySelector('[data-save-status]');
+      if (!said) return;
+      said.innerHTML = bannerStatusEl.innerHTML;
+      said.className = bannerStatusEl.className;
+      said.hidden = !bannerStatusEl.textContent;
+    }).observe(bannerStatusEl, { childList: true, characterData: true, subtree: true, attributes: true });
     bannerSlotsEl.addEventListener('input', (e) => {
       const slot = e.target.closest('[data-slot]');
       const key = e.target.getAttribute('data-f');
@@ -9874,6 +9885,7 @@
       const i = Number(slot.getAttribute('data-slot'));
       const act = btn.getAttribute('data-act');
       if (act === 'read') readBannerLink(i);
+      if (act === 'save') { bannerSaidIn = slot; document.getElementById('banner-save').click(); }
       if (act === 'nopic') { bannerSlides[i].image = ''; bannerSlides[i].plate = ''; paintBannerPreview(i); paintBannerHead(i); bannerNote(i, 'Picture removed.'); }
       if (act === 'remove') {
         const gone = bannerSlides.splice(i, 1)[0];
