@@ -7391,3 +7391,8 @@ em, i, cite, address, dfn, var { font-style: normal; }
 #fact-section .fact-actions .fact-more-link { flex: 0 1 auto; max-width: 100%; box-sizing: border-box; white-space: normal; }
 .hx-featured .hero-stack-cards .card--featured.card--role-featured .card-featured-count--upcoming { border-color: #fff4d6; background: #fff4d6; }
 .hx-featured .hero-stack-cards .card--featured.card--role-featured .countdown-unit { border-color: #f5d68c; }
+/* Its pill is navy, like the bar. (On a phone the pill sits in the bar
+   itself, so there it stays cream.) */
+@media (min-width: 701px) {
+  .hx-featured .hero-stack-cards .card--featured.card--role-featured :is(.card-featured-gone, .card-featured-past) { border-color: #0f2c48; background: #0f2c48; color: #fff; }
+}
