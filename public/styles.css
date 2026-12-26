@@ -7361,3 +7361,33 @@ em, i, cite, address, dfn, var { font-style: normal; }
 .tl-entry-type--refresh, .tl-entry-type--launch { background: #b9dcf5; color: #102a43; }
 .tl-entry-type--current { background: linear-gradient(100deg, #1f5c8f, #16446d 62%); color: #fff; }
 .tl-entry-type--discontinued, .tl-entry-type--update-dropped { background: #566573; color: #fff; }
+
+/* ---------- Sunshine yellow: the Featured tile and the light bulbs ----------
+   The yellow of the Sunshine X card, with navy on it. The homepage's
+   Featured tile wears it under its navy bar, so it stands out from the
+   tiles beside it; every light bulb sits on it. */
+:root {
+  --sunshine: linear-gradient(135deg, #ffdc85 0%, #ffd166 50%, #f5b942 100%);
+  --bulb-fill: var(--sunshine);
+  --bulb-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f2c48' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18h6'/%3E%3Cpath d='M10 21.5h4'/%3E%3Cpath d='M12 2.5a6.5 6.5 0 0 0-3.8 11.8c.5.4.8 1 .8 1.6V16h6v-.1c0-.6.3-1.2.8-1.6A6.5 6.5 0 0 0 12 2.5z'/%3E%3C/svg%3E");
+}
+.hx-featured .hero-stack-cards .card--featured.card--role-featured { background: var(--sunshine); border-color: #e0a52e; }
+.hx-featured .hero-stack-cards .card--featured.card--role-featured:hover { border-color: #16446d; }
+.hx-featured .card--featured.card--role-featured :is(.card-name, .card-featured-cycle-note, .card-featured-count-due) { color: #0f2c48; }
+.hx-featured .card--featured.card--role-featured .card-featured-count:not(.card-featured-count--upcoming) :is(.card-featured-count-number, .card-featured-count-suffix) { color: #0f2c48; }
+.hx-featured .hero-stack-cards .card--featured.card--role-featured :is(.card-featured-gone, .card-featured-past) { border-color: #fff4d6; background: #fff4d6; color: #0f2c48; }
+/* A coming-soon tile's fact label: the bulb on a small yellow disc, as
+   yellow lines on the pale tile would be lost. */
+.coming-tile-fact-label::before { width: 20px; height: 20px; border-radius: 6px; background: var(--bulb-icon) center / 13px no-repeat, var(--bulb-fill); -webkit-mask: none; mask: none; }
+@keyframes bulb-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 209, 102, 0), 0 10px 24px -8px rgba(245, 185, 66, 0.6); }
+  50% { box-shadow: 0 0 0 7px rgba(255, 209, 102, 0.16), 0 10px 34px -4px rgba(255, 209, 102, 0.9); }
+}
+@media (max-width: 860px) {
+  .site-nav .site-nav-links > a[href="/facts/"] .nav-ico { background: var(--sunshine); color: #0f2c48; }
+}
+/* A long product name wraps inside the fact's button, rather than
+   running off the edge of the card on a phone. */
+#fact-section .fact-actions .fact-more-link { flex: 0 1 auto; max-width: 100%; box-sizing: border-box; white-space: normal; }
+.hx-featured .hero-stack-cards .card--featured.card--role-featured .card-featured-count--upcoming { border-color: #fff4d6; background: #fff4d6; }
+.hx-featured .hero-stack-cards .card--featured.card--role-featured .countdown-unit { border-color: #f5d68c; }
