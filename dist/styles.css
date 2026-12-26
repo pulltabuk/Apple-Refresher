@@ -7398,12 +7398,12 @@ em, i, cite, address, dfn, var { font-style: normal; }
 }
 
 /* The live tracker's "days since Apple's last release": a white panel,
-   larger and centred, so it is the first thing read on the blue tile. */
-.live-tile .live-tile-latest, .live-tile .live-tile-latest:hover { align-items: center; padding: 14px 10px 13px; border-color: #fff; border-radius: 14px; background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 14px 28px -12px rgba(8, 24, 42, 0.7); text-align: center; }
+   larger than the figures above, so it is the first thing read on the blue tile. */
+.live-tile .live-tile-latest, .live-tile .live-tile-latest:hover { align-items: flex-start; padding: 14px 8px 13px 14px; border-color: #fff; border-radius: 14px; background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 14px 28px -12px rgba(8, 24, 42, 0.7); text-align: left; }
 .live-tile .live-tile-latest-count { font-size: 19px; font-weight: 800; line-height: 1; color: #0f2c48; }
 .live-tile .live-tile-latest-count strong { font-size: 46px; line-height: 0.95; letter-spacing: -0.04em; color: #1f5c8f; }
 .live-tile .live-tile-latest-text { font-size: 13px; line-height: 1.3; color: #33475b; }
-.live-tile .live-tile-latest-name { margin-top: 5px; font-size: 16px; color: #0f2c48; text-wrap: balance; }
+.live-tile .live-tile-latest-name { margin-top: 5px; font-size: 15.5px; color: #0f2c48; }
 .live-tile .live-tile-latest-name .live-bar-more { font-size: 13px; font-weight: 800; color: #1f5c8f; }
 @media (max-width: 700px) {
   .live-tile .live-tile-latest { flex-direction: column; flex-wrap: nowrap; gap: 2px; }
