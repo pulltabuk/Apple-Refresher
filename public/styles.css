@@ -7446,3 +7446,12 @@ em, i, cite, address, dfn, var { font-style: normal; }
    the brand blue, darker still when pointed at. */
 .gallery-strip .gallery-strip-item, .card-grid[data-mode="gallery"] > .card { border: 2px solid #1f5c8f; }
 .gallery-strip .gallery-strip-item:hover, .card-grid[data-mode="gallery"] > .card:hover { border-color: #0f2c48; }
+
+/* Banner admin: the banners pinned to the homepage, in the sunshine
+   yellow of the Featured tile, so they stand out in a long list. */
+details.banner-slot.is-pinned { border-color: #e0a52e; }
+.banner-slot.is-pinned > .banner-slot-head { background: var(--sunshine); }
+.banner-slot.is-pinned > .banner-slot-head:hover { background: linear-gradient(135deg, #ffd166 0%, #f8c24d 100%); }
+.banner-slot.is-pinned[open] > .banner-slot-head { margin-bottom: 14px; border-radius: 12px 12px 0 0; }
+.banner-slot.is-pinned .banner-slot-name strong, .banner-slot.is-pinned .banner-slot-name span { color: #0f2c48; }
+.banner-slot.is-pinned .banner-slot-toggle { border-color: #0f2c48; }
