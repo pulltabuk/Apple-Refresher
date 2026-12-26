@@ -4495,16 +4495,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
 <section id="dashboard" style="display:none;">
   <div class="admin-topbar">
     <div class="admin-tabs">
-      <button type="button" class="admin-tab-btn active" data-tab="products">Products</button>
-      <button type="button" class="admin-tab-btn" data-tab="families">Families</button>
-      <button type="button" class="admin-tab-btn" data-tab="gallery">Gallery</button>
-      <button type="button" class="admin-tab-btn" data-tab="event">Apple Event</button>
-      <button type="button" class="admin-tab-btn" data-tab="earnings">Earnings</button>
-      <button type="button" class="admin-tab-btn" data-tab="facts">Facts</button>
-      <button type="button" class="admin-tab-btn" data-tab="banner">Banner</button>
-      <button type="button" class="admin-tab-btn" data-tab="x">X posts</button>
-      <button type="button" class="admin-tab-btn" data-tab="pagetext">Page text</button>
-      <button type="button" class="admin-tab-btn" data-tab="about">About page</button>
+      ${ADMIN_TABS.map(([id, label], i) => `<button type="button" class="admin-tab-btn${i ? '' : ' active'}" data-tab="${id}">${label}</button>`).join('\n      ')}
     </div>
     <div class="admin-topbar-actions">
       <button type="button" id="publish-btn" class="admin-btn admin-btn--primary">Publish changes</button>
@@ -5356,7 +5347,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
         <input type="file" id="about-image-upload" accept="image/*" class="admin-file-input">
       </div>
       <input type="hidden" id="about_image_url">
-      <button type="submit" class="admin-btn">Save about page</button>
+      <button type="submit" class="admin-btn admin-btn--primary">Save about page</button>
     </form>
   </div>
 </section>`;
@@ -5383,19 +5374,85 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
 // gallery photo set on the go. It signs in with the same Supabase account
 // as the admin panel, so the database's "signed-in users only" write rule
 // is what keeps it secure.
+// The admin panel's sections, in the order of its tabs. The phone web app
+// opens these same sections (in a frame), so a new one added here is in
+// both: phoneMenuHtml puts any it has no place for under "More".
+const ADMIN_TABS = [
+  ['products', 'Products'], ['families', 'Families'], ['gallery', 'Gallery'], ['event', 'Apple Event'], ['earnings', 'Earnings'],
+  ['facts', 'Facts'], ['banner', 'Banner'], ['x', 'X posts'], ['pagetext', 'Page text'], ['about', 'About page'],
+];
+
+const PHONE_ICONS = {
+  products: '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M10.5 18h3"/>',
+  families: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
+  notes: '<rect x="4" y="3.5" width="16" height="17" rx="2.5"/><path d="M8 8.5h8M8 12h8M8 15.5h5"/>',
+  camera: '<path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  edit: '<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/>',
+  gallery: '<path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/>',
+  banner: '<rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M7 10.5h6M7 13.5h4M17 10v4"/>',
+  events: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  earnings: '<path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
+  bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
+  pagetext: '<path d="M5 6V4.5h14V6M12 4.5v15M9 19.5h6"/>',
+  about: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.8v.2"/>',
+  x: '<path d="M4 4l16 16M20 4L4 20"/>',
+  more: '<path d="M5 12h.01M12 12h.01M19 12h.01"/>',
+};
+const phoneIcon = (name) => `<span class="up-home-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${PHONE_ICONS[name] || PHONE_ICONS.more}</svg></span>`;
+
+// The phone web app's menu. A tile with a tab opens that section of the
+// admin panel; one with an id opens a screen made for the phone.
+function phoneMenuHtml() {
+  const groups = [
+    ['Products', [
+      { tab: 'products', icon: 'products', title: 'Products' },
+      { tab: 'families', icon: 'families', title: 'Families' },
+      { id: 'up-go-products', icon: 'notes', title: 'Facts & notes' },
+    ]],
+    ['Photos', [
+      { id: 'up-go-add', icon: 'camera', title: 'Add photos' },
+      { id: 'up-go-edit', icon: 'edit', title: 'Edit albums' },
+      { tab: 'gallery', icon: 'gallery', title: 'Pin an album' },
+    ]],
+    ['Homepage', [
+      { tab: 'banner', icon: 'banner', title: 'Banner' },
+      { id: 'up-go-events', icon: 'events', title: 'Apple Events', covers: 'event' },
+      { tab: 'earnings', icon: 'earnings', title: 'Earnings' },
+    ]],
+    ['Words', [
+      { id: 'up-go-facts', icon: 'bulb', title: 'Did you know?', covers: 'facts' },
+      { tab: 'pagetext', icon: 'pagetext', title: 'Page text' },
+      { tab: 'about', icon: 'about', title: 'About page' },
+    ]],
+  ];
+  const placed = ['x'].concat(...groups.map(([, tiles]) => tiles.map((t) => t.tab || t.covers)));
+  const rest = ADMIN_TABS.filter(([id]) => !placed.includes(id));
+  if (rest.length) groups.push(['More', rest.map(([tab, title]) => ({ tab, title, icon: tab }))]);
+  const tile = (t) => `<button type="button" class="up-home-tile"${t.id ? ` id="${t.id}"` : ''}${t.tab ? ` data-panel="${t.tab}" data-title="${escapeHtml(t.title)}"` : ''}>${phoneIcon(t.icon)}<span class="up-home-title">${escapeHtml(t.title)}</span></button>`;
+  return `<button type="button" class="up-home-x" id="up-go-x">${phoneIcon('x')}<span class="up-home-x-text"><span class="up-home-title">X posts</span><span class="up-home-desc">Write one, review drafts, see what&rsquo;s scheduled</span></span></button>
+    ${groups.map(([name, tiles]) => `<h2 class="up-home-group">${name}</h2>
+    <div class="up-home-grid">${tiles.map(tile).join('')}</div>`).join('\n    ')}
+    <div class="up-home-site">
+      <button type="button" class="gallery-action gallery-action--primary" id="up-publish-all">Publish changes</button>
+      <a class="gallery-action" id="up-go-site" href="/">View the site</a>
+    </div>
+    <p class="up-status" id="up-publish-status" aria-live="polite"></p>
+`;
+}
+
 function uploadPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Apple Sunset: Upload</title>
+<title>Apple Sunset: Admin</title>
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#1c6495">
+<meta name="theme-color" content="#14375a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Upload">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Apple Sunset">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="/upload.webmanifest">
 <link rel="apple-touch-icon" href="/logo.png">
 <link rel="icon" type="image/png" href="/favicon.png">
@@ -5406,9 +5463,10 @@ ${supabaseUrl ? `<link rel="preconnect" href="${escapeHtml(supabaseUrl)}" crosso
 <body>
 <main class="up">
   <header class="up-header">
-    <button type="button" id="up-home-btn" class="up-home-btn" aria-label="Back to the menu" hidden>&lsaquo; Menu</button>
-    <img src="/logo.png" alt="" class="up-logo" width="32" height="32">
+    <button type="button" id="up-home-btn" class="up-home-btn" hidden>&lsaquo; Menu</button>
+    <img src="/logo.png" alt="" class="up-logo" id="up-logo" width="44" height="44">
     <h1 id="up-heading">Add to gallery</h1>
+    <button type="button" id="up-panel-publish" class="up-header-btn" hidden>Publish</button>
   </header>
 
   <section id="up-loading" class="up-card"><p class="up-muted">Loading…</p></section>
@@ -5424,50 +5482,12 @@ ${supabaseUrl ? `<link rel="preconnect" href="${escapeHtml(supabaseUrl)}" crosso
   </section>
 
   <section id="up-home" hidden>
-    <p class="up-muted up-home-intro">What would you like to do?</p>
-    <div class="up-home-grid">
-      <button type="button" class="up-home-tile" id="up-go-add">
-        <span class="up-home-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
-        <span class="up-home-title">Add photos</span>
-        <span class="up-home-desc">Upload a new album</span>
-      </button>
-      <button type="button" class="up-home-tile" id="up-go-edit">
-        <span class="up-home-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M14 20l1-3.5 4.5-4.5 2.5 2.5-4.5 4.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span>
-        <span class="up-home-title">Edit albums</span>
-        <span class="up-home-desc">Change or delete a set</span>
-      </button>
-      <button type="button" class="up-home-tile" id="up-go-facts">
-        <span class="up-home-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg></span>
-        <span class="up-home-title">Did you know?</span>
-        <span class="up-home-desc">Create and post facts</span>
-      </button>
-      <button type="button" class="up-home-tile" id="up-go-products">
-        <span class="up-home-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26"><rect x="4" y="3.5" width="16" height="17" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 8.5h8M8 12h8M8 15.5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
-        <span class="up-home-title">Product facts &amp; notes</span>
-        <span class="up-home-desc">Write or research them</span>
-      </button>
-      <button type="button" class="up-home-tile" id="up-go-events">
-        <span class="up-home-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 10h17M8 3v4M16 3v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12 12.6l1 2 2.2.3-1.6 1.5.4 2.2-2-1-2 1 .4-2.2-1.6-1.5 2.2-.3z" fill="currentColor"/></svg></span>
-        <span class="up-home-title">Apple Events</span>
-        <span class="up-home-desc">Add or edit an event</span>
-      </button>
-      <button type="button" class="up-home-tile" id="up-go-x">
-        <span class="up-home-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 4l16 16M20 4L4 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
-        <span class="up-home-title">X posts</span>
-        <span class="up-home-desc">Posts for X only</span>
-      </button>
-      <a class="up-home-tile" id="up-go-site" href="/">
-        <span class="up-home-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 12h17M12 3.5c2.5 2.6 2.5 14.4 0 17M12 3.5c-2.5 2.6-2.5 14.4 0 17" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span>
-        <span class="up-home-title">View the site</span>
-        <span class="up-home-desc">Open Apple Sunset</span>
-      </a>
-    </div>
+    ${phoneMenuHtml()}
   </section>
 
-  <section id="up-x" hidden>
-    <button type="button" id="up-x-back" class="up-back-link" hidden>&lsaquo; Back to Did you know?</button>
-    <p class="up-muted" id="up-x-loading">Loading X posts&hellip;</p>
-    <iframe id="up-x-frame" class="up-x-frame" title="X posts"></iframe>
+  <section id="up-panel" class="up-panel" hidden>
+    <p class="up-muted up-panel-loading" id="up-panel-loading">Loading&hellip;</p>
+    <iframe id="up-panel-frame" class="up-panel-frame" title="Admin panel"></iframe>
   </section>
 
   <section id="up-products" hidden>

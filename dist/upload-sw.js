@@ -2,7 +2,7 @@
 // own files fresh each time (so changes show up straight away) and keeps
 // a saved copy to fall back on when the network is slow or offline. Data
 // (Supabase), uploads and publishing always go to the network.
-const CACHE = 'upload-shell-v3';
+const CACHE = 'upload-shell-v4';
 const LOCAL_FILES = ['/upload/', '/upload.css', '/upload.js', '/facts-kit.js', '/logo.png', '/favicon.png', '/upload.webmanifest'];
 const LIBRARY = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.113.0/dist/umd/supabase.js';
 const NETWORK_WAIT_MS = 2500;

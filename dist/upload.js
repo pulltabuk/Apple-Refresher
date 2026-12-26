@@ -27,7 +27,7 @@
   const SUGGESTED_TAG_LIMIT = 16;
 
   const $ = (id) => document.getElementById(id);
-  const sections = { loading: $('up-loading'), login: $('up-login'), home: $('up-home'), x: $('up-x'), products: $('up-products'), product: $('up-product'), events: $('up-events'), event: $('up-event'), main: $('up-main'), library: $('up-library'), facts: $('up-facts'), done: $('up-done') };
+  const sections = { loading: $('up-loading'), login: $('up-login'), home: $('up-home'), panel: $('up-panel'), products: $('up-products'), product: $('up-product'), events: $('up-events'), event: $('up-event'), main: $('up-main'), library: $('up-library'), facts: $('up-facts'), done: $('up-done') };
 
   // Photos already on the site have a url and no file.
   let photos = []; // { id, file, preview, status: 'working'|'done'|'error', url, error, promise }
@@ -75,6 +75,9 @@
   }
 
   let current = 'loading'; // the screen on show
+  let panelTitle = ''; // the admin section on show, when it is one
+  let panelTab = '';
+  let panelReturnTo = null; // where its back button goes, when not the menu
   function show(name) {
     current = name;
     Object.keys(sections).forEach((key) => { sections[key].hidden = key !== name; });
@@ -82,11 +85,18 @@
     // The menu is the starting page; every other page has a Menu button
     // back to it.
     $('up-tabs').hidden = true;
-    $('up-home-btn').hidden = name === 'home' || name === 'login' || name === 'loading';
-    $('up-heading').textContent = name === 'home' ? 'Apple Sunset'
+    const atStart = name === 'home' || name === 'login' || name === 'loading';
+    $('up-home-btn').hidden = atStart;
+    $('up-home-btn').textContent = '\u2039 Menu';
+    $('up-logo').hidden = !atStart;
+    // An admin section fills the screen under the header and scrolls by
+    // itself, so its own save bars and messages stay where they belong.
+    document.documentElement.classList.toggle('up-in-panel', name === 'panel');
+    $('up-panel-publish').hidden = name !== 'panel' || panelTab === 'x';
+    $('up-heading').textContent = atStart ? 'Apple Sunset'
       : name === 'facts' ? 'Did you know?'
-      : name === 'products' || name === 'product' ? 'Product facts'
-      : name === 'x' ? 'X posts'
+      : name === 'products' || name === 'product' ? 'Facts & notes'
+      : name === 'panel' ? panelTitle
       : name === 'events' || name === 'event' ? 'Apple Events'
       : name === 'library' || (name === 'main' && editingId) ? 'Edit albums'
       : name === 'done' ? 'Done'
@@ -122,6 +132,7 @@
     await client.auth.signOut();
     try { localStorage.removeItem(LIST_CACHE_KEY); } catch (err) { /* ignore */ }
     gallerySets = [];
+    panelForget();
     show('login');
   });
 
@@ -834,7 +845,7 @@
   });
 
   // --- Menu ---
-  $('up-home-btn').addEventListener('click', () => show('home'));
+  $('up-home-btn').addEventListener('click', () => { if (current === 'panel' && panelReturnTo) panelReturnTo(); else show('home'); });
 
   // --- Swipe back: a swipe in from the left edge of the screen goes back
   // one screen, the same as that screen's own back link (or the Menu
@@ -846,7 +857,12 @@
     if (!canGoBack()) return;
     if (current === 'product') $('up-product-back').click();
     else if (current === 'event') $('up-ev-back').click();
-    else if (current === 'x' && !$('up-x-back').hidden) $('up-x-back').click();
+    else if (current === 'panel') {
+      // One step at a time: out of a form to its list, then to the menu.
+      const inner = panelBackLink();
+      if (inner) { inner.click(); return; }
+      if (panelReturnTo) panelReturnTo(); else show('home');
+    }
     else if (current === 'main' && editingId) openLibrary();
     else show('home');
     const section = sections[current];
@@ -874,7 +890,7 @@
     return false;
   }
 
-  // doc is this page or the X screen's framed page; origin gives where
+  // doc is this page or the admin panel's framed page; origin gives where
   // that page's top-left corner sits on the screen.
   function watchSwipe(doc, origin) {
     let swipe = null;
@@ -927,64 +943,109 @@
   $('up-go-edit').addEventListener('click', openLibrary);
   $('up-go-facts').addEventListener('click', openFacts);
   $('up-go-products').addEventListener('click', openProducts);
-  $('up-go-x').addEventListener('click', openXPosts);
   $('up-go-events').addEventListener('click', () => openEvents());
 
-  // --- X posts: the admin's own X posts page, shown here in a frame, so
-  // the phone and the computer are always the same: the drafts to review,
-  // the composer, and what is scheduled in Buffer. A fact or an event from
-  // another screen is handed over to its composer.
-  const xFrame = $('up-x-frame');
-  let xFrameReady = null;
-  function xLoadFrame() {
-    if (xFrameReady) return xFrameReady;
-    xFrameReady = new Promise((resolve) => {
-      xFrame.addEventListener('load', () => {
-        const win = xFrame.contentWindow;
-        const doc = xFrame.contentDocument;
-        // Swipe back works over the framed page too.
-        watchSwipe(doc, () => { const r = xFrame.getBoundingClientRect(); return { x: r.left, y: r.top }; });
-        // As tall as its page, so this screen scrolls as one.
-        const fit = () => { xFrame.style.height = Math.max(320, Math.ceil(doc.body.getBoundingClientRect().height)) + 'px'; };
-        try { new ResizeObserver(fit).observe(doc.body); } catch (err) { setInterval(fit, 500); }
-        fit();
-        // Ready once the admin is signed in with the products loaded (or,
-        // failing that, after a while: it then shows whatever it has).
-        let tries = 0;
-        const wait = setInterval(() => {
-          tries++;
-          const ready = win.AdminX && doc.documentElement.hasAttribute('data-admin-ready');
-          if (!ready && tries < 80) return;
-          clearInterval(wait);
-          $('up-x-loading').hidden = true;
-          xFrame.classList.add('is-ready');
-          fit();
-          resolve(ready ? win.AdminX : null);
-        }, 150);
-      }, { once: true });
-      xFrame.src = '/admin/?app=x#x';
-    });
-    return xFrameReady;
+  // --- The admin panel's own sections, shown here in a frame, so the
+  // phone and the computer always have the same things: every tab of the
+  // admin is a tile on the menu (phoneMenuHtml in src/templates.js). One
+  // frame serves them all, and keeps what was being done in it.
+  const panelFrame = $('up-panel-frame');
+  let panelReady = null;
+  function panelForget() {
+    panelReady = null;
+    panelReturnTo = null;
+    panelFrame.classList.remove('is-ready');
+    panelFrame.removeAttribute('src');
+  }
+  function panelShowTab() {
+    const doc = panelFrame.contentDocument;
+    const btn = doc && doc.querySelector('.admin-tab-btn[data-tab="' + panelTab + '"]');
+    if (btn && !btn.classList.contains('active')) { btn.click(); panelFrame.contentWindow.scrollTo(0, 0); }
+  }
+  // The back link of whatever is open in the section, if there is one.
+  function panelBackLink() {
+    const doc = panelFrame.contentDocument;
+    if (!doc) return null;
+    return Array.from(doc.querySelectorAll('.admin-back-link, .x-editing-back')).find((el) => el.getClientRects().length) || null;
+  }
+  // Every load of the frame (the panel can reload itself after an update).
+  let panelLoaded = null;
+  panelFrame.addEventListener('load', () => {
+    const win = panelFrame.contentWindow;
+    const doc = panelFrame.contentDocument;
+    if (!panelReady || !doc || !/^\/admin\//.test(win.location.pathname)) return;
+    // Swipe back works over the framed page too.
+    watchSwipe(doc, () => { const r = panelFrame.getBoundingClientRect(); return { x: r.left, y: r.top }; });
+    // Ready once the admin is signed in with the products loaded (or,
+    // failing that, after a while: it then shows whatever it has).
+    let tries = 0;
+    const wait = setInterval(() => {
+      if (panelFrame.contentDocument !== doc) { clearInterval(wait); return; }
+      tries++;
+      const ready = win.AdminX && doc.documentElement.hasAttribute('data-admin-ready');
+      if (!ready && tries < 80) return;
+      clearInterval(wait);
+      $('up-panel-loading').hidden = true;
+      panelFrame.classList.add('is-ready');
+      panelShowTab();
+      if (panelLoaded) panelLoaded(ready ? win.AdminX : null);
+    }, 150);
+  });
+  function panelLoad() {
+    if (!panelReady) {
+      $('up-panel-loading').hidden = false;
+      panelReady = new Promise((resolve) => { panelLoaded = resolve; });
+      panelFrame.src = '/admin/?app=1#' + panelTab;
+    } else if (panelFrame.classList.contains('is-ready')) {
+      panelShowTab();
+    }
+    return panelReady;
   }
 
-  // Where the X screen's back link returns to: the Did you know? screen
-  // or an event. Opened from the menu it has none (the Menu button does).
-  let xReturnTo = null;
-  function xOpen(returnTo, backText) {
-    show('x');
-    xReturnTo = returnTo || null;
-    $('up-x-back').hidden = !returnTo;
-    if (backText) $('up-x-back').textContent = backText;
-    return xLoadFrame();
+  // Opened from another screen (a fact or an event sent to X posts), the
+  // header's button goes back there; from the menu it goes to the menu.
+  function openPanel(tab, title, returnTo, backText) {
+    panelTab = tab;
+    panelTitle = title;
+    panelReturnTo = returnTo || null;
+    show('panel');
+    if (returnTo) $('up-home-btn').textContent = '\u2039 ' + backText;
+    return panelLoad();
   }
-  function openXPosts() { return xOpen(null); }
+  document.querySelectorAll('[data-panel]').forEach((tile) => {
+    tile.addEventListener('click', () => openPanel(tile.getAttribute('data-panel'), tile.getAttribute('data-title')));
+  });
+  function openXPosts() { return openPanel('x', 'X posts'); }
+  $('up-go-x').addEventListener('click', openXPosts);
   // From another screen: the post filled in, with its card, in the composer.
   async function xFromIdea(idea, returnTo, backText) {
-    const adminX = await xOpen(returnTo, backText);
+    const adminX = await openPanel('x', 'X posts', returnTo, backText);
     if (adminX) adminX.use(idea);
   }
-  function xFromFact(idea) { return xFromIdea(idea, openFacts, '\u2039 Back to Did you know?'); }
-  $('up-x-back').addEventListener('click', () => (xReturnTo || openFacts)());
+  function xFromFact(idea) { return xFromIdea(idea, openFacts, 'Facts'); }
+
+  // Publish: rebuilds the site with everything saved so far. It takes a
+  // second tap, as each rebuild uses some of the site's build allowance.
+  function publishButton(btn, say) {
+    const label = btn.textContent;
+    let armed = 0;
+    btn.addEventListener('click', async () => {
+      if (!armed) {
+        btn.textContent = 'Tap again';
+        armed = setTimeout(() => { armed = 0; btn.textContent = label; }, 4000);
+        return;
+      }
+      clearTimeout(armed);
+      btn.disabled = true;
+      btn.textContent = 'Publishing\u2026';
+      const result = await publishSite();
+      btn.textContent = result.ok ? 'Published' : 'Not sent';
+      say(result.ok ? 'Publishing: your changes are on the site in a minute or two.' : 'Could not publish: ' + result.error, !result.ok);
+      setTimeout(() => { armed = 0; btn.disabled = false; btn.textContent = label; }, 3000);
+    });
+  }
+  publishButton($('up-publish-all'), (text, bad) => { $('up-publish-status').textContent = text; $('up-publish-status').classList.toggle('up-status--error', bad); });
+  publishButton($('up-panel-publish'), (text, bad) => { if (bad) window.alert(text); });
 
   // --- Product facts & notes: a product's "Did you know?" and its Notes,
   // written here or researched with Claude, then saved and published.
@@ -2191,7 +2252,7 @@
       announced_products: products,
       summary: window.FactsKit.summaryFromEditor($('up-ev-summary')) || null,
     });
-    xFromIdea(window.FactsKit.eventPostIdea(ev, { origin: window.location.origin }), () => show('event'), '‹ Back to the event');
+    xFromIdea(window.FactsKit.eventPostIdea(ev, { origin: window.location.origin }), () => show('event'), 'Event');
   });
 
 

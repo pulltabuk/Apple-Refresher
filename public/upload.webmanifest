@@ -1,11 +1,11 @@
 {
-  "name": "Apple Sunset Upload",
-  "short_name": "Upload",
+  "name": "Apple Sunset Admin",
+  "short_name": "Apple Sunset",
   "start_url": "/upload/",
   "scope": "/upload/",
   "display": "standalone",
-  "background_color": "#f7f6f2",
-  "theme_color": "#c2540c",
+  "background_color": "#f1f7fb",
+  "theme_color": "#14375a",
   "icons": [
     { "src": "/logo.png", "sizes": "300x300", "type": "image/png" }
   ]
