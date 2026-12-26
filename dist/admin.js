@@ -3348,6 +3348,9 @@
   };
 
   let cachedCategoryIcons = {};
+  // Families with a row of their own (made on the Families tab, or given
+  // an icon), by lower-case name: they exist before any product does.
+  let cachedFamilyRows = {};
   let selectedFamily = null; // null = All, on the list view
   // True while the product form holds an import whose family isn't on
   // the site yet (set by importProduct, cleared when the form is opened
@@ -3383,8 +3386,10 @@
 
   function allFamilyNames() {
     const names = new Map();
-    DEFAULT_CATEGORIES.forEach((c) => names.set(c.toLowerCase(), c));
+    // The starter names are only for a site with nothing in it yet.
+    if (!cachedProducts.length) DEFAULT_CATEGORIES.forEach((c) => names.set(c.toLowerCase(), c));
     cachedProducts.forEach((p) => { if (p.category && !names.has(p.category.trim().toLowerCase())) names.set(p.category.trim().toLowerCase(), p.category.trim()); });
+    Object.keys(cachedFamilyRows).forEach((key) => { if (!names.has(key)) names.set(key, cachedFamilyRows[key]); });
     return Array.from(names.values()).sort((a, b) => a.localeCompare(b));
   }
 
@@ -3869,10 +3874,15 @@
     const { data, error } = await client.from('category_icons').select('*');
     if (error) return;
     cachedCategoryIcons = {};
-    data.forEach((row) => { cachedCategoryIcons[row.category.toLowerCase()] = row.icon_url; });
+    cachedFamilyRows = {};
+    data.forEach((row) => {
+      cachedFamilyRows[row.category.trim().toLowerCase()] = row.category;
+      if (row.icon_url) cachedCategoryIcons[row.category.toLowerCase()] = row.icon_url;
+    });
     updateCategoryIconPreview();
     renderProductList();
     if (productFormView.style.display !== 'none') renderFamilyPicker();
+    renderFamilyAdminList();
   }
 
   function updateCategoryIconPreview() {
@@ -3912,24 +3922,101 @@
     thumbEl.appendChild(wrap);
   }
 
-  // --- Families tab: every family in one place, with its icon.
+  // --- Families tab: every family in one place, with its icon. New ones
+  // are made here, and ones with no products can be deleted.
+
+  function familyCount(family) {
+    const key = family.trim().toLowerCase();
+    return cachedProducts.filter((p) => (p.category || '').trim().toLowerCase() === key).length;
+  }
+
+  function openProductsTab() {
+    document.querySelector('.admin-tab-btn[data-tab="products"]').click();
+  }
+
+  // What is wrong with a new family's name, or ''. Two names that differ
+  // only in capitals or punctuation would share one page address.
+  function familyNameProblem(name) {
+    if (!name) return 'Give the family a name.';
+    const slug = slugify(name);
+    if (!slug) return 'Use some letters or numbers in the name.';
+    const taken = allFamilyNames().find((f) => slugify(f) === slug);
+    return taken ? 'There is already a family called ' + taken + '.' : '';
+  }
+
+  function toggleNewFamilyForm(open) {
+    const form = document.getElementById('new-family-form');
+    form.hidden = !open;
+    document.getElementById('new-family-btn').setAttribute('aria-expanded', open ? 'true' : 'false');
+    document.getElementById('new-family-error').textContent = '';
+    form.reset();
+    if (open) document.getElementById('new-family-name').focus();
+  }
+  document.getElementById('new-family-btn').addEventListener('click', () => toggleNewFamilyForm(document.getElementById('new-family-form').hidden));
+  document.getElementById('new-family-cancel').addEventListener('click', () => toggleNewFamilyForm(false));
+  document.getElementById('new-family-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errorEl = document.getElementById('new-family-error');
+    const save = document.getElementById('new-family-save');
+    const name = document.getElementById('new-family-name').value.replace(/\s+/g, ' ').trim();
+    errorEl.textContent = familyNameProblem(name);
+    if (errorEl.textContent || save.disabled) return;
+    save.disabled = true;
+    save.textContent = 'Creating...';
+    try {
+      const file = document.getElementById('new-family-icon').files[0];
+      const url = file ? await uploadFile(autoRemoveBgOn() ? await fileWithoutBackground(file) : file) : '';
+      const { error } = await client.from('category_icons').insert({ category: name, icon_url: url, updated_at: new Date().toISOString() });
+      if (error) throw error;
+      cachedFamilyRows[name.toLowerCase()] = name;
+      if (url) cachedCategoryIcons[name.toLowerCase()] = url;
+      toggleNewFamilyForm(false);
+      refreshAfterFamilyIconChange();
+      adminToast(name + ' created. Add its first product and it shows on the site.', true);
+    } catch (err) {
+      errorEl.textContent = 'Could not create the family: ' + err.message;
+    }
+    save.disabled = false;
+    save.textContent = 'Create family';
+  });
+
+  async function deleteEmptyFamily(family) {
+    if (!window.confirm('Delete the ' + family + ' family? It has no products. Its icon goes too.')) return;
+    const key = family.trim().toLowerCase();
+    // Looked up afresh: a product may have been added on another device.
+    const { data: rows, error: readError } = await client.from('products').select('id, category');
+    if (readError) { window.alert('Could not check for products: ' + readError.message); return; }
+    if ((rows || []).some((p) => (p.category || '').trim().toLowerCase() === key)) {
+      window.alert(family + ' now has a product in it, so it was not deleted.');
+      loadProducts().then(renderFamilyAdminList);
+      return;
+    }
+    const { error } = await client.from('category_icons').delete().eq('category', cachedFamilyRows[key]);
+    if (error) { window.alert('Could not delete the family: ' + error.message); return; }
+    delete cachedFamilyRows[key];
+    delete cachedCategoryIcons[key];
+    refreshAfterFamilyIconChange();
+    adminToast(family + ' deleted.', true);
+  }
 
   function renderFamilyAdminList() {
     const wrap = document.getElementById('family-admin-list');
     if (!wrap) return;
-    const families = allFamilyNames();
+    // Empty ones first: they are new, or were made by mistake.
+    const all = allFamilyNames();
+    const families = all.filter((f) => !familyCount(f)).concat(all.filter((f) => familyCount(f)));
     wrap.innerHTML = '';
     if (!families.length) {
-      wrap.textContent = 'No families yet. Add a product first and its family will appear here.';
+      wrap.textContent = 'No families yet. Press New family to make one.';
       return;
     }
     families.forEach((family) => {
       const key = family.toLowerCase();
       const url = cachedCategoryIcons[key];
-      const count = cachedProducts.filter((p) => (p.category || '').trim().toLowerCase() === key).length;
+      const count = familyCount(family);
 
       const row = document.createElement('div');
-      row.className = 'family-admin-row';
+      row.className = 'family-admin-row' + (count ? '' : ' family-admin-row--empty');
 
       const thumb = document.createElement('div');
       thumb.className = 'family-admin-thumb';
@@ -3947,7 +4034,7 @@
       nameEl.textContent = family;
       const countEl = document.createElement('span');
       countEl.className = 'admin-hint';
-      countEl.textContent = count + (count === 1 ? ' product' : ' products') + (url ? '' : ' - using the built-in shape');
+      countEl.textContent = (count ? count + (count === 1 ? ' product' : ' products') : 'No products yet, so not on the site') + (url ? '' : ' - using the built-in shape');
       meta.appendChild(nameEl);
       meta.appendChild(countEl);
 
@@ -3978,6 +4065,14 @@
         e.target.value = '';
       });
 
+      if (!count) {
+        const addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        addBtn.className = 'admin-btn admin-btn--small admin-btn--primary';
+        addBtn.textContent = 'Add a product';
+        addBtn.addEventListener('click', () => { if (!okToLeaveForm()) return; openProductsTab(); startNewProduct({ category: family }); });
+        actions.appendChild(addBtn);
+      }
       actions.appendChild(uploadLabel);
       actions.appendChild(fileInput);
 
@@ -4018,20 +4113,65 @@
         delBtn.textContent = 'Remove icon';
         delBtn.addEventListener('click', async () => {
           if (!window.confirm('Remove this icon and go back to the built-in shape for ' + family + '?')) return;
-          const { error } = await client.from('category_icons').delete().ilike('category', family);
+          // A family with no products is only its row, so the row stays.
+          const { error } = count
+            ? await client.from('category_icons').delete().ilike('category', family)
+            : await client.from('category_icons').update({ icon_url: '', updated_at: new Date().toISOString() }).eq('category', cachedFamilyRows[key]);
           if (error) {
             window.alert('Failed to remove: ' + error.message);
             return;
           }
           delete cachedCategoryIcons[key];
+          if (count) delete cachedFamilyRows[key];
           refreshAfterFamilyIconChange();
         });
         actions.appendChild(delBtn);
       }
 
+      const deleteBtn = document.createElement('button');
+      deleteBtn.type = 'button';
+      deleteBtn.className = 'admin-btn admin-btn--small admin-btn--danger';
+      deleteBtn.textContent = 'Delete';
+      deleteBtn.setAttribute('aria-label', 'Delete the ' + family + ' family');
+      const note = document.createElement('p');
+      note.className = 'family-admin-note';
+      note.hidden = true;
+      deleteBtn.addEventListener('click', async () => {
+        if (!count) {
+          deleteBtn.disabled = true;
+          await deleteEmptyFamily(family);
+          deleteBtn.disabled = false;
+          return;
+        }
+        // Its products would be left with nowhere to live.
+        note.hidden = !note.hidden;
+        if (note.childNodes.length) return;
+        note.appendChild(document.createTextNode(family + ' has ' + count + (count === 1 ? ' product' : ' products') + '. Open ' + (count === 1 ? 'it' : 'each one') + ' and pick another family (or delete it) first, then you can delete ' + family + ' here. '));
+        const see = document.createElement('button');
+        see.type = 'button';
+        see.className = 'admin-btn admin-btn--small admin-btn--ghost';
+        see.textContent = count === 1 ? 'Show the product' : 'Show its products';
+        see.addEventListener('click', () => {
+          if (!okToLeaveForm()) return;
+          editingId = null;
+          editingSlug = null;
+          openProductsTab();
+          showProductList();
+          selectedFamily = family;
+          comingView = false;
+          allView = false;
+          if (productSearchInputEl) productSearchInputEl.value = '';
+          renderProductList();
+          window.scrollTo({ top: 0 });
+        });
+        note.appendChild(see);
+      });
+      actions.appendChild(deleteBtn);
+
       row.appendChild(thumb);
       row.appendChild(meta);
       row.appendChild(actions);
+      row.appendChild(note);
       wrap.appendChild(row);
     });
   }
@@ -4043,6 +4183,7 @@
       return;
     }
     cachedCategoryIcons[family.toLowerCase()] = url;
+    cachedFamilyRows[family.trim().toLowerCase()] = canonicalFamily(family);
     refreshAfterFamilyIconChange();
   }
 
@@ -4324,6 +4465,8 @@
       const canonical = Object.keys(counts).find((k) => k.toLowerCase() === key.toLowerCase()) || key;
       counts[canonical] = (counts[canonical] || 0) + 1;
     });
+    // Families made ahead of their first product.
+    allFamilyNames().forEach((f) => { if (cachedProducts.length && !Object.keys(counts).some((k) => k.toLowerCase() === f.toLowerCase())) counts[f] = 0; });
     const families = Object.keys(counts).sort((a, b) => a.localeCompare(b));
     if (selectedFamily && !families.some((f) => f.toLowerCase() === selectedFamily.toLowerCase())) selectedFamily = null;
     tilesEl.innerHTML = '';
@@ -5055,7 +5198,7 @@
     });
     // A family whose last product is marked: said once, above the tiles.
     const endedNote = document.getElementById('line-ended-note');
-    const last = !allView && inFamily.every((p) => p.discontinued) && inFamily.find((p) => p.last_in_line);
+    const last = !allView && inFamily.length && inFamily.every((p) => p.discontinued) && inFamily.find((p) => p.last_in_line);
     if (endedNote) {
       endedNote.hidden = !last;
       endedNote.textContent = last ? 'Line ended' + (last.discontinued_date ? ' ' + formatAdminDate(last.discontinued_date) : '') + ': the ' + last.name + ' was the last ' + selectedFamily + '.' : '';

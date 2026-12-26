@@ -635,7 +635,7 @@
       .then(function (res) { return res.json(); })
       .then(function (rows) {
         if (!Array.isArray(rows)) return;
-        rows.forEach(function (row) { CUSTOM_CATEGORY_ICONS[row.category] = row.icon_url; });
+        rows.forEach(function (row) { if (row.icon_url) CUSTOM_CATEGORY_ICONS[row.category] = row.icon_url; });
         refreshCustomIconsInDomJS();
       })
       .catch(function () {});
