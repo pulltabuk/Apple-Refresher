@@ -9613,6 +9613,7 @@
     slot.querySelector('[data-name]').textContent = String(s.title || '').trim() || (product ? 'New banner for ' + product.name : 'New banner');
     slot.querySelector('[data-sub]').textContent = bannerIsBlank(s) ? 'Nothing in it yet' : product ? product.name : 'No Apple Sunset product';
     slot.querySelector('[data-pinned]').hidden = !s.pin;
+    slot.classList.toggle('is-pinned', !!s.pin);
   }
   // The count at the top, and the products on sale still without a
   // banner: a button each, which starts a banner for that product.
