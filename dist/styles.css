@@ -7441,3 +7441,8 @@ em, i, cite, address, dfn, var { font-style: normal; }
 .family-admin-note { flex: 1 0 100%; margin: 0; font-size: 13.5px; line-height: 1.6; }
 .family-admin-actions { align-items: center; }
 .family-admin-actions .admin-btn { box-sizing: border-box; display: inline-flex; align-items: center; min-height: 32px; margin: 0; padding: 6px 12px; font-size: 13px; line-height: 1.2; }
+
+/* Gallery tiles, on the homepage and the Gallery page: a thicker line in
+   the brand blue, darker still when pointed at. */
+.gallery-strip .gallery-strip-item, .card-grid[data-mode="gallery"] > .card { border: 2px solid #1f5c8f; }
+.gallery-strip .gallery-strip-item:hover, .card-grid[data-mode="gallery"] > .card:hover { border-color: #0f2c48; }
