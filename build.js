@@ -292,7 +292,8 @@ async function loadCategoryIcons() {
       return {};
     }
     const map = {};
-    (data || []).forEach((row) => { map[row.category] = row.icon_url; });
+    // (A family made in admin has a row before it has an icon.)
+    (data || []).forEach((row) => { if (row.icon_url) map[row.category] = row.icon_url; });
     return map;
   }
   return {};

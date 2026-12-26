@@ -4813,7 +4813,20 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
 
   <div id="tab-families" class="admin-tab-panel" style="display:none;">
     <h2>Product families</h2>
-    <p class="admin-hint">Every family on the site, with the icon used on cards and category pages. Families come from the products you have added, so a family appears here once at least one product uses it.</p>
+    <p class="admin-hint">Every family, with the icon used on cards and category pages. A new family shows on the site once it has its first product.</p>
+    <button type="button" id="new-family-btn" class="admin-btn admin-btn--primary family-admin-new-btn" aria-expanded="false" aria-controls="new-family-form">+ New family</button>
+    <form id="new-family-form" class="family-admin-new" hidden>
+      <label>Family name<input type="text" id="new-family-name" placeholder="e.g. eMac" autocomplete="off" maxlength="60"></label>
+      <div>
+        <label for="new-family-icon">Icon <span class="admin-optional">Optional</span></label>
+        <input type="file" id="new-family-icon" accept="image/*">
+      </div>
+      <p id="new-family-error" class="form-error" role="alert"></p>
+      <div class="family-admin-new-actions">
+        <button type="submit" id="new-family-save" class="admin-btn admin-btn--primary">Create family</button>
+        <button type="button" id="new-family-cancel" class="admin-btn admin-btn--ghost">Cancel</button>
+      </div>
+    </form>
     <div id="family-admin-list" class="family-admin-list">Loading families...</div>
   </div>
 
