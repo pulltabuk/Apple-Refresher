@@ -5147,11 +5147,13 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
             <select id="x-card-style">
               <option value="auto">Automatic (follows the heading)</option>
               <option value="sunset">Sunset: facts and anything else</option>
+              <option value="sunshine">Sunshine: yellow, for a fact that should stand out</option>
+              <option value="deep">Deep blue: facts, more room for words</option>
               <option value="night">Night: On this day</option>
-              <option value="ember">Ember: Still waiting</option>
-              <option value="dawn">Dawn: Coming soon, just launched</option>
-              <option value="dusk">Dusk: Discontinued, end of the line</option>
-              <option value="paper">Paper: By the numbers</option>
+              <option value="ember">Long wait: Still waiting</option>
+              <option value="dawn">Daybreak: Coming soon, just launched</option>
+              <option value="dusk">Last light: Discontinued, end of the line</option>
+              <option value="paper">Blueprint: By the numbers</option>
             </select>
             <details class="x-icon-box">
               <summary>Icon <span class="admin-hint">automatic unless you pick one; tap to change</span></summary>

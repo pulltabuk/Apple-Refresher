@@ -41,9 +41,11 @@
 //
 // And the homepage's "Did you know?" of the day, in the brief's own
 // words as a post (the fact itself is in /daily-fact.json):
-//   "fact": { "text": "Did you know? ..." }
-// Which fact it is, its link and its card are worked out here; the brief
-// supplies only the wording. It takes the place of the plainer draft
+//   "fact": { "text": "Did you know? ...", "headline": "3 features",
+//     "line": "What the headline means, in a few words." }
+// Which fact it is and its link are worked out here; the task supplies
+// the wording, and the big headline and line for its card (worked out
+// from the post when left out). It takes the place of the plainer draft
 // x-drafts-background makes of the same fact.
 
 const crypto = require('crypto');
@@ -169,7 +171,7 @@ const cleanText = (value) => String(value || '')
 
 // Today's homepage fact in the brief's wording, filed as a draft. Returns
 // { saved: true } or { saved: false, why }.
-async function fileFact(text, products) {
+async function fileFact(text, products, words) {
   const today = new Date().toISOString().slice(0, 10);
   let lock = null;
   try { lock = JSON.parse(((await rest('site_content?select=body&id=eq.daily_fact'))[0] || {}).body || 'null'); } catch (err) { /* none saved */ }
@@ -183,7 +185,7 @@ async function fileFact(text, products) {
   const row = {
     kind: 'Did you know?', origin: 'brief', text, sources: [],
     link: ORIGIN + (item.slug ? '/products/' + item.slug + '/' : '/facts/'),
-    card: { label: 'Did you know?', title: guess.title, headline: guess.headline, line: guess.line, icon: 'auto', source: '', fact_key: item.key },
+    card: { label: 'Did you know?', title: guess.title || (about ? about.name : ''), headline: words && words.headline ? words.headline : guess.headline, line: words && words.line ? words.line : guess.line, icon: 'auto', source: '', fact_key: item.key },
   };
   const dayAgo = new Date(Date.now() - 20 * 3600000).toISOString();
   const todays = (await rest('x_drafts?select=id,origin,status,card&kind=eq.' + encodeURIComponent('Did you know?') + '&created_at=gte.' + encodeURIComponent(dayAgo)))
@@ -193,7 +195,7 @@ async function fileFact(text, products) {
   // in place. One already sent or rejected is left alone.
   const plain = todays.find((r) => r.status === 'new');
   if (plain) {
-    await rest('x_drafts?id=eq.' + encodeURIComponent(plain.id), { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { text: row.text, origin: row.origin, card: row.card } });
+    await rest('x_drafts?id=eq.' + encodeURIComponent(plain.id), { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { text: row.text, origin: row.origin, link: row.link, card: row.card } });
     return { saved: true };
   }
   if (todays.length) return { saved: false, why: 'today\u2019s fact has already been dealt with' };
@@ -288,6 +290,10 @@ exports.handler = async (event) => {
   const rewrites = (Array.isArray(body && body.reply_texts) ? body.reply_texts : []).slice(0, MAX_REPLIES_PER_CALL)
     .filter((r) => r && /^[0-9a-f-]{36}$/i.test(String(r.id || '')) && typeof r.text === 'string');
   const factText = cleanText(body && body.fact && body.fact.text);
+  const factWords = {
+    headline: cleanText(body && body.fact && body.fact.headline).slice(0, 28),
+    line: cleanText(body && body.fact && body.fact.line).slice(0, 130),
+  };
   const factUsable = factText.length >= 25 && factText.length <= 240;
   if (!usable.length && !stories.length && !articles.length && !factUsable && !rewrites.length) return reply(400, { error: 'Nothing usable. A draft needs a kind (' + KINDS.join(', ') + '), 25 to 240 characters of text and at least one https source. A reply needs a headline, the article\u2019s https url and a product. An article needs a headline and its https url on one of the ' + NEWS_HOSTS.length + ' news sites the scan covers.' });
 
@@ -426,7 +432,7 @@ exports.handler = async (event) => {
       const facts = FactsKit.xReplyFacts(was.asked, products, today);
       return facts ? { id: r.id, replying_to: was.name, headline: was.headline, gist: was.gist || '', product: facts.family, figures: facts.lines, plain_reply: r.text } : null;
     }).filter(Boolean);
-    const fact = factUsable ? await fileFact(factText, products)
+    const fact = factUsable ? await fileFact(factText, products, factWords)
       : body && body.fact ? { saved: false, why: 'the fact post needs 25 to 240 characters of text' } : null;
     return reply(200, Object.assign({ saved: saved.length, skipped, replies_saved: repliesSaved.length, replies_skipped: repliesSkipped },
       toWrite.length ? { replies_to_write: toWrite } : {},

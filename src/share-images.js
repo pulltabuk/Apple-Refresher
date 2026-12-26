@@ -82,21 +82,44 @@ function cardSvg({ name, headline, sub }) {
   const nameY = nameLines.length > 1 ? 200 : 240;
   const afterName = nameY + (nameLines.length - 1) * (nameSize + 10);
   const headlineSize = headline.length > 12 ? 78 : 104;
+  // The site's evening sky: deep blue down to a horizon, the logo's
+  // striped sun half set on it, and the ground carrying the address.
+  const line = 512;
+  const sunX = 1010;
+  const R = 116;
+  const bands = [[0, 0.54], [0.58, 0.71], [0.77, 0.87], [0.95, 1]]
+    .map(([from, to]) => `<rect x="${sunX - R}" y="${(line - R + R * from).toFixed(1)}" width="${R * 2}" height="${(R * (to - from)).toFixed(1)}"/>`).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}">
   <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#f0a04b"/>
-      <stop offset="55%" stop-color="#c2540c"/>
-      <stop offset="100%" stop-color="#3d1f3d"/>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f2c48"/>
+      <stop offset="55%" stop-color="#1f5c8f"/>
+      <stop offset="100%" stop-color="#4f8fc0"/>
     </linearGradient>
+    <linearGradient id="sun" gradientUnits="userSpaceOnUse" x1="0" y1="${line - R}" x2="0" y2="${line}">
+      <stop offset="0%" stop-color="#ffd166"/>
+      <stop offset="50%" stop-color="#f29a3b"/>
+      <stop offset="100%" stop-color="#e8752c"/>
+    </linearGradient>
+    <radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="${sunX}" cy="${line}" r="400">
+      <stop offset="0%" stop-color="#ffd166" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#ffd166" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="bands">${bands}</clipPath>
   </defs>
-  <rect width="${WIDTH}" height="${HEIGHT}" fill="#141414"/>
-  <rect width="${WIDTH}" height="${HEIGHT}" fill="url(#sky)"/>
-  <rect x="48" y="48" width="${WIDTH - 96}" height="${HEIGHT - 96}" rx="30" fill="#141414" opacity="0.86"/>
-  ${nameLines.map((line, i) => `<text x="104" y="${nameY + i * (nameSize + 10)}" font-family="${FONT_STACK}" font-size="${nameSize}" font-weight="bold" fill="#ffffff">${escapeXml(line)}</text>`).join('\n  ')}
-  <text x="104" y="${afterName + 150}" font-family="${FONT_STACK}" font-size="${headlineSize}" font-weight="bold" fill="#f0a04b">${escapeXml(headline)}</text>
-  <text x="104" y="${afterName + 210}" font-family="${FONT_STACK}" font-size="38" fill="#e6e1da">${escapeXml(sub)}</text>
-  <text x="104" y="${HEIGHT - 80}" font-family="${FONT_STACK}" font-size="30" font-weight="bold" fill="#ffffff" opacity="0.85">applesunset.com</text>
+  <rect width="${WIDTH}" height="${line}" fill="url(#sky)"/>
+  <rect width="${WIDTH}" height="${line}" fill="url(#glow)"/>
+  <circle cx="${sunX}" cy="${line}" r="${R}" fill="url(#sun)" clip-path="url(#bands)"/>
+  <rect y="${line}" width="${WIDTH}" height="${HEIGHT - line}" fill="#0b2138"/>
+  <g stroke="#f29a3b" stroke-width="7" stroke-linecap="round">
+    <line x1="${sunX - 105}" x2="${sunX + 105}" y1="${line + 26}" y2="${line + 26}"/>
+    <line x1="${sunX - 70}" x2="${sunX + 70}" y1="${line + 50}" y2="${line + 50}" opacity="0.65"/>
+    <line x1="${sunX - 38}" x2="${sunX + 38}" y1="${line + 74}" y2="${line + 74}" opacity="0.38"/>
+  </g>
+  ${nameLines.map((text, i) => `<text x="80" y="${nameY - 60 + i * (nameSize + 10)}" font-family="${FONT_STACK}" font-size="${nameSize}" font-weight="bold" fill="#ffffff">${escapeXml(text)}</text>`).join('\n  ')}
+  <text x="80" y="${afterName + 70}" font-family="${FONT_STACK}" font-size="${headlineSize}" font-weight="bold" fill="#ffd166">${escapeXml(headline)}</text>
+  <text x="80" y="${afterName + 130}" font-family="${FONT_STACK}" font-size="38" fill="#ffffff">${escapeXml(sub)}</text>
+  <text x="80" y="${line + 71}" font-family="${FONT_STACK}" font-size="30" font-weight="bold" fill="#ffffff" opacity="0.88">applesunset.com</text>
 </svg>`;
 }
 
