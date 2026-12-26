@@ -1161,6 +1161,61 @@
     return loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), false);
   }
 
+  // An uploaded icon (a black drawing, sometimes with white parts or on a
+  // white ground) redrawn in one colour with nothing behind it, trimmed to
+  // the drawing. The darkest parts take the colour in full, white parts
+  // clear, and tones between are part see-through. An icon in one tone,
+  // even a pale one, keeps its whole shape. null when the picture isn't an
+  // icon to recolour: a photo that fills its frame, or one that can't be read.
+  function inkIcon(img, colour) {
+    const ratio = (img.naturalWidth || img.width || 1) / (img.naturalHeight || img.height || 1);
+    const size = 680;
+    const w = Math.max(1, Math.round(ratio >= 1 ? size : size * ratio));
+    const h = Math.max(1, Math.round(ratio >= 1 ? size / ratio : size));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const c = canvas.getContext('2d');
+    c.drawImage(img, 0, 0, w, h);
+    let data;
+    try { data = c.getImageData(0, 0, w, h); } catch (err) { return null; }
+    const px = data.data;
+    const tone = (i) => 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+    const photo = [0, w - 1, (h - 1) * w, h * w - 1].every((n) => px[n * 4 + 3] > 200 && tone(n * 4) < 225);
+    if (photo) return null;
+    const counts = new Array(256).fill(0);
+    let seen = 0;
+    for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 128) { counts[Math.round(tone(i))]++; seen++; }
+    if (!seen) return null;
+    // The darkest and lightest tones that aren't just a few stray pixels.
+    const edge = seen * 0.01;
+    let dark = 0;
+    let light = 255;
+    for (let n = 0; dark < 255 && (n += counts[dark]) < edge; dark++);
+    for (let n = 0; light > 0 && (n += counts[light]) < edge; light--);
+    const flat = light - dark < 40;
+    const rgb = [1, 3, 5].map((n) => parseInt(colour.slice(n, n + 2), 16));
+    let x0 = w; let y0 = h; let x1 = -1; let y1 = -1;
+    for (let i = 0; i < px.length; i += 4) {
+      const strength = flat ? 1 : Math.max(0, Math.min(1, (255 - tone(i)) / (255 - dark)));
+      px[i] = rgb[0]; px[i + 1] = rgb[1]; px[i + 2] = rgb[2];
+      px[i + 3] = Math.round(px[i + 3] * strength);
+      if (px[i + 3] > 24) {
+        const x = (i / 4) % w;
+        const y = (i / 4 - x) / w;
+        if (x < x0) x0 = x; if (x > x1) x1 = x;
+        if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
+    }
+    if (x1 < x0) return null;
+    c.putImageData(data, 0, 0);
+    const out = document.createElement('canvas');
+    out.width = x1 - x0 + 1;
+    out.height = y1 - y0 + 1;
+    out.getContext('2d').drawImage(canvas, -x0, -y0);
+    return out;
+  }
+
   // Draws text wrapped to maxWidth in at most maxLines, shrinking the
   // font until it fits: no line wider than maxWidth (a long figure such
   // as "1,000,000" is one word, so it has to shrink rather than wrap) and
@@ -1613,7 +1668,7 @@
   // --- The card styles. Every one is made from the site's own palette:
   // its blues, white, and the yellow and orange of its setting sun. Two
   // layouts: 'sky' (the words over a wide sky with a horizon, as on the
-  // site's answer tiles) and 'tile' (a large icon tile beside the words).
+  // site's answer tiles) and 'tile' (a large icon beside the words).
   //   sunset:    a deep blue evening, the sun half set. Facts, anything else.
   //   sunshine:  the sun's own yellow with navy words. Facts, taking turns.
   //   deep:      deep blue, the logo's striped sun behind the words. Facts too.
@@ -1622,18 +1677,19 @@
   //   dawn:      a pale morning sky, the sun coming up. "Coming soon".
   //   dusk:      the last sliver of sun. Discontinued, end of a line.
   //   paper:     pale blue squared paper. "By the numbers".
-  // text: main text; accent: the big headline; soft: small print; tile and
-  // ink: the icon tile and a line icon on it; pill and pillText: the
-  // heading; shadow: drop shadow under text (none on light cards).
+  // text: main text; accent: the big headline; soft: small print; ink: the
+  // icon, drawn straight onto the card, white on a dark one and black on a
+  // light one; pill and pillText: the heading; shadow: drop shadow under
+  // text (none on light cards).
   const CARD_STYLES = {
-    sunset: { name: 'Sunset', layout: 'sky', bg: [[0, '#0f2c48'], [0.55, '#1f5c8f'], [1, '#4f8fc0']], text: '#ffffff', accent: '#ffd166', soft: 'rgba(255, 255, 255, 0.86)', tile: 'rgba(255, 255, 255, 0.14)', ink: '#ffffff', pill: '#ffd166', pillText: '#0f2c48', shadow: 'rgba(8, 24, 42, 0.45)', motif: 'sunset' },
-    sunshine: { name: 'Sunshine', layout: 'tile', bg: [[0, '#ffdc85'], [0.5, '#ffd166'], [1, '#f5b942']], text: '#0f2c48', accent: '#16446d', soft: 'rgba(15, 44, 72, 0.85)', tile: '#0f2c48', ink: '#ffd166', pill: '#0f2c48', pillText: '#ffffff', shadow: null, motif: 'beams' },
-    deep: { name: 'Deep blue', layout: 'tile', bg: [[0, '#1f5c8f'], [0.6, '#16446d'], [1, '#0f2c48']], text: '#ffffff', accent: '#ffd166', soft: 'rgba(255, 255, 255, 0.86)', tile: '#eef5fb', ink: '#16446d', pill: 'rgba(255, 255, 255, 0.16)', pillText: '#ffffff', shadow: 'rgba(8, 24, 42, 0.4)', motif: 'stripes' },
-    night: { name: 'Night', layout: 'sky', bg: [[0, '#081a2e'], [0.6, '#0f2c48'], [1, '#1f5c8f']], text: '#ffffff', accent: '#ffd166', soft: 'rgba(255, 255, 255, 0.84)', tile: 'rgba(255, 255, 255, 0.12)', ink: '#ffffff', pill: 'rgba(255, 255, 255, 0.16)', pillText: '#ffffff', shadow: 'rgba(4, 14, 26, 0.5)', motif: 'night' },
-    ember: { name: 'Long wait', layout: 'sky', bg: [[0, '#16446d'], [0.6, '#1f5c8f'], [1, '#3f80b3']], text: '#ffffff', accent: '#ffd166', soft: 'rgba(255, 255, 255, 0.86)', tile: 'rgba(255, 255, 255, 0.14)', ink: '#ffffff', pill: '#e8752c', pillText: '#ffffff', shadow: 'rgba(8, 24, 42, 0.42)', motif: 'arc' },
-    dawn: { name: 'Daybreak', layout: 'sky', bg: [[0, '#cfe5f6'], [0.6, '#eef5fb'], [1, '#fff1cf']], text: '#0f2c48', accent: '#1f5c8f', soft: 'rgba(255, 255, 255, 0.86)', tile: '#ffffff', ink: '#16446d', pill: '#1f5c8f', pillText: '#ffffff', shadow: null, motif: 'dawn' },
-    dusk: { name: 'Last light', layout: 'sky', bg: [[0, '#0b2138'], [0.7, '#16446d'], [1, '#8a5a3c']], text: '#ffffff', accent: '#f5b942', soft: 'rgba(255, 255, 255, 0.82)', tile: 'rgba(255, 255, 255, 0.12)', ink: '#ffffff', pill: '#566573', pillText: '#ffffff', shadow: 'rgba(4, 14, 26, 0.5)', motif: 'dusk' },
-    paper: { name: 'Blueprint', layout: 'tile', bg: [[0, '#f6fafd'], [1, '#dcebf7']], text: '#0f2c48', accent: '#1f5c8f', soft: 'rgba(15, 44, 72, 0.78)', tile: '#16446d', ink: '#ffd166', pill: '#16446d', pillText: '#ffffff', shadow: null, motif: 'grid' },
+    sunset: { name: 'Sunset', layout: 'sky', bg: [[0, '#0f2c48'], [0.55, '#1f5c8f'], [1, '#4f8fc0']], text: '#ffffff', accent: '#ffd166', soft: 'rgba(255, 255, 255, 0.86)', ink: '#ffffff', pill: '#ffd166', pillText: '#0f2c48', shadow: 'rgba(8, 24, 42, 0.45)', motif: 'sunset' },
+    sunshine: { name: 'Sunshine', layout: 'tile', bg: [[0, '#ffdc85'], [0.5, '#ffd166'], [1, '#f5b942']], text: '#0f2c48', accent: '#16446d', soft: 'rgba(15, 44, 72, 0.85)', ink: '#000000', pill: '#0f2c48', pillText: '#ffffff', shadow: null, motif: 'beams' },
+    deep: { name: 'Deep blue', layout: 'tile', bg: [[0, '#1f5c8f'], [0.6, '#16446d'], [1, '#0f2c48']], text: '#ffffff', accent: '#ffd166', soft: 'rgba(255, 255, 255, 0.86)', ink: '#ffffff', pill: 'rgba(255, 255, 255, 0.16)', pillText: '#ffffff', shadow: 'rgba(8, 24, 42, 0.4)', motif: 'stripes' },
+    night: { name: 'Night', layout: 'sky', bg: [[0, '#081a2e'], [0.6, '#0f2c48'], [1, '#1f5c8f']], text: '#ffffff', accent: '#ffd166', soft: 'rgba(255, 255, 255, 0.84)', ink: '#ffffff', pill: 'rgba(255, 255, 255, 0.16)', pillText: '#ffffff', shadow: 'rgba(4, 14, 26, 0.5)', motif: 'night' },
+    ember: { name: 'Long wait', layout: 'sky', bg: [[0, '#16446d'], [0.6, '#1f5c8f'], [1, '#3f80b3']], text: '#ffffff', accent: '#ffd166', soft: 'rgba(255, 255, 255, 0.86)', ink: '#ffffff', pill: '#e8752c', pillText: '#ffffff', shadow: 'rgba(8, 24, 42, 0.42)', motif: 'arc' },
+    dawn: { name: 'Daybreak', layout: 'sky', bg: [[0, '#cfe5f6'], [0.6, '#eef5fb'], [1, '#fff1cf']], text: '#0f2c48', accent: '#1f5c8f', soft: 'rgba(255, 255, 255, 0.86)', ink: '#000000', pill: '#1f5c8f', pillText: '#ffffff', shadow: null, motif: 'dawn' },
+    dusk: { name: 'Last light', layout: 'sky', bg: [[0, '#0b2138'], [0.7, '#16446d'], [1, '#8a5a3c']], text: '#ffffff', accent: '#f5b942', soft: 'rgba(255, 255, 255, 0.82)', ink: '#ffffff', pill: '#566573', pillText: '#ffffff', shadow: 'rgba(4, 14, 26, 0.5)', motif: 'dusk' },
+    paper: { name: 'Blueprint', layout: 'tile', bg: [[0, '#f6fafd'], [1, '#dcebf7']], text: '#0f2c48', accent: '#1f5c8f', soft: 'rgba(15, 44, 72, 0.78)', ink: '#000000', pill: '#16446d', pillText: '#ffffff', shadow: null, motif: 'grid' },
   };
   // The style a card's heading asks for. Facts take turns between three,
   // so a run of them doesn't look like one picture over and over: which
@@ -2017,38 +2073,32 @@
     ctx.textBaseline = 'alphabetic';
     if (subject.big || subject.shape || subject.iconUrl || emoji || own) drawCardPill(ctx, style, label || 'Did you know?', PAD, 60, sky ? 700 : W - PAD * 2);
 
-    // The icon tile: the product's own icon, else its family's line icon,
-    // else the Apple Sunset logo.
+    // The icon: the product's own, else its family's line icon, else the
+    // Apple Sunset logo, drawn straight onto the card with no box behind it.
     // (On a sky card it is small, up in the sky on the right.)
     const TILE = sky ? 172 : 340;
     const tx = sky ? W - PAD - TILE : PAD;
     const ty = sky ? 60 : 160;
     const ROUND = sky ? 34 : 44;
-    const glass = /^rgba/.test(style.tile);
-    // A picture of its own (a product photo, an event's artwork) keeps
-    // the light tile it was made for, whatever the style; so does the logo.
-    const ownArt = !emoji && !!subject.iconUrl;
-    const plainTile = ownArt || !!emoji;
-    ctx.shadowColor = glass && !plainTile ? 'transparent' : 'rgba(8, 24, 42, 0.3)';
-    ctx.shadowBlur = 30;
-    ctx.shadowOffsetY = 8;
-    roundedRect(ctx, tx, ty, TILE, TILE, ROUND);
-    ctx.fillStyle = plainTile ? '#ffffff' : style.tile;
-    ctx.fill();
-    ctx.shadowColor = 'transparent';
     let art = emoji ? null : subject.iconUrl ? await loadImage(subject.iconUrl, true) : null;
     if (!art && !emoji && subject.shape) art = await iconImage(subject.shape, style.ink);
+    // An event's artwork, or a photo in place of an icon, stays a picture.
+    let picture = !!art && !!subject.iconFill && !!subject.iconUrl;
+    if (art && !picture) {
+      const inked = inkIcon(art, style.ink);
+      if (inked) art = inked; else picture = true;
+    }
     if (emoji) {
       ctx.save();
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = Math.round(TILE * 0.56) + 'px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", ' + FONT;
+      ctx.font = Math.round(TILE * 0.72) + 'px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", ' + FONT;
       ctx.fillStyle = style.ink;
       ctx.fillText(emoji, tx + TILE / 2, ty + TILE / 2 + TILE * 0.03, TILE * 0.86);
       ctx.restore();
-    } else if (art && subject.iconFill && subject.iconUrl) {
-      // An event's artwork fills the tile, trimmed to a square from the
-      // middle, where Apple puts the emblem.
+    } else if (picture) {
+      // It fills a rounded square, trimmed from the middle, where Apple
+      // puts the emblem.
       const iw = art.naturalWidth || art.width || 1;
       const ih = art.naturalHeight || art.height || 1;
       const side = Math.min(iw, ih);
@@ -2058,8 +2108,8 @@
       ctx.drawImage(art, (iw - side) / 2, (ih - side) / 2, side, side, tx, ty, TILE, TILE);
       ctx.restore();
     } else if (art) {
-      // Fit inside the tile, keeping the icon's own proportions.
-      const inner = Math.round(TILE * 0.8);
+      // Fit its place, keeping the icon's own proportions.
+      const inner = Math.round(TILE * (sky ? 0.86 : 0.8));
       const ratio = (art.naturalWidth || art.width || 1) / (art.naturalHeight || art.height || 1);
       const dw = ratio >= 1 ? inner : Math.round(inner * ratio);
       const dh = ratio >= 1 ? Math.round(inner / ratio) : inner;
@@ -3012,10 +3062,10 @@
     // A card for another site's article forwards there, so the article is
     // part of its address too.
     const away = outsideLink ? '\nlink:' + outsideLink : '';
-    // "card4": the blue suite. Each style has an address of its own, so X
+    // "card5": the blue suite, icons without a box. Each style has an address of its own, so X
     // shows the new look and never a card kept from the old one.
     const style = cardStyle(label, fields).id;
-    return factKey('card4:' + style + '\n' + String(label || '') + '\n' + String(text || '').trim() + own + away);
+    return factKey('card5:' + style + '\n' + String(label || '') + '\n' + String(text || '').trim() + own + away);
   }
 
   // outsideLink: an article on another site the card should open. It is
