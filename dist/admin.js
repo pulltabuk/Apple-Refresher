@@ -1007,8 +1007,8 @@
       guessCardFields();
       drawComposerTags();
       // What Automatic gives this heading, said beside the menu.
-      const autoStyle = window.FactsKit.CARD_STYLES[window.FactsKit.cardStyleFor($x('x-card-label').value)];
-      $x('x-card-style-auto').textContent = $x('x-card-style').value === 'auto' ? 'automatic gives this heading ' + autoStyle.name : 'each kind of post has its own look';
+      const autoStyle = window.FactsKit.CARD_STYLES[window.FactsKit.cardStyleFor($x('x-card-label').value, cardFields())];
+      $x('x-card-style-auto').textContent = $x('x-card-style').value === 'auto' ? 'automatic gives this card ' + autoStyle.name : 'each kind of post has its own look';
       if (!previewOwn) {
         $x('x-preview').value = text ? fullText() : '';
       } else if (cardKey && cardReady()) {

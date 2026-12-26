@@ -43,7 +43,8 @@ function cardFor(text, about, kind) {
 
 // The homepage's "Did you know?" for today: the one the build chose and
 // saved (site_content 'daily_fact'), or, before today's build has run,
-// the one the same rotation gives. null when there are no facts.
+// the one the same rotation gives (null when there are no facts), with
+// the whole pool it came from.
 async function factOfTheDay(products) {
   const today = new Date().toISOString().slice(0, 10);
   let facts = [];
@@ -52,20 +53,34 @@ async function factOfTheDay(products) {
   let lock = null;
   try { lock = JSON.parse(((await rest('site_content?select=body&id=eq.daily_fact'))[0] || {}).body || 'null'); } catch (err) { /* none saved */ }
   const kept = lock && lock.date === today ? pool.find((i) => i.key === lock.key) : null;
-  return kept || FactsKit.pickDailyFact(pool, today, [], null);
+  return { item: kept || FactsKit.pickDailyFact(pool, today, [], null), pool };
 }
 
-// That fact as a draft: named, and kept to a post's length. Its key goes
-// on the card, so the morning brief's better wording of the same fact
+// That fact as a draft that makes sense to someone who has never seen the
+// site: the written fact when it stands alone, else the site's own figures
+// for the product. When neither says anything striking, another product's
+// fact that does is drafted instead (one a day, in turn). The day's fact
+// key goes on the card either way, so the morning task's better wording
 // takes this draft's place rather than sitting beside it.
-function factDraft(item, products) {
-  const about = item.slug ? products.find((p) => p.slug === item.slug) : null;
-  const text = FactsKit.factPost(item.plain, about);
-  if (!text) return null;
+function factDraft(item, products, pool) {
+  const draftOf = (i) => {
+    const about = i.slug ? products.find((p) => p.slug === i.slug) : null;
+    const post = FactsKit.factPostFor(i.plain, about, products);
+    return post && post.striking ? { item: i, about, post } : null;
+  };
+  let pick = draftOf(item);
+  const others = pick ? [] : (pool || []).filter((i) => i.slug && i.key !== item.key && !i.pin);
+  const day = Math.floor(Date.now() / 86400000);
+  for (let n = 0; !pick && n < others.length; n++) pick = draftOf(others[(day * 7 + n) % others.length]);
+  if (!pick) return null;
+  const { about, post } = pick;
+  const text = post.text;
+  const card = cardFor(text, about ? about.name : '', 'Did you know?');
+  if (post.headline) Object.assign(card, { title: post.title, headline: post.headline, line: post.line });
   return {
     kind: 'Did you know?', origin: 'site', text, sources: [],
-    link: ORIGIN + (item.slug ? '/products/' + item.slug + '/' : '/facts/'),
-    card: Object.assign(cardFor(text, about ? about.name : '', 'Did you know?'), { fact_key: item.key }),
+    link: ORIGIN + (about ? '/products/' + about.slug + '/' : '/facts/'),
+    card: Object.assign(card, { fact_key: item.key }),
   };
 }
 
@@ -199,8 +214,8 @@ exports.handler = async (event) => {
     // Today's homepage fact, unless it is drafted already (by an earlier
     // run today, or by the morning brief in its own words).
     try {
-      const item = await factOfTheDay(products);
-      const draft = item ? factDraft(item, products) : null;
+      const { item, pool } = await factOfTheDay(products);
+      const draft = item ? factDraft(item, products, pool) : null;
       const dayAgo = Date.now() - 20 * 3600000;
       if (draft && !recent.some((r) => r.card && r.card.fact_key === item.key && Date.parse(r.created_at) > dayAgo)) drafts.push(draft);
     } catch (err) {

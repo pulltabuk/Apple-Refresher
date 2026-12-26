@@ -80,11 +80,9 @@
     Other: `<rect x="8" y="8" width="24" height="24" rx="4"/>`,
   };
 
-  // --- The 1200x675 "Did you know?" card, in the site's sunset colours
-  // with the logo. ---
+  // --- The 1200x675 card that goes with a post, in the site's blues and
+  // the yellow and orange of its sun, with the logo. ---
 
-  // The site header's sunset gradient (styles.css .site-header-bg).
-  const SUNSET = [[0, '#f5b942'], [0.3, '#e8752c'], [0.58, '#c8432f'], [0.82, '#7d2a4a'], [1, '#2e1a3d']];
   // Topic icons for cards that aren't about one product: the composer
   // offers them by name, and suggests one from the wording.
   const CARD_ICONS = {
@@ -224,15 +222,6 @@
       });
     }
     return logoPromise;
-  }
-
-  // Just the warm half, for text and lines, so they stay readable on the dark card.
-  const SUNSET_WARM = [[0, '#f5b942'], [0.55, '#e8752c'], [1, '#e0553b']];
-
-  function sunsetGradient(ctx, x0, y0, x1, y1, stops) {
-    const g = ctx.createLinearGradient(x0, y0, x1, y1);
-    (stops || SUNSET).forEach(([stop, colour]) => g.addColorStop(stop, colour));
-    return g;
   }
 
   function roundedRect(ctx, x, y, w, h, r) {
@@ -1114,7 +1103,7 @@
   const FIGURE_STOP = /^(?:and|or|the|a|an|of|for|to|in|on|at|by|with|than|from|was|were|is|are|as|it|its|that|this|which|when|while|but|so)$/i;
   function figureWithUnit(headline, text) {
     const figure = String(headline || '').trim();
-    if (!/^[\d][\d.,]*\s?(?:x|\u00d7|%)$/i.test(figure)) return figure;
+    if (!/^[\d][\d.,]*\s?(?:x|\u00d7|%)?$/i.test(figure) || /^(?:19|20)\d\d$/.test(figure)) return figure;
     const m = new RegExp('(?<![\\d.,])' + figure.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s+([A-Za-z][A-Za-z-]{2,})').exec(String(text || ''));
     return m && !FIGURE_STOP.test(m[1]) ? figure + ' ' + m[1] : figure;
   }
@@ -1133,7 +1122,11 @@
     const before = big ? String(text || '').slice(0, Math.max(0, String(text || '').toLowerCase().indexOf(big.toLowerCase()))) : '';
     const tens = /\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)[-\s]$/i.exec(before);
     if (tens && new RegExp('^(?:' + NUMBER_UNITS.slice(1, 10).join('|') + ')\\b', 'i').test(big)) big = tens[1] + '-' + big;
-    const headline = figureWithUnit(numbersAsFigures(big), text);
+    let headline = figureWithUnit(numbersAsFigures(big), text);
+    // A small number with nothing to count is part of a name ("iPhone
+    // 4"), and a year in brackets only dates the product: neither is a
+    // headline. The sentence itself, large, says more.
+    if (/^\d{1,2}$/.test(headline) || (/^(?:19|20)\d\d$/.test(headline) && String(text || '').indexOf('(' + headline + ')') !== -1)) headline = '';
     // The product's name put in front of a fact for context ("iPhone 15
     // Pro Max: Only the Pro Max...") is the card's title already.
     const named = String(subject.title || '').trim();
@@ -1617,117 +1610,193 @@
     return idea ? { text: idea.text, figure: idea.figure, meaning: idea.meaning, family: idea.family, product: idea.product } : familyAngle(title, products, today);
   }
 
-  // fields: { headline, line } typed by the writer, used as they are in
-  // place of the guess from the text. The canvas's lineCut says whether
-  // the line had to be shortened to fit.
-  // --- Card styles. Each kind of post has a look of its own, so a
-  // feed of Apple Sunset posts doesn't read as one card repeated, and a
-  // regular reader can tell an anniversary from a wait at a glance. All
-  // of them keep the same layout and the brand's sunset colours for the
-  // headline, so they still read as one family.
-  //   sunset: the original, orange through to plum. Facts and anything else.
-  //   night:  deep indigo with a gold headline. "On this day": history.
-  //   ember:  charcoal glowing to red. "Still waiting": time running on.
-  //   dawn:   pale sunrise with dark text. "Coming soon": what is next.
-  //   dusk:   near black with the sun going down. Discontinued, end of a line.
-  //   paper:  cream with dark text. "By the numbers": figures and lists.
-  // text: main text; accent: the big headline; soft: small print; tile:
-  // the icon tile; ink: a line icon drawn on the tile; strip: the bar
-  // across the top; shadow: drop shadow under text (none on light cards).
+  // --- The card styles. Every one is made from the site's own palette:
+  // its blues, white, and the yellow and orange of its setting sun. Two
+  // layouts: 'sky' (the words over a wide sky with a horizon, as on the
+  // site's answer tiles) and 'tile' (a large icon tile beside the words).
+  //   sunset:    a deep blue evening, the sun half set. Facts, anything else.
+  //   sunshine:  the sun's own yellow with navy words. Facts, taking turns.
+  //   deep:      deep blue, the logo's striped sun behind the words. Facts too.
+  //   night:     navy, a crescent moon and stars. "On this day": history.
+  //   ember:     the sun far along its dotted arc. "Still waiting".
+  //   dawn:      a pale morning sky, the sun coming up. "Coming soon".
+  //   dusk:      the last sliver of sun. Discontinued, end of a line.
+  //   paper:     pale blue squared paper. "By the numbers".
+  // text: main text; accent: the big headline; soft: small print; tile and
+  // ink: the icon tile and a line icon on it; pill and pillText: the
+  // heading; shadow: drop shadow under text (none on light cards).
   const CARD_STYLES = {
-    sunset: { name: 'Sunset', bg: [[0, '#e8752c'], [0.38, '#c8432f'], [0.72, '#7d2a4a'], [1, '#2e1a3d']], shade: 'rgba(46, 26, 61, 0.22)', text: '#ffffff', accent: '#ffd59a', soft: 'rgba(255, 255, 255, 0.85)', tile: '#fff7ef', ink: '#9c4009', strip: null, shadow: 'rgba(0, 0, 0, 0.28)' },
-    night: { name: 'Night', bg: [[0, '#0d1433'], [0.5, '#1c2a5e'], [1, '#3b2468']], shade: 'rgba(5, 8, 24, 0.3)', text: '#ffffff', accent: '#ffd166', soft: 'rgba(255, 255, 255, 0.82)', tile: '#f4f1ff', ink: '#1c2a5e', strip: [[0, '#ffd166'], [1, '#f5a23c']], shadow: 'rgba(0, 0, 0, 0.35)', motif: 'stars' },
-    ember: { name: 'Ember', bg: [[0, '#1d1b19'], [0.55, '#3d1c12'], [1, '#8a2f14']], shade: 'rgba(0, 0, 0, 0.25)', text: '#ffffff', accent: '#ffa24a', soft: 'rgba(255, 255, 255, 0.8)', tile: '#fff3e6', ink: '#8a2f14', strip: [[0, '#ffa24a'], [1, '#e0553b']], shadow: 'rgba(0, 0, 0, 0.35)', motif: 'ticks' },
-    dawn: { name: 'Dawn', bg: [[0, '#fff4e2'], [0.5, '#ffdcae'], [1, '#ffb08a']], shade: 'rgba(255, 255, 255, 0.3)', text: '#2e1a3d', accent: '#c2410c', soft: 'rgba(46, 26, 61, 0.78)', tile: '#ffffff', ink: '#c2410c', strip: [[0, '#f5b942'], [0.55, '#e8752c'], [1, '#e0553b']], shadow: null, motif: 'rays' },
-    dusk: { name: 'Dusk', bg: [[0, '#1d1b19'], [1, '#1d1b19']], shade: null, text: '#ffffff', accent: '#f1a65a', soft: 'rgba(255, 255, 255, 0.76)', tile: '#f6efe6', ink: '#5b2a0d', strip: null, shadow: 'rgba(0, 0, 0, 0.35)', motif: 'sun' },
-    paper: { name: 'Paper', bg: [[0, '#fffaf3'], [1, '#fbe9db']], shade: null, text: '#1d1b19', accent: '#c2410c', soft: 'rgba(29, 27, 25, 0.7)', tile: '#2e1a3d', ink: '#ffd59a', strip: [[0, '#f5b942'], [0.55, '#e8752c'], [1, '#e0553b']], shadow: null, motif: 'rule' },
+    sunset: { name: 'Sunset', layout: 'sky', bg: [[0, '#0f2c48'], [0.55, '#1f5c8f'], [1, '#4f8fc0']], text: '#ffffff', accent: '#ffd166', soft: 'rgba(255, 255, 255, 0.86)', tile: 'rgba(255, 255, 255, 0.14)', ink: '#ffffff', pill: '#ffd166', pillText: '#0f2c48', shadow: 'rgba(8, 24, 42, 0.45)', motif: 'sunset' },
+    sunshine: { name: 'Sunshine', layout: 'tile', bg: [[0, '#ffdc85'], [0.5, '#ffd166'], [1, '#f5b942']], text: '#0f2c48', accent: '#16446d', soft: 'rgba(15, 44, 72, 0.85)', tile: '#0f2c48', ink: '#ffd166', pill: '#0f2c48', pillText: '#ffffff', shadow: null, motif: 'beams' },
+    deep: { name: 'Deep blue', layout: 'tile', bg: [[0, '#1f5c8f'], [0.6, '#16446d'], [1, '#0f2c48']], text: '#ffffff', accent: '#ffd166', soft: 'rgba(255, 255, 255, 0.86)', tile: '#eef5fb', ink: '#16446d', pill: 'rgba(255, 255, 255, 0.16)', pillText: '#ffffff', shadow: 'rgba(8, 24, 42, 0.4)', motif: 'stripes' },
+    night: { name: 'Night', layout: 'sky', bg: [[0, '#081a2e'], [0.6, '#0f2c48'], [1, '#1f5c8f']], text: '#ffffff', accent: '#ffd166', soft: 'rgba(255, 255, 255, 0.84)', tile: 'rgba(255, 255, 255, 0.12)', ink: '#ffffff', pill: 'rgba(255, 255, 255, 0.16)', pillText: '#ffffff', shadow: 'rgba(4, 14, 26, 0.5)', motif: 'night' },
+    ember: { name: 'Long wait', layout: 'sky', bg: [[0, '#16446d'], [0.6, '#1f5c8f'], [1, '#3f80b3']], text: '#ffffff', accent: '#ffd166', soft: 'rgba(255, 255, 255, 0.86)', tile: 'rgba(255, 255, 255, 0.14)', ink: '#ffffff', pill: '#e8752c', pillText: '#ffffff', shadow: 'rgba(8, 24, 42, 0.42)', motif: 'arc' },
+    dawn: { name: 'Daybreak', layout: 'sky', bg: [[0, '#cfe5f6'], [0.6, '#eef5fb'], [1, '#fff1cf']], text: '#0f2c48', accent: '#1f5c8f', soft: 'rgba(255, 255, 255, 0.86)', tile: '#ffffff', ink: '#16446d', pill: '#1f5c8f', pillText: '#ffffff', shadow: null, motif: 'dawn' },
+    dusk: { name: 'Last light', layout: 'sky', bg: [[0, '#0b2138'], [0.7, '#16446d'], [1, '#8a5a3c']], text: '#ffffff', accent: '#f5b942', soft: 'rgba(255, 255, 255, 0.82)', tile: 'rgba(255, 255, 255, 0.12)', ink: '#ffffff', pill: '#566573', pillText: '#ffffff', shadow: 'rgba(4, 14, 26, 0.5)', motif: 'dusk' },
+    paper: { name: 'Blueprint', layout: 'tile', bg: [[0, '#f6fafd'], [1, '#dcebf7']], text: '#0f2c48', accent: '#1f5c8f', soft: 'rgba(15, 44, 72, 0.78)', tile: '#16446d', ink: '#ffd166', pill: '#16446d', pillText: '#ffffff', shadow: null, motif: 'grid' },
   };
-  // The style a card's heading asks for; 'sunset' when it asks for none.
-  function cardStyleFor(label) {
+  // The style a card's heading asks for. Facts take turns between three,
+  // so a run of them doesn't look like one picture over and over: which
+  // one is worked out from the card's own words, so a card keeps its look.
+  const FACT_STYLES = ['sunset', 'sunshine', 'deep'];
+  function cardStyleFor(label, fields) {
     const l = String(label || '').toLowerCase();
     if (/on this day|today in|this day in|anniversar/.test(l)) return 'night';
     if (/still waiting|waiting|overdue|days since|no update/.test(l)) return 'ember';
     if (/coming soon|just launched|new today|out now|launch day|pre-?order|arriv/.test(l)) return 'dawn';
     if (/discontinued|end of the line|farewell|goodbye|retired|rip\b/.test(l)) return 'dusk';
     if (/by the numbers|in numbers|numbers|league|ranking|top \d/.test(l)) return 'paper';
+    if (/did you know/.test(l) && fields) {
+      const words = String(fields.title || '') + String(fields.headline || '') + String(fields.line || '');
+      let n = 0;
+      for (let i = 0; i < words.length; i++) n = (n * 31 + words.charCodeAt(i)) % 100003;
+      return FACT_STYLES[n % FACT_STYLES.length];
+    }
     return 'sunset';
   }
   // fields.style names one, or is 'auto' (or missing) for the heading's own.
   function cardStyle(label, fields) {
-    const picked = fields && fields.style && CARD_STYLES[fields.style] ? fields.style : cardStyleFor(label);
+    const picked = fields && fields.style && CARD_STYLES[fields.style] ? fields.style : cardStyleFor(label, fields);
     return Object.assign({ id: picked }, CARD_STYLES[picked]);
   }
-  // What sets each style apart, drawn behind the text.
+
+  // The sky cards' horizon, and the dark ground under it that carries the
+  // logo and address.
+  const SKY_LINE = 556;
+  // The striped sun from the logo. With `line`, only what is above that
+  // height shows: a sun that is setting (or rising) behind the horizon.
+  // flat: one colour instead of the sun's own, for a faint one behind words.
+  const SUN_BANDS = [[0, 0.54], [0.58, 0.71], [0.77, 0.87], [0.95, 1]];
+  function drawSun(ctx, cx, cy, R, line, flat) {
+    const top = cy - R;
+    const bottom = line === undefined || line === null ? cy + R : Math.min(cy + R, line);
+    ctx.save();
+    ctx.beginPath();
+    SUN_BANDS.forEach(([a, b]) => ctx.rect(cx - R, top + (bottom - top) * a, R * 2, (bottom - top) * (b - a)));
+    ctx.clip();
+    const g = ctx.createLinearGradient(0, top, 0, bottom);
+    [[0, '#ffd166'], [0.5, '#f29a3b'], [1, '#e8752c']].forEach(([stop, colour]) => g.addColorStop(stop, colour));
+    ctx.fillStyle = flat || g;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  function drawGlow(ctx, x, y, r, rgb, strength) {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(' + rgb + ', ' + strength + ')');
+    g.addColorStop(1, 'rgba(' + rgb + ', 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  // The ground, with the light on it under the sun or moon.
+  function drawGround(ctx, W, H, x, width, rgb) {
+    ctx.fillStyle = '#0b2138';
+    ctx.fillRect(0, SKY_LINE, W, H - SKY_LINE);
+    if (!width) return;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 7;
+    [[1, 0.95], [0.66, 0.65], [0.36, 0.38]].forEach(([part, alpha], i) => {
+      ctx.strokeStyle = 'rgba(' + rgb + ', ' + alpha + ')';
+      ctx.beginPath();
+      ctx.moveTo(x - width * part / 2, SKY_LINE + 26 + i * 24);
+      ctx.lineTo(x + width * part / 2, SKY_LINE + 26 + i * 24);
+      ctx.stroke();
+    });
+  }
+  // What sets each style apart, drawn behind the words. On a sky card
+  // the scene keeps to the right (x from about 880), clear of them.
   function drawCardMotif(ctx, style, W, H) {
     ctx.save();
-    if (style.motif === 'stars') {
-      // A scatter of stars, fixed so the same card always looks the same.
-      const spots = [[0.56, 0.12, 3], [0.71, 0.2, 2], [0.86, 0.1, 3.4], [0.93, 0.3, 2], [0.63, 0.33, 1.6], [0.79, 0.44, 2.4], [0.96, 0.58, 1.8], [0.47, 0.08, 1.8], [0.9, 0.82, 2.6], [0.72, 0.9, 1.6], [0.52, 0.93, 2.2], [0.99, 0.12, 1.4]];
-      spots.forEach(([x, y, r]) => { ctx.beginPath(); ctx.arc(W * x, H * y, r, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255, 255, 255, ' + (0.28 + r / 10) + ')'; ctx.fill(); });
-    } else if (style.motif === 'ticks') {
-      // A ruler of days along the bottom, the last few lit.
-      for (let i = 0; i < 60; i++) {
-        const x = 80 + i * ((W - 160) / 59);
-        ctx.fillStyle = i >= 52 ? '#ffa24a' : 'rgba(255, 255, 255, 0.16)';
-        ctx.fillRect(Math.round(x), H - 24 - (i % 5 === 0 ? 14 : 8), 3, i % 5 === 0 ? 14 : 8);
-      }
-    } else if (style.motif === 'rays') {
-      // The sun coming up from the bottom right corner.
-      const g = ctx.createRadialGradient(W, H, 0, W, H, 620);
-      g.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
-      g.addColorStop(0.35, 'rgba(255, 236, 190, 0.55)');
-      g.addColorStop(1, 'rgba(255, 236, 190, 0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+    const X = 1010;
+    if (style.motif === 'sunset') {
+      drawGlow(ctx, X, SKY_LINE, 430, '255, 209, 102', 0.55);
+      drawSun(ctx, X, SKY_LINE, 132, SKY_LINE);
+      drawGround(ctx, W, H, X, 230, '242, 154, 59');
+    } else if (style.motif === 'dawn') {
+      drawGlow(ctx, X, SKY_LINE, 420, '255, 209, 102', 0.75);
+      ctx.strokeStyle = 'rgba(245, 185, 66, 0.4)';
       ctx.lineWidth = 3;
-      [150, 230, 320].forEach((r) => { ctx.beginPath(); ctx.arc(W, H, r, Math.PI, Math.PI * 1.5); ctx.stroke(); });
-    } else if (style.motif === 'sun') {
-      // Dusk: a warm glow and the sun half set on a horizon, as on the
-      // site's end of the line banner. Top right, beside the heading,
-      // where no text goes.
-      const g = ctx.createRadialGradient(W, 60, 0, W, 60, 760);
-      g.addColorStop(0, 'rgba(238, 129, 48, 0.42)');
-      g.addColorStop(0.4, 'rgba(222, 79, 58, 0.16)');
-      g.addColorStop(1, 'rgba(29, 27, 25, 0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
-      const cx = W - 150;
-      const cy = 100;
-      const R = 54;
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(cx - R, cy - R, R * 2, R - 6);
-      ctx.clip();
-      const sun = ctx.createLinearGradient(0, cy - R, 0, cy);
-      sun.addColorStop(0, '#f7c653');
-      sun.addColorStop(0.55, '#ee8130');
-      sun.addColorStop(1, '#de4f3a');
-      ctx.fillStyle = sun;
-      ctx.beginPath();
-      ctx.arc(cx, cy, R, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#1d1b19';
-      [[0.5, 2], [0.34, 3], [0.18, 4]].forEach(([up, h]) => ctx.fillRect(cx - R, cy - R * up - h, R * 2, h));
-      ctx.restore();
+      [190, 250, 320].forEach((r) => { ctx.beginPath(); ctx.arc(X, SKY_LINE, r, Math.PI, Math.PI * 2); ctx.stroke(); });
+      drawSun(ctx, X, SKY_LINE - 20, 126, SKY_LINE);
+      drawGround(ctx, W, H, X, 230, '255, 209, 102');
+    } else if (style.motif === 'dusk') {
+      drawGlow(ctx, X, SKY_LINE, 460, '232, 117, 44', 0.55);
+      drawSun(ctx, X, SKY_LINE + 82, 138, SKY_LINE);
+      drawGround(ctx, W, H, X, 170, '232, 117, 44');
+    } else if (style.motif === 'night') {
+      // Stars, fixed so the same card always looks the same.
+      const spots = [[0.74, 0.1, 3], [0.8, 0.42, 2.2], [0.9, 0.08, 3.2], [0.96, 0.32, 2], [0.76, 0.6, 1.8], [0.97, 0.66, 2.6], [0.6, 0.06, 2], [0.45, 0.09, 1.6], [0.7, 0.75, 2], [0.93, 0.76, 1.6], [0.35, 0.05, 1.8], [0.985, 0.14, 1.6]];
+      spots.forEach(([x, y, r]) => { ctx.beginPath(); ctx.arc(W * x, H * y, r, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255, 255, 255, ' + (0.4 + r / 8) + ')'; ctx.fill(); });
+      const my = 420;
+      drawGlow(ctx, X, my, 260, '255, 233, 178', 0.3);
+      // A crescent: the moon's disc less a second one set over its side.
+      const moon = document.createElement('canvas');
+      moon.width = 220; moon.height = 220;
+      const m = moon.getContext('2d');
+      const g = m.createLinearGradient(0, 20, 0, 200);
+      g.addColorStop(0, '#fff3d0'); g.addColorStop(1, '#ffd166');
+      m.fillStyle = g;
+      m.beginPath(); m.arc(110, 110, 86, 0, Math.PI * 2); m.fill();
+      m.globalCompositeOperation = 'destination-out';
+      m.beginPath(); m.arc(148, 88, 74, 0, Math.PI * 2); m.fill();
+      ctx.drawImage(moon, X - 110, my - 110);
+      drawGround(ctx, W, H, X, 150, '255, 233, 178');
+    } else if (style.motif === 'arc') {
+      // The sun's dotted path from the last release, as on the site's
+      // answer tiles, with the sun well past the top of it.
+      const cx = 1012;
+      const rx = 132;
+      const ry = 210;
+      ctx.setLineDash([3, 17]);
       ctx.lineCap = 'round';
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = '#ee8130';
-      ctx.beginPath(); ctx.moveTo(cx - R - 260, cy + 2); ctx.lineTo(cx + R, cy + 2); ctx.stroke();
-      ctx.strokeStyle = 'rgba(238, 129, 48, 0.85)';
-      ctx.beginPath(); ctx.moveTo(cx - 40, cy + 14); ctx.lineTo(cx + 40, cy + 14); ctx.stroke();
-      ctx.strokeStyle = 'rgba(222, 79, 58, 0.7)';
-      ctx.beginPath(); ctx.moveTo(cx - 24, cy + 26); ctx.lineTo(cx + 24, cy + 26); ctx.stroke();
-      ctx.strokeStyle = 'rgba(222, 79, 58, 0.45)';
-      ctx.beginPath(); ctx.moveTo(cx - 11, cy + 38); ctx.lineTo(cx + 11, cy + 38); ctx.stroke();
-    } else if (style.motif === 'rule') {
-      // Paper: a ledger's margin, one fine rule down the right-hand edge
-      // and a column of dots, clear of the text.
-      ctx.fillStyle = 'rgba(194, 65, 12, 0.22)';
-      ctx.fillRect(W - 46, 60, 3, H - 120);
-      for (let y = 72; y < H - 60; y += 28) { ctx.beginPath(); ctx.arc(W - 26, y, 3, 0, Math.PI * 2); ctx.fill(); }
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+      ctx.beginPath(); ctx.ellipse(cx, SKY_LINE, rx, ry, 0, Math.PI, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      const at = -0.62;
+      const sx = cx + Math.cos(at) * rx;
+      const sy = SKY_LINE + Math.sin(at) * ry;
+      drawGlow(ctx, sx, sy, 190, '255, 209, 102', 0.55);
+      drawSun(ctx, sx, sy, 56);
+      drawGround(ctx, W, H, 0, 0, '');
+      [[cx - rx, '#ffffff'], [cx + rx, '#ffd166']].forEach(([x, colour]) => { ctx.beginPath(); ctx.arc(x, SKY_LINE, 12, 0, Math.PI * 2); ctx.fillStyle = '#0b2138'; ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = colour; ctx.stroke(); });
+    } else if (style.motif === 'stripes') {
+      drawSun(ctx, W - 80, H - 10, 330, H + 10, 'rgba(255, 255, 255, 0.07)');
+    } else if (style.motif === 'beams') {
+      // Beams spreading from the bottom corner.
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+      for (let i = 0; i < 7; i++) {
+        const a = Math.PI + 0.06 + i * 0.235;
+        ctx.beginPath(); ctx.moveTo(W + 20, H + 20);
+        ctx.lineTo(W + 20 + Math.cos(a) * 1700, H + 20 + Math.sin(a) * 1700);
+        ctx.lineTo(W + 20 + Math.cos(a + 0.115) * 1700, H + 20 + Math.sin(a + 0.115) * 1700);
+        ctx.closePath(); ctx.fill();
+      }
+    } else if (style.motif === 'grid') {
+      ctx.fillStyle = 'rgba(31, 92, 143, 0.09)';
+      for (let x = 40; x < W; x += 40) ctx.fillRect(x, 0, x % 200 === 0 ? 3 : 1, H);
+      for (let y = 40; y < H; y += 40) ctx.fillRect(0, y, W, y % 200 === 0 ? 3 : 1);
     }
     ctx.restore();
+  }
+  // The heading, in a rounded pill. Returns its right-hand edge.
+  function drawCardPill(ctx, style, label, x, y, maxWidth) {
+    const words = String(label || '').trim();
+    if (!words) return x;
+    ctx.save();
+    ctx.shadowColor = 'transparent';
+    let size = 28;
+    do { ctx.font = '700 ' + size + 'px ' + FONT; if (ctx.measureText(words).width + 48 <= maxWidth) break; size -= 2; } while (size > 18);
+    const w = Math.min(maxWidth, ctx.measureText(words).width + 48);
+    roundedRect(ctx, x, y, w, 52, 26);
+    ctx.fillStyle = style.pill;
+    ctx.fill();
+    ctx.fillStyle = style.pillText;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(words, x + 24, y + 27, w - 48);
+    ctx.restore();
+    return x + w;
   }
 
   // --- The news card: for someone else's story. A photo (the article's
@@ -1764,12 +1833,13 @@
     style.bg.forEach(([stop, colour]) => bg.addColorStop(stop, colour));
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
-    if (!photo) drawCardMotif(ctx, style, W, H);
+    // Words fill a news card, so it takes the logo's sun, faint, behind them.
+    if (style.motif === 'grid' || style.motif === 'beams') drawCardMotif(ctx, style, W, H);
+    else drawSun(ctx, W - 60, H + 10, 320, H + 20, dark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(31, 92, 143, 0.08)');
 
     // The photo: the left of the card, filled edge to edge from the
-    // middle of the picture, with a bar in the sunset colours beside it.
+    // middle of the picture.
     const PW = photo ? 528 : 0;
-    const BAR = photo ? 8 : 0;
     if (photo) {
       const iw = photo.naturalWidth || photo.width || 1;
       const ih = photo.naturalHeight || photo.height || 1;
@@ -1790,25 +1860,16 @@
         ctx.textBaseline = 'alphabetic';
         ctx.fillText('Image: ' + name, 28, H - 26, PW - 56);
       }
-      const bar = ctx.createLinearGradient(0, 0, 0, H);
-      [[0, '#f5b942'], [0.5, '#e8752c'], [1, '#e0553b']].forEach(([stop, colour]) => bar.addColorStop(stop, colour));
-      ctx.fillStyle = bar;
-      ctx.fillRect(PW, 0, BAR, H);
     }
-    ctx.fillStyle = sunsetGradient(ctx, 0, 0, W, 0, style.strip || undefined);
-    ctx.fillRect(PW + BAR, 0, W - PW - BAR, 10);
 
     const PAD = photo ? 52 : 80;
-    const tx = PW + BAR + PAD;
+    const tx = PW + PAD;
     const tw = W - tx - (photo ? 56 : 80);
     const shadow = () => { ctx.shadowColor = style.shadow || 'transparent'; ctx.shadowBlur = style.shadow ? 12 : 0; ctx.shadowOffsetY = style.shadow ? 2 : 0; };
     ctx.textBaseline = 'alphabetic';
 
-    // The heading ("IN THE NEWS").
+    drawCardPill(ctx, style, label || 'In the news', tx, 52, tw);
     shadow();
-    ctx.fillStyle = style.id === 'sunset' ? '#ffffff' : style.accent;
-    ctx.font = '700 28px ' + FONT;
-    ctx.fillText(String(label || 'In the news').toUpperCase(), tx, 98, tw);
 
     // The foot: the logo and address, and the source on the right.
     const LOGO = 60;
@@ -1821,14 +1882,8 @@
     if (stat) {
       ctx.shadowColor = 'transparent';
       roundedRect(ctx, tx, boxTop, tw, BOX_H, 18);
-      ctx.fillStyle = dark ? 'rgba(255, 255, 255, 0.13)' : 'rgba(46, 26, 61, 0.07)';
+      ctx.fillStyle = dark ? 'rgba(255, 255, 255, 0.13)' : 'rgba(15, 44, 72, 0.09)';
       ctx.fill();
-      ctx.save();
-      roundedRect(ctx, tx, boxTop, tw, BOX_H, 18);
-      ctx.clip();
-      ctx.fillStyle = style.accent;
-      ctx.fillRect(tx, boxTop, 8, BOX_H);
-      ctx.restore();
       shadow();
       const parts = /^([$\u00a3\u20ac]?\d[\d,.]*(?:\s?(?:days?|weeks?|months?|years?|%|x))?)\s+(.+)$/i.exec(stat);
       const bx = tx + 30;
@@ -1863,7 +1918,7 @@
     const lineCut = fitText.cut;
 
     ctx.shadowColor = 'transparent';
-    ctx.fillStyle = style.soft;
+    ctx.fillStyle = dark ? style.soft : 'rgba(15, 44, 72, 0.85)';
     ctx.font = '500 24px ' + FONT;
     const address = 'applesunset.com';
     const ax = logo ? tx + LOGO + 16 : tx;
@@ -1896,6 +1951,20 @@
   async function drawFactCanvas(factText, label, fields) {
     await ensureCardProducts();
     if (fields && fields.layout === 'news') return drawNewsCanvas(label, fields);
+    // A sky card has less room for words. One with more than it can hold
+    // is drawn as a tile card instead, on the light or dark style nearest.
+    const wanted = cardStyle(label, fields);
+    if (wanted.layout === 'sky') {
+      const canvas = await drawSubjectCanvas(factText, label, fields, wanted);
+      if (!canvas.lineCut && !canvas.tight) return canvas;
+      const other = wanted.shadow ? 'deep' : 'paper';
+      return drawSubjectCanvas(factText, label, fields, Object.assign({ id: other }, CARD_STYLES[other]));
+    }
+    return drawSubjectCanvas(factText, label, fields, wanted);
+  }
+
+  async function drawSubjectCanvas(factText, label, fields, style) {
+    const sky = style.layout === 'sky';
     const subject = cardSubject(factText);
     const own = !!fields;
     let emoji = '';
@@ -1930,52 +1999,41 @@
     canvas.height = H;
     const ctx = canvas.getContext('2d');
 
-    // The background, in the card's style (CARD_STYLES): sunset, from
-    // the orange of the header gradient through to its deep plum, unless
-    // the heading asks for another.
-    const style = cardStyle(label, fields);
+    // The background, in the card's style (CARD_STYLES). A sky's colours
+    // run down to its horizon.
     const textShadow = () => {
       ctx.shadowColor = style.shadow || 'transparent';
       ctx.shadowBlur = style.shadow ? 12 : 0;
       ctx.shadowOffsetY = style.shadow ? 2 : 0;
     };
-    const bg = ctx.createLinearGradient(0, 0, W, H);
+    const bg = sky ? ctx.createLinearGradient(0, 0, 0, SKY_LINE) : ctx.createLinearGradient(0, 0, W, H);
     style.bg.forEach(([stop, colour]) => bg.addColorStop(stop, colour));
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
-    if (style.shade) {
-      const shade = ctx.createLinearGradient(0, 0, W * 0.6, 0);
-      shade.addColorStop(0, style.shade);
-      shade.addColorStop(1, style.shade.replace(/[\d.]+\)$/, '0)'));
-      ctx.fillStyle = shade;
-      ctx.fillRect(0, 0, W, H);
-    }
     drawCardMotif(ctx, style, W, H);
-    ctx.fillStyle = sunsetGradient(ctx, 0, 0, W, 0, style.strip || undefined);
-    ctx.fillRect(0, 0, W, 10);
 
-    // Label.
-    textShadow();
-    ctx.fillStyle = style.id === 'sunset' ? '#ffffff' : style.accent;
+    // The heading. With nothing but the logo to show, the big "Did you
+    // know?" beside it says it, so the pill would only repeat it.
     ctx.textBaseline = 'alphabetic';
-    ctx.font = '700 32px ' + FONT;
-    // With nothing but the logo to show, the big "Did you know?" beside it
-    // says it, so the small label would only repeat it.
-    if (subject.big || subject.shape || subject.iconUrl || emoji || own) ctx.fillText(String(label || 'Did you know?').toUpperCase(), PAD, 108);
+    if (subject.big || subject.shape || subject.iconUrl || emoji || own) drawCardPill(ctx, style, label || 'Did you know?', PAD, 60, sky ? 700 : W - PAD * 2);
 
     // The icon tile: the product's own icon, else its family's line icon,
     // else the Apple Sunset logo.
-    const TILE = 340;
-    const tx = PAD;
-    const ty = 160;
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.3)';
+    // (On a sky card it is small, up in the sky on the right.)
+    const TILE = sky ? 172 : 340;
+    const tx = sky ? W - PAD - TILE : PAD;
+    const ty = sky ? 60 : 160;
+    const ROUND = sky ? 34 : 44;
+    const glass = /^rgba/.test(style.tile);
+    // A picture of its own (a product photo, an event's artwork) keeps
+    // the light tile it was made for, whatever the style; so does the logo.
+    const ownArt = !emoji && !!subject.iconUrl;
+    const plainTile = ownArt || !!emoji;
+    ctx.shadowColor = glass && !plainTile ? 'transparent' : 'rgba(8, 24, 42, 0.3)';
     ctx.shadowBlur = 30;
     ctx.shadowOffsetY = 8;
-    roundedRect(ctx, tx, ty, TILE, TILE, 44);
-    // A picture of its own (a product photo, an event's artwork) keeps
-    // the light tile it was made for, whatever the style.
-    const ownArt = !emoji && !!subject.iconUrl;
-    ctx.fillStyle = ownArt && style.id === 'paper' ? '#ffffff' : style.tile;
+    roundedRect(ctx, tx, ty, TILE, TILE, ROUND);
+    ctx.fillStyle = plainTile ? '#ffffff' : style.tile;
     ctx.fill();
     ctx.shadowColor = 'transparent';
     let art = emoji ? null : subject.iconUrl ? await loadImage(subject.iconUrl, true) : null;
@@ -1984,9 +2042,9 @@
       ctx.save();
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = '190px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", ' + FONT;
+      ctx.font = Math.round(TILE * 0.56) + 'px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", ' + FONT;
       ctx.fillStyle = style.ink;
-      ctx.fillText(emoji, tx + TILE / 2, ty + TILE / 2 + 10, TILE - 50);
+      ctx.fillText(emoji, tx + TILE / 2, ty + TILE / 2 + TILE * 0.03, TILE * 0.86);
       ctx.restore();
     } else if (art && subject.iconFill && subject.iconUrl) {
       // An event's artwork fills the tile, trimmed to a square from the
@@ -1995,20 +2053,20 @@
       const ih = art.naturalHeight || art.height || 1;
       const side = Math.min(iw, ih);
       ctx.save();
-      roundedRect(ctx, tx, ty, TILE, TILE, 44);
+      roundedRect(ctx, tx, ty, TILE, TILE, ROUND);
       ctx.clip();
       ctx.drawImage(art, (iw - side) / 2, (ih - side) / 2, side, side, tx, ty, TILE, TILE);
       ctx.restore();
     } else if (art) {
       // Fit inside the tile, keeping the icon's own proportions.
-      const inner = TILE - 70;
+      const inner = Math.round(TILE * 0.8);
       const ratio = (art.naturalWidth || art.width || 1) / (art.naturalHeight || art.height || 1);
       const dw = ratio >= 1 ? inner : Math.round(inner * ratio);
       const dh = ratio >= 1 ? Math.round(inner / ratio) : inner;
       ctx.drawImage(art, tx + (TILE - dw) / 2, ty + (TILE - dh) / 2, dw, dh);
     } else if (logo) {
       ctx.save();
-      roundedRect(ctx, tx, ty, TILE, TILE, 44);
+      roundedRect(ctx, tx, ty, TILE, TILE, ROUND);
       ctx.clip();
       ctx.drawImage(logo, tx, ty, TILE, TILE);
       ctx.restore();
@@ -2016,13 +2074,15 @@
 
     // Beside it: the name, one big figure, and what the figure means.
     textShadow();
-    const cx = tx + TILE + 64;
-    const cw = W - PAD - cx;
+    // On a sky card they have the left of the sky to themselves.
+    const cx = sky ? PAD : tx + TILE + 64;
+    const cw = sky ? 780 : W - PAD - cx;
+    const top = sky ? 134 : ty - 8;
     // The right-hand column has the card to itself down to here (the
     // logo sits bottom-left, under the tile), so no text can meet it.
-    const BOTTOM = H - 48;
-    const LOGO = 76;
-    const LOGO_Y = H - 50 - LOGO;
+    const BOTTOM = sky ? SKY_LINE - 26 : H - 48;
+    const LOGO = sky ? 62 : 76;
+    const LOGO_Y = sky ? SKY_LINE + Math.round((H - SKY_LINE - LOGO) / 2) : H - 50 - LOGO;
     // A source line ("Source: 9to5Mac") sits under the text with a clear
     // gap, as part of the same block, and keeps its room at the bottom.
     const SUB_SIZE = 28;
@@ -2046,7 +2106,7 @@
     // A date ("Tuesday 23 October 2012", on an On this day card) stays
     // on one line, a little smaller, rather than breaking before the year.
     const dateTitle = WEEKDAY_TITLE_RE.test(subject.title || '');
-    let y = subject.title ? fitText(ctx, subject.title, cx, ty - 8, cw, '800', dateTitle ? 52 : 60, dateTitle ? 34 : 40, dateTitle ? 1 : 2, TEXT_BOTTOM) + TITLE_GAP : ty - 8;
+    let y = subject.title ? fitText(ctx, subject.title, cx, top, cw, '800', sky ? 50 : dateTitle ? 52 : 60, dateTitle ? 34 : 38, dateTitle ? 1 : 2, TEXT_BOTTOM) + (sky ? 6 : TITLE_GAP) : top;
     if (subject.big) {
       ctx.fillStyle = style.accent;
       // A figure ("20", "1,000,000") stays one big line; a headline in
@@ -2078,7 +2138,7 @@
         ? (t, px, py, w, weight, ...rest) => fitRichText(ctx, t, px, py, w, ...rest)
         : (t, px, py, w, weight, ...rest) => fitText(ctx, t, px, py, w, weight, ...rest);
       y = own && !subject.big
-        ? draw(subject.caption, cx, y + 12, cw, '700', listy ? 44 : 58, listy ? 26 : 38, listy ? 10 : 5, TEXT_BOTTOM, listy ? 32 : 0, listy ? 0 : CAPTION_LEADING)
+        ? draw(subject.caption, cx, y + 12, cw, '700', listy ? 44 : sky ? 70 : 58, listy ? 26 : 38, listy ? 10 : 5, TEXT_BOTTOM, listy ? 32 : 0, listy ? 0 : CAPTION_LEADING)
         : draw(subject.caption, cx, y + (subject.big ? CAPTION_GAP : 0) + (listy ? 6 : 0), cw, '700', listy ? 40 : CAPTION_SIZE + 2, listy ? 24 : 34, listy ? 9 : 4, TEXT_BOTTOM, listy ? 28 : 0, listy ? 0 : CAPTION_LEADING);
       lineCut = lineCut || fitText.cut;
     }
@@ -2095,7 +2155,7 @@
     const ly = LOGO_Y;
     ctx.fillStyle = style.soft;
     ctx.font = '500 26px ' + FONT;
-    ctx.fillText('applesunset.com', logo ? lx + size2 + 20 : PAD, logo ? ly + size2 / 2 + 9 : H - 60);
+    ctx.fillText('applesunset.com', logo ? lx + size2 + 20 : PAD, ly + size2 / 2 + 9);
 
     if (logo) {
       ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
@@ -2113,6 +2173,7 @@
     }
     ctx.shadowColor = 'transparent';
     canvas.lineCut = lineCut;
+    canvas.tight = y > TEXT_BOTTOM + 2;
     return canvas;
   }
 
@@ -2943,9 +3004,7 @@
   // to storage and the post links to /c/<key>/<page>: a tiny page whose
   // preview is the card, which sends people straight on to <page>.
   function xCardKey(text, label, fields, outsideLink) {
-    // "card2": the subject card. Changing it gives every post a new card
-    // address, so X never shows a card drawn in the old design. The
-    // writer's own headline and line are part of it too.
+    // The writer's own headline and line are part of the address.
     const own = fields ? '\n' + cardHeadline(fields.headline) + '\n' + String(fields.line || '').trim() +
       (fields.title !== undefined || fields.icon ? '\n' + String(fields.title || '').trim() + '\n' + String(fields.icon || 'auto').trim() : '') +
       (String(fields.source || '').trim() ? '\nsource:' + String(fields.source).trim() : '') +
@@ -2953,10 +3012,10 @@
     // A card for another site's article forwards there, so the article is
     // part of its address too.
     const away = outsideLink ? '\nlink:' + outsideLink : '';
-    // A card in one of the newer styles (anything but the original
-    // sunset) has an address of its own too, so X shows the new look.
+    // "card4": the blue suite. Each style has an address of its own, so X
+    // shows the new look and never a card kept from the old one.
     const style = cardStyle(label, fields).id;
-    return factKey((style === 'sunset' ? 'card2' : 'card3:' + style) + '\n' + String(label || '') + '\n' + String(text || '').trim() + own + away);
+    return factKey('card4:' + style + '\n' + String(label || '') + '\n' + String(text || '').trim() + own + away);
   }
 
   // outsideLink: an article on another site the card should open. It is
@@ -3086,17 +3145,111 @@
     const said = THIS_PRODUCT.exec(rest);
     return (opener ? 'Did you know? ' : '') + (said ? 'The ' + name + rest.slice(said[0].length) : name + ': ' + rest);
   }
-  // A fact as a post for X: "Did you know?", the product named, and only
-  // as many whole sentences as keep it short (the opening sentence is the
-  // fact; the ones after it are detail a post can do without).
+  // Can someone who has never seen the product's page follow this? Not
+  // when it points at something it doesn't name ("that September", "all
+  // three", "It was ...").
+  const VAGUE_MONTH = '(?:january|february|march|april|may|june|july|august|september|october|november|december)';
+  const VAGUE_RE = new RegExp('^(?:it|its|they|their|these|those|both|he|she|neither|that|here|not only)\\b' +
+    '|\\bthat\\s+(?:' + VAGUE_MONTH + '|spring|summer|autumn|winter|year|month|week|day|morning|event|time)\\b' +
+    '|\\b(?:the same|this)\\s+(?:year|month|week|event|announcement|release)\\b' +
+    '|\\ball\\s+(?:two|three|four|five|[2-5])\\b' +
+    '|\\bthis\\s+(?:computer|machine|model|version|one|size|generation)\\b', 'i');
+  const THIS_ANYWHERE = /\bthis\s+(?:computer|machine|model|mac|macintosh|laptop|notebook|desktop|phone|tablet|watch|display|monitor|speaker|device|product|iphone|ipad|ipod|imac|macbook|powerbook|homepod)\b(?!['\u2019-])/i;
+  const TIME_WORDS_RE = /\b((?:(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[-\s](?:one|two|three|four|five|six|seven|eight|nine))?|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen))(?=\s+(?:years?|months?|weeks?|days?|hours?|minutes?)\b)/gi;
+  // A product fact as a post for X that makes sense on its own: the
+  // product named in the sentence itself (never "Name: ..."), the year it
+  // came out where nothing else dates it, figures for spans of time, and
+  // only as many whole sentences as keep it short. '' when the fact can't
+  // be made to stand alone that way.
   function factPost(text, product, max) {
     const limit = max || 220;
-    const body = String(text || '').replace(/\s+/g, ' ').trim().replace(/^did you know\?\s*/i, '');
+    let body = String(text || '').replace(/\s+/g, ' ').trim().replace(/^did you know\?\s*/i, '');
     if (!body) return '';
-    const whole = 'Did you know? ' + factWithContext(body, product);
-    const short = shortenToFit(whole, (t) => t.length <= limit);
-    // One long sentence is kept whole rather than cut off mid-way.
-    return /\u2026$/.test(short) ? shortenToFit(whole, (t) => t.length <= 280) : short;
+    if (product && product.name) {
+      const name = appleName(product.name);
+      const year = (/^\d{4}/.exec(pastReleases(product)[0] || '') || [])[0];
+      const first = leadSentences(body, 1);
+      if (!namesProduct(first, product)) {
+        const lead = THIS_PRODUCT.exec(first);
+        const said = lead || THIS_ANYWHERE.exec(first);
+        if (!said) return '';
+        const dated = product.discontinued && year && !/\d{4}|\(/.test(name) && !/\b(?:19|20)\d\d\b/.test(first) ? ' (' + year + ')' : '';
+        const at = said.index;
+        body = body.slice(0, at) + (at === 0 ? 'The ' : 'the ') + name + dated + body.slice(at + said[0].length);
+      }
+    }
+    body = body.replace(TIME_WORDS_RE, (m) => numbersAsFigures(m));
+    const first = leadSentences(body, 1);
+    if (VAGUE_RE.test(first)) return '';
+    const room = limit - 'Did you know? '.length;
+    if (first.length > room) return '';
+    // A short opening leaves people asking "how?" or "why?": it takes the
+    // sentence that answers it, up to what a post on X can hold.
+    const kept = leadSentences(body, room);
+    return 'Did you know? ' + (kept.length < 110 ? leadSentences(body, 245) : kept);
+  }
+
+  // When a fact won't stand alone, a post from the site's own figures
+  // for the product: the most striking of its launch price against the
+  // model before it, how briefly (or how long) it was sold, and the wait
+  // for it. With the card's headline and line. null when there is nothing
+  // worth saying.
+  function figurePost(product, allProducts) {
+    if (!product || !product.name) return null;
+    const list = allProducts || [];
+    const name = appleName(product.name);
+    const releases = pastReleases(product);
+    const first = releases[0];
+    if (!first) return null;
+    const monthYear = (iso) => (/^\d{4}-\d{2}/.test(iso) ? new Date(iso.slice(0, 7) + '-15').toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : iso);
+    const full = (iso) => /^\d{4}-\d{2}-\d{2}$/.test(String(iso || ''));
+    const prev = product.previous_model ? list.find((p) => p.slug === product.previous_model) : null;
+    const next = list.find((p) => p.previous_model === product.slug && pastReleases(p)[0]);
+    const out = [];
+    const mine = parsePrice(product.price);
+    const theirs = prev ? parsePrice(prev.price) : null;
+    // iPhone prices before 2017 were often the price with a phone contract,
+    // so they can't be compared fairly.
+    const contract = /iphone/i.test(name) && (first < '2017' || String(pastReleases(prev || {})[0] || '9') < '2017');
+    if (mine && theirs && !contract && mine.symbol === theirs.symbol && theirs.value > 0) {
+      const diff = Math.round((mine.value - theirs.value) * 100) / 100;
+      const pct = Math.abs(diff) / theirs.value;
+      if (pct >= 0.12) {
+        const money = (v) => mine.symbol + Math.abs(v).toLocaleString('en-GB');
+        out.push({ score: 40 + pct * 100, text: 'Apple launched the ' + name + ' in ' + first.slice(0, 4) + ' at ' + money(mine.value) + ', ' + money(diff) + (diff < 0 ? ' less' : ' more') + ' than the ' + appleName(prev.name) + ' it replaced.',
+          headline: money(diff) + (diff < 0 ? ' less' : ' more'), line: 'Launched at ' + money(mine.value) + ' in ' + first.slice(0, 4) + '. The ' + appleName(prev.name) + ' before it was ' + money(theirs.value) + '.' });
+      }
+    }
+    const gone = product.discontinued_date;
+    if (product.discontinued && full(gone) && full(first)) {
+      const days = daysBetweenIso(first, gone);
+      const after = next ? ', when the ' + appleName(next.name) + ' took over' : '';
+      const span = spanText(days);
+      if (days > 0) {
+        const brief = days < 330;
+        out.push({ score: brief ? 90 - days / 10 : days > 1460 ? 45 + days / 100 : 20,
+          text: 'Apple sold the ' + name + ' for ' + (brief ? 'only ' : '') + span + '. It went on sale in ' + monthYear(first) + ' and was gone by ' + monthYear(gone) + after + '.',
+          headline: span.replace(/^about /, ''), line: 'On sale from ' + monthYear(first) + ' to ' + monthYear(gone) + '.' });
+      }
+    }
+    const before = prev ? pastReleases(prev).pop() : null;
+    if (before && full(before) && full(first) && before < first) {
+      const days = daysBetweenIso(before, first);
+      if (days > 900) out.push({ score: 30 + days / 60, text: 'Apple took ' + spanText(days) + ' to follow the ' + appleName(prev.name) + ' with the ' + name + ', which arrived in ' + monthYear(first) + '.',
+        headline: spanText(days).replace(/^about /, ''), line: 'The wait between the ' + appleName(prev.name) + ' and the ' + name + '.' });
+    }
+    const best = out.sort((a, b) => b.score - a.score).find((o) => ('Did you know? ' + o.text).length <= 240);
+    return best ? { text: 'Did you know? ' + best.text, title: name, headline: best.headline, line: best.line, striking: best.score >= 40 } : null;
+  }
+
+  // The post for a product's "Did you know?": its written fact when that
+  // stands alone, else the site's figures. { text, title?, headline?,
+  // line?, striking } or null. striking: worth posting unasked; false for
+  // an ordinary run on sale, which is only the best there is.
+  function factPostFor(text, product, allProducts) {
+    const written = factPost(text, product);
+    if (written) return { text: written, striking: true };
+    return figurePost(product, allProducts);
   }
 
   // The emoji a post opens with, to catch the eye: by what kind of post
@@ -3226,6 +3379,15 @@
     return out.replace(/[ \t]{2,}/g, ' ') + rest;
   }
 
+  // What a release from years ago needs to mean something today: what it
+  // cost and how long it lasted. '' when neither is known.
+  function onThisDayDetail(p, released) {
+    if (pastReleases(p)[0] !== released) return '';
+    const price = /^[$\u00a3\u20ac]\s?\d[\d,.]*$/.test(String(p.price || '').trim()) ? String(p.price).trim() : '';
+    const gone = p.discontinued && /^\d{4}-\d{2}-\d{2}$/.test(String(p.discontinued_date || '')) && p.discontinued_date > released ? spanText(daysBetweenIso(released, p.discontinued_date)) : '';
+    if (price && gone) return ' It cost ' + price + ' and was sold for ' + gone + '.';
+    return price ? ' It cost ' + price + '.' : gone ? ' It was sold for ' + gone + '.' : '';
+  }
   function xPostIdeas(products, siteOrigin) {
     const list = products || [];
     const origin = siteOrigin || 'https://applesunset.com';
@@ -3237,7 +3399,7 @@
       pastReleases(p).forEach((d) => {
         if (d.slice(5) === today.slice(5) && d.slice(0, 4) !== today.slice(0, 4)) {
           const years = Number(today.slice(0, 4)) - Number(d.slice(0, 4));
-          ideas.push({ kind: 'On this day', text: 'On this day in ' + d.slice(0, 4) + ', Apple released the ' + p.name + '. That was ' + years + ' year' + (years === 1 ? '' : 's') + ' ago.', link: productLink(p), about: p.name });
+          ideas.push({ kind: 'On this day', text: 'On this day in ' + d.slice(0, 4) + ', Apple released the ' + p.name + '.' + onThisDayDetail(p, d) + ' That was ' + years + ' year' + (years === 1 ? '' : 's') + ' ago.', link: productLink(p), about: p.name });
         }
       });
       // The day it was discontinued, when the exact day is known.
@@ -3254,7 +3416,8 @@
         }
       }
       const fact = plainText(p.did_you_know).replace(/\s+/g, ' ');
-      if (fact) ideas.push({ kind: 'Did you know?', text: factWithContext('Did you know? ' + fact, p), link: productLink(p), about: p.name });
+      const post = fact ? factPostFor(fact, p, list) : null;
+      if (post) ideas.push({ kind: 'Did you know?', text: post.text, link: productLink(p), about: p.name });
     });
     // The longest waits for an update among products still on sale.
     list.filter((p) => p.slug && !p.discontinued)
@@ -4551,6 +4714,8 @@
     shortCardLine,
     factWithContext,
     factPost,
+    figurePost,
+    factPostFor,
     leadEmoji,
     xWithoutLead,
     CARD_STYLES,
