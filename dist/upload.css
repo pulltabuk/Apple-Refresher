@@ -1,16 +1,19 @@
 /* Phone upload page (/upload/). Standalone from styles.css so it loads
    fast on mobile data; the colours match the site's tokens. */
 :root {
-  --bg: #f7f6f2;
+  --bg: #f1f7fb;
   --card: #ffffff;
-  --text: #1a1a1a;
-  --text-secondary: #5f5e5a;
-  --border: #e4e2db;
-  --accent: #c2540c;
-  --accent-dark: #9c4009;
-  --accent-bg: #fbe9db;
+  --text: #112232;
+  --text-secondary: #4e5e6b;
+  --border: #ced8dc;
+  --accent: #1c6495;
+  --accent-dark: #174f77;
+  --accent-bg: #dfeef7;
+  --navy: #0f2c48;
+  --bar: linear-gradient(100deg, #24709f 0%, #1a5480 45%, #0f2c48 100%);
+  --sunshine: linear-gradient(135deg, #ffdc85 0%, #ffd166 50%, #f5b942 100%);
   --error: #9b1c1c;
-  --ok: #2f6b12;
+  --ok: #174f77;
 }
 
 * { box-sizing: border-box; }
@@ -31,9 +34,21 @@ body {
   padding: calc(12px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));
 }
 
-.up-header { display: flex; align-items: center; gap: 10px; margin: 4px 0 14px; }
-.up-logo { border-radius: 8px; }
-.up-header h1 { font-size: 22px; margin: 0; }
+/* The site's blue bar, right across the top (and under the clock when the
+   app is opened from the Home Screen). */
+.up-header {
+  position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px;
+  margin: calc(-12px - env(safe-area-inset-top)) calc(50% - 50vw) 16px; min-height: 56px; box-sizing: content-box;
+  padding: env(safe-area-inset-top) max(16px, calc(50vw - 264px)) 0;
+  background: var(--bar); color: #fff;
+}
+.up-logo { border-radius: 10px; }
+.up-header h1 { flex: 1; min-width: 0; margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.up-header-btn {
+  flex: none; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--sunshine); color: var(--navy);
+  font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.up-header-btn:disabled { opacity: 0.8; }
 
 .up-card {
   background: var(--card);
@@ -175,7 +190,7 @@ body {
 .gallery-action--danger:active { background: #fbeaea; }
 
 /* Add new / Edit existing switch */
-.up-tabs { display: flex; background: #ebe9e2; border-radius: 12px; padding: 4px; margin-bottom: 12px; gap: 4px; }
+.up-tabs { display: flex; background: #dfeaf1; border-radius: 12px; padding: 4px; margin-bottom: 12px; gap: 4px; }
 .up-tab {
   flex: 1; min-height: 40px; border: none; border-radius: 9px; background: transparent;
   font: inherit; font-size: 15px; font-weight: 600; color: var(--text-secondary); cursor: pointer;
@@ -196,7 +211,7 @@ body {
   background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 8px;
   font: inherit; color: var(--text); cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
-.up-set:active { background: #faf9f6; }
+.up-set:active { background: #e8f2f8; }
 .up-set img, .up-set-noimg { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; flex-shrink: 0; background: var(--border); }
 .up-set-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .up-set-title { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -230,25 +245,36 @@ body {
 
 /* Menu (starting page) */
 .up-home-intro { margin: 0 2px 12px; }
-.up-home-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.up-home-group { margin: 20px 2px 8px; font-size: 15px; font-weight: 800; color: var(--navy); }
+.up-home-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .up-home-tile {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
-  min-height: 132px; padding: 16px; text-align: left;
-  background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  min-height: 98px; padding: 12px 6px; text-align: center;
+  background: var(--card); border: 1px solid var(--border); border-radius: 14px;
   font: inherit; color: var(--text); text-decoration: none; cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.up-home-tile:active { background: #faf9f6; transform: scale(0.98); }
+.up-home-tile:active { background: var(--accent-bg); border-color: var(--accent); }
 .up-home-icon {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 44px; height: 44px; border-radius: 12px; margin-bottom: auto;
-  background: var(--accent-bg); color: var(--accent-dark);
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 42px; height: 42px; border-radius: 12px; background: var(--accent-bg); color: var(--accent-dark);
 }
-.up-home-title { font-size: 16px; font-weight: 700; margin-top: 12px; }
-.up-home-desc { font-size: 13px; color: var(--text-secondary); line-height: 1.3; }
+.up-home-title { font-size: 14px; font-weight: 700; line-height: 1.2; }
+.up-home-desc { font-size: 13.5px; line-height: 1.35; }
+/* The one used every day, across the top. */
+.up-home-x {
+  display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px; text-align: left;
+  border: 0; border-radius: 14px; background: var(--sunshine); color: var(--navy); font: inherit; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.up-home-x .up-home-icon { background: var(--navy); color: #fff; }
+.up-home-x .up-home-title { font-size: 18px; font-weight: 800; }
+.up-home-x-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.up-home-site { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 22px 0 10px; }
+.up-home-site .gallery-action { padding: 0 8px; }
 .up-home-btn {
-  border: none; background: none; padding: 8px 8px 8px 0; margin-right: -2px;
-  font: inherit; font-size: 16px; font-weight: 600; color: var(--accent-dark); cursor: pointer;
+  flex: none; border: none; background: none; padding: 10px 6px 10px 0;
+  font: inherit; font-size: 16px; font-weight: 700; color: #fff; cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -266,7 +292,7 @@ body {
 .up-x-kind { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent-dark); margin-bottom: 3px; }
 
 /* Facts: when a newly published fact goes on the homepage */
-.up-select { display: block; width: 100%; box-sizing: border-box; margin-top: 8px; padding: 12px; font: inherit; font-size: 16px; border: 1px solid #d8d4ca; border-radius: 12px; background: #fff; }
+.up-select { display: block; width: 100%; box-sizing: border-box; margin-top: 8px; padding: 12px; font: inherit; font-size: 16px; border: 1px solid #ced8dc; border-radius: 12px; background: #fff; }
 
 /* Did you know?: numbered parts, the homepage rotation, status pills */
 .up-step { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-right: 8px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 13px; vertical-align: 2px; }
@@ -277,20 +303,18 @@ body {
 .up-rotation-row.is-today { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 .up-rotation-when { margin: 0; font-size: 14px; font-weight: 700; }
 .up-rotation-when .up-x-kind { display: inline; margin: 0 0 0 6px; }
-.up-pill { display: inline-block; margin-left: 6px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #efece4; color: var(--text-secondary); }
+.up-pill { display: inline-block; margin-left: 6px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #dfeaf1; color: var(--text-secondary); }
 .up-pill.is-scheduled { background: var(--accent); color: #fff; }
 .up-pin-panel { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: var(--accent-bg); }
 .up-pin-panel[hidden] { display: none; }
-.up-back-link { border: none; background: none; padding: 4px 2px 12px; font: inherit; font-size: 15px; font-weight: 600; color: var(--accent-dark); cursor: pointer; }
-.up-back-link[hidden] { display: none; }
 
 
 /* Card icon picker (admin X posts and the phone app) */
 .icon-picker { display: flex; flex-wrap: wrap; gap: 6px; }
-.icon-pick { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; padding: 0; border: 1px solid var(--border); border-radius: 10px; background: #fff; color: #9c4009; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.icon-pick { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; padding: 0; border: 1px solid var(--border); border-radius: 10px; background: #fff; color: #174f77; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .icon-pick--emoji { font-size: 22px; line-height: 1; }
 .icon-pick-auto { font-size: 12px; font-weight: 700; color: var(--text); }
-.icon-pick.is-picked { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); background: #fff7ef; }
+.icon-pick.is-picked { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); background: #eef6fb; }
 .icon-picker-auto { margin: 2px 0 0; }
 
 .icon-pick--image { padding: 3px; }
@@ -330,7 +354,7 @@ body {
 .up-rt-editor p:last-child { margin-bottom: 0; }
 .up-rt-editor a { color: var(--accent-dark); }
 /* The bar Link opens under the toolbar, to paste an address into. */
-.up-rt-linkbar { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; padding: 12px; border: 1px solid #ecd4bb; border-radius: 10px; background: #fbf1e6; }
+.up-rt-linkbar { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; padding: 12px; border: 1px solid #a3d2ee; border-radius: 10px; background: #eef6fb; }
 .up-rt-linkbar input { width: 100%; box-sizing: border-box; height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: #fff; color: var(--text); font: inherit; font-size: 16px; }
 .up-rt-linkbar input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
 .up-rt-linkbar-buttons { display: flex; gap: 8px; }
@@ -341,10 +365,16 @@ body {
 
 /* X posts: why sharing is off, with a quick fix */
 
-/* X posts: the admin's X posts page in a frame, as tall as its content
-   (upload.js sizes it), so the screen scrolls as one. */
-.up-x-frame { display: block; width: 100%; height: 320px; border: 0; background: transparent; opacity: 0; transition: opacity 0.2s ease; }
-.up-x-frame.is-ready { opacity: 1; }
+/* A section of the admin panel, in a frame: it fills the screen under the
+   blue bar and scrolls by itself. */
+html.up-in-panel, html.up-in-panel body { height: 100%; overflow: hidden; }
+html.up-in-panel .up { display: flex; flex-direction: column; max-width: none; height: 100vh; height: 100dvh; padding: 0; }
+html.up-in-panel .up-header { flex: none; margin: 0; padding-left: 14px; padding-right: 14px; }
+html.up-in-panel .up-footer, html.up-in-panel .up-version { display: none; }
+.up-panel { position: relative; flex: 1; min-height: 0; box-sizing: border-box; padding-bottom: env(safe-area-inset-bottom); background: #fff; }
+.up-panel-loading { position: absolute; inset: 24px 0 auto; text-align: center; }
+.up-panel-frame { display: block; width: 100%; height: 100%; border: 0; opacity: 0; transition: opacity 0.2s ease; }
+.up-panel-frame.is-ready { opacity: 1; }
 
 /* Swipe back: the arrow that follows a swipe in from the left edge, and
    the screen it goes back to easing in from that side. */

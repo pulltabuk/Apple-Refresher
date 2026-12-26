@@ -5417,14 +5417,13 @@ body.is-admin .search-toggle { display: none; }
   .x-view-sub { text-align: right; }
 }
 
-/* The admin shown inside the phone web app (its X posts screen is this
-   page in a frame): only the X posts page itself, none of the site's
-   header, the tabs or the Publish row, and the web app's own background
-   showing through. */
+/* The admin shown inside the phone web app (its sections are this page
+   in a frame): only the section itself, none of the site's
+   header, the tabs or the Publish row, which the web app has itself. */
 html.admin-embed, html.admin-embed body { background: transparent; min-height: 0; }
 html.admin-embed .site-header, html.admin-embed .site-footer-bg, html.admin-embed main > h1,
-html.admin-embed .admin-topbar, html.admin-embed #publish-status, html.admin-embed .x-views-title { display: none !important; }
-html.admin-embed main { max-width: none; margin: 0; padding: 0 1px 6px; }
+html.admin-embed .admin-topbar, html.admin-embed #publish-status:empty, html.admin-embed .x-views-title { display: none !important; }
+html.admin-embed main { max-width: none; margin: 0; padding: 14px 14px calc(24px + env(safe-area-inset-bottom)); }
 .x-actions--send .admin-btn#x-share-btn { flex: 1 0 100%; padding-top: 12px; padding-bottom: 12px; font-size: 16px; }
 .x-actions--send #x-share-btn[hidden] { display: none; }
 
@@ -7463,3 +7462,49 @@ details.banner-slot.is-pinned { border-color: #e0a52e; }
 .banner-slot-save [data-save-status] { flex: 1 1 240px; margin: 0; }
 .banner-slot-save [data-save-status] a { color: var(--accent-dark); font-weight: 700; }
 @media (max-width: 560px) { .banner-slot-save .banner-save-btn { flex: 1 1 100%; justify-content: center; text-align: center; } }
+
+/* Admin, the last of the old orange: the End of the line button and the
+   date paste box in the brand's yellow and blue. */
+.admin-form .admin-end-line-btn { border-color: #e0a52e; background: var(--sunshine); color: #0f2c48; box-shadow: none; }
+.admin-form .admin-end-line-btn:hover { background: #ffd166; }
+.admin-form .admin-end-line-btn.is-on { box-shadow: 0 0 0 3px #ffd166; }
+.admin-form .dates-panel .dates-paste { border-color: var(--accent); background: #eef6fb; }
+.admin-form .dates-panel .dates-paste::placeholder { color: var(--accent-dark); }
+.admin-form .dates-panel .dates-paste:focus { outline-color: #a3d2ee; }
+.x-sched-item.is-next .x-sched-post > summary { background: #eef6fb; border-color: #a3d2ee; }
+.x-reply-note, .x-draft-reply, .x-sched-reply { border-left-color: #a3d2ee; background: #eef6fb; }
+.admin-form input[type="url"], .banner-link-row input[type="url"] { box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: #fff; color: var(--text); font: inherit; font-size: 15px; font-weight: 400; }
+
+/* Admin on a phone, in the web app or the browser: the sections in one
+   row to swipe along, room round every button, and boxes in type large
+   enough that the phone doesn't zoom in on them. */
+.admin-tab-panel > div > .admin-hint + .admin-btn, .admin-tab-panel > .admin-hint + div > .admin-btn:first-child { margin-top: 12px; }
+@media (max-width: 700px) {
+  .admin-topbar { margin: 0.5rem 0 1rem; }
+  .admin-tabs { flex-wrap: nowrap; width: calc(100% + 2rem); margin: 0 -1rem; padding: 0 1rem 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .admin-tabs::-webkit-scrollbar { display: none; }
+  .admin-tab-btn { flex: none; min-height: 42px; padding: 0 14px; border-radius: 999px; font-size: 15px; font-weight: 600; background: var(--accent-bg); color: var(--accent-dark); }
+  .admin-tab-btn.active { background: linear-gradient(100deg, #1f5c8f, #16446d 62%); color: #fff; font-weight: 700; }
+  .admin-topbar-actions { width: 100%; }
+  .admin-topbar-actions .admin-btn { flex: 1; }
+  #dashboard .admin-btn { min-height: 44px; font-size: 15px; }
+  #dashboard .admin-btn--small, .family-admin-actions .admin-btn { min-height: 38px; font-size: 14px; }
+  #dashboard label.admin-btn { display: inline-flex; align-items: center; justify-content: center; }
+  #dashboard input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), #dashboard select, #dashboard textarea, #dashboard [contenteditable="true"] { font-size: 16px; }
+  #dashboard .admin-hint { font-size: 14px; }
+  .admin-search-bar { padding: 0.5rem 0; }
+  html.admin-embed .admin-search-bar { top: 0; margin-top: -14px; padding-top: 14px; }
+  .admin-back-link { min-height: 40px; font-size: 15px; }
+  /* One big Save across the bar (with Cancel or Delete beside it). */
+  #dashboard .admin-save-bar > .admin-btn--primary { flex: 1 1 auto; font-weight: 700; }
+  #dashboard form > .admin-btn[type="submit"] { align-self: stretch; width: 100%; font-weight: 700; }
+  .banner-admin-intro, .x-bookmarklet-row { display: none; }
+  .admin-icon-row { flex-wrap: wrap; gap: 10px; }
+  .admin-icon-row > .admin-thumbs { flex-shrink: 1; min-width: 0; }
+  .admin-icon-row > .icon-autobg { flex: 1 1 100%; }
+  .admin-form .dates-panel .dates-paste { border-width: 1px; }
+  .admin-fact-row > textarea { flex: 1 1 100%; box-sizing: border-box; min-height: 96px; }
+  #tab-facts .admin-hint + .admin-btn { margin-top: 12px; }
+  .admin-tab-panel > h2:first-child { margin-top: 0; }
+}
+#dashboard .admin-btn, .admin-tab-btn, .admin-back-link { font-family: inherit; }

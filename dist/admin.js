@@ -3156,6 +3156,9 @@
     btn.addEventListener('click', () => {
       document.querySelectorAll('.admin-tab-btn').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
+      // On a phone the tabs are one long row: keep this one in sight.
+      const row = btn.parentNode;
+      if (row.scrollWidth > row.clientWidth) row.scrollLeft = btn.offsetLeft - row.offsetLeft - (row.clientWidth - btn.offsetWidth) / 2;
       const tab = btn.getAttribute('data-tab');
       // The tab goes in the address (#facts), so a refresh comes back to it.
       // The product being edited (?edit=) stays in the address only while
@@ -9599,6 +9602,14 @@
     paintBannerHead(i);
     paintBannerCover();
   }
+  // Pinned banners sit at the top of the list, the rest below, each in
+  // the order they had. Done when the tab opens and on every save, not as
+  // the box is ticked, so a banner never jumps away while it is open.
+  function pinnedBannersFirst() {
+    const before = bannerSlides.slice();
+    bannerSlides = before.filter((s) => s.pin).concat(before.filter((s) => !s.pin));
+    return bannerSlides.some((s, i) => s !== before[i]);
+  }
   // A banner with nothing in it yet.
   const bannerIsBlank = (s) => !String(s.url || '').trim() && !String(s.title || '').trim();
   // The line a closed banner shows: its picture, title, product, and
@@ -9713,6 +9724,7 @@
     } catch (err) { /* nothing saved yet */ }
     bannerSlides = saved.filter((s) => s && typeof s === 'object').slice(0, BANNER_LIMIT).map((s) => Object.assign(blankBannerSlide(), s));
     if (!bannerSlides.length) bannerSlides.push(blankBannerSlide());
+    pinnedBannersFirst();
     const checks = bannerSlides.map((s) => checkBannerSlide(s));
     // A few banners are all open, as they always were; a long list
     // opens only the ones that need a look.
@@ -9829,7 +9841,7 @@
     // says is shown beside that button too.
     let bannerSaidIn = null;
     new MutationObserver(() => {
-      const said = bannerSaidIn && bannerSaidIn.querySelector('[data-save-status]');
+      const said = bannerSaidIn && bannerSlotsEl.querySelector('[data-slot="' + bannerSlides.indexOf(bannerSaidIn) + '"] [data-save-status]');
       if (!said) return;
       said.innerHTML = bannerStatusEl.innerHTML;
       said.className = bannerStatusEl.className;
@@ -9885,7 +9897,7 @@
       const i = Number(slot.getAttribute('data-slot'));
       const act = btn.getAttribute('data-act');
       if (act === 'read') readBannerLink(i);
-      if (act === 'save') { bannerSaidIn = slot; document.getElementById('banner-save').click(); }
+      if (act === 'save') { bannerSaidIn = bannerSlides[i]; document.getElementById('banner-save').click(); }
       if (act === 'nopic') { bannerSlides[i].image = ''; bannerSlides[i].plate = ''; paintBannerPreview(i); paintBannerHead(i); bannerNote(i, 'Picture removed.'); }
       if (act === 'remove') {
         const gone = bannerSlides.splice(i, 1)[0];
@@ -9951,6 +9963,14 @@
         slides.push({ url, title, image: s.image || '', plate: (s.image && s.plate) || '', slug: s.slug || '', line: String(s.line || '').trim(), lineFor: (String(s.line || '').trim() && s.lineFor) || '', cta: String(s.cta || '').trim(), ad: !!s.ad, pin: !!s.pin });
       }
       if (slides.filter((x) => x.pin).length > BANNER_SHOWN) { setStatus('Only ' + BANNER_SHOWN + ' banners can be pinned, as the home page shows ' + BANNER_SHOWN + ' at a time. Unpin one and save again.', true); return; }
+      // The list and what is saved are in the same order.
+      slides.sort((a, b) => Number(b.pin) - Number(a.pin));
+      if (pinnedBannersFirst()) {
+        renderBannerSlots();
+        const at = bannerSaidIn ? bannerSlides.indexOf(bannerSaidIn) : -1;
+        const moved = at === -1 ? null : bannerSlotsEl.querySelector('[data-slot="' + at + '"] .banner-slot-save');
+        if (moved && moved.scrollIntoView) moved.scrollIntoView({ block: 'center' });
+      }
       setStatus('Saving\u2026');
       const result = await client.from('site_content').upsert({ id: 'banner', body: JSON.stringify({ slides }) });
       if (result.error) { setStatus('The banner could not be saved: ' + result.error.message, true); return; }
