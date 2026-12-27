@@ -11,7 +11,8 @@
 //   { action: "disconnect" }                  forget it
 // The Monday email's scheduled task, with its own key in an x-results-token
 // header (only the key's SHA-256 is kept here), and nothing else:
-//   { action: "email" }                       last week as a ready message
+//   { action: "email" }                       last week as a ready message, and
+//                                             the page for its PDF
 //
 // Google's figures come from Search Console, read afresh each time (it
 // keeps 16 months, so nothing is stored here). They are read as a Google
@@ -30,6 +31,7 @@ const crypto = require('crypto');
 const dns = require('dns').promises;
 const { ownerCheck } = require('../lib/owner');
 const { weeklyEmail } = require('../lib/results-email');
+const { resultsPage } = require('../lib/results-pdf');
 const { seal, unseal } = require('../lib/vault')('results-secret');
 
 const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
@@ -286,8 +288,9 @@ function finishedDays(days, week) {
   const incomplete = days.metadata && (days.metadata.firstIncompleteDate || days.metadata.first_incomplete_date);
   const to = incomplete && incomplete <= addDays(week, 6) ? addDays(incomplete, -1) : addDays(week, 6);
   if (to < week) return null;
-  const sum = (from, end) => (days.rows || []).filter((r) => r.keys[0] >= from && r.keys[0] <= end).reduce((t, r) => ({ clicks: t.clicks + (r.clicks || 0), shown: t.shown + (r.impressions || 0) }), { clicks: 0, shown: 0 });
-  return { to, now: sum(week, to), was: sum(addDays(week, -7), addDays(to, -7)) };
+  const sum = (from, end) => (days.rows || []).filter((r) => r.keys[0] >= from && r.keys[0] <= end).reduce((t, r) => ({ clicks: t.clicks + (r.clicks || 0), shown: t.shown + (r.impressions || 0), places: t.places + (r.position || 0) * (r.impressions || 0) }), { clicks: 0, shown: 0, places: 0 });
+  const part = (from, end) => { const t = sum(from, end); return { clicks: t.clicks, shown: t.shown, place: placeOf(t) }; };
+  return { to, now: part(week, to), was: part(addDays(week, -7), addDays(to, -7)) };
 }
 
 // finishedOnly (the email): leaves out days Google is still counting, on
@@ -338,7 +341,7 @@ async function report(body, forEmail) {
   const week = weekAsked(body.week, now);
   const [k, add, products] = await Promise.all([savedKey(), added(week, now), rest('products?select=slug,name,category&limit=2000')]);
   const out = { ok: true, week, end: addDays(week, 6), last: lastWeek(now), added: add, connected: !!k, email: k ? k.email : '', google: null, problem: null };
-  const answer = () => reply(200, forEmail ? Object.assign({ ok: true }, weeklyEmail(out)) : out);
+  const answer = () => reply(200, forEmail ? Object.assign({ ok: true }, weeklyEmail(out), { page: resultsPage(out) }) : out);
   if (!k) return answer();
   try { out.google = await googleReport(k, week, products, forEmail); } catch (err) {
     if (!err.google) console.error('results: Google part failed:', err);

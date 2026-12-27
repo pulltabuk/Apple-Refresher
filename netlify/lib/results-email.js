@@ -1,6 +1,8 @@
 // The Monday email: the Results page in short, as a ready-made message
 // (subject, plain text and HTML). A scheduled Claude task fetches it and
-// sends it on as it is, so everything it says is decided here.
+// sends it on as it is, so everything it says is decided here. The report
+// itself goes as a PDF (results-pdf.js) with "cover" as the message; "html"
+// is the whole week in the message, for when there is no PDF.
 
 const ADMIN = 'https://applesunset.com/admin/#results';
 const SITE = 'https://applesunset.com';
@@ -38,13 +40,16 @@ function weeklyEmail(data) {
   const title = 'Apple Sunset, ' + range(data.week, data.end);
   const subject = g && g.total ? title + ': ' + count(g.total.now.clicks, 'visit') + ' from Google' : title;
   const text = [title, '', lead, ''].concat(...parts.map((p) => [p.title].concat(p.lines.map((l) => '- ' + l.text), ''))).concat('See it all: ' + ADMIN).join('\n');
-  const html = '<div style="max-width:600px;margin:0 auto;font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:#0f2c48">'
+  const wrap = '<div style="max-width:600px;margin:0 auto;font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:#0f2c48">'
     + '<div style="background:#133f66;color:#ffffff;font-size:20px;font-weight:700;padding:16px 20px;border-radius:12px">' + esc(title) + '</div>'
-    + '<p style="margin:20px">' + esc(lead) + '</p>'
+    + '<p style="margin:20px">' + esc(lead) + '</p>';
+  const button = '<p style="margin:28px 20px"><a href="' + ADMIN + '" style="display:inline-block;background:#1c6495;color:#ffffff;text-decoration:none;font-weight:600;padding:11px 20px;border-radius:10px">See it all in Results</a></p></div>';
+  const cover = wrap + '<p style="margin:20px">Your one-page report is attached, with what to do next.</p>' + button;
+  const html = wrap
     + parts.map((p) => '<h2 style="font-size:17px;margin:24px 20px 6px">' + esc(p.title) + '</h2><ul style="margin:0 20px;padding-left:20px">'
       + p.lines.map((l) => '<li style="margin:6px 0">' + esc(l.text) + (l.href ? ' <a href="' + esc(l.href) + '" style="color:#1c6495">See page</a>' : '') + '</li>').join('') + '</ul>').join('')
-    + '<p style="margin:28px 20px"><a href="' + ADMIN + '" style="display:inline-block;background:#1c6495;color:#ffffff;text-decoration:none;font-weight:600;padding:11px 20px;border-radius:10px">See it all in Results</a></p></div>';
-  return { subject, text, html };
+    + button;
+  return { subject, text, html, cover };
 }
 
 module.exports = { weeklyEmail };
