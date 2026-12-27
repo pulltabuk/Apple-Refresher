@@ -1912,7 +1912,7 @@
       // Under the top block, at the page's full width (as productPage() in
       // src/templates.js).
       (product.rumor_note ? '<div class="callout"><div class="callout-head"><h2 class="callout-label tone-h">' + twoToneJS('Notes') + '</h2>' + (releaseHistorySection ? '<a class="jump-pill" href="#release-history">Release history <span aria-hidden="true">&darr;</span></a>' : '') + '</div><div class="callout-body' + (String(product.rumor_note || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().length > 700 ? ' callout-body--cols' : '') + '">' + sanitizeRichTextJS(product.rumor_note) + '</div></div>' : '') +
-      (album ? '<div class="product-album">' + galleryPinHtmlJS(album, true) + '</div>' : '') +
+      (album ? '<div class="product-album" id="photo-album">' + galleryPinHtmlJS(album, true) + '</div>' : '') +
       (seo ? seo.qaHtml : '') +
       '<div class="detail-cards">' + specs + '</div>' +
       // Must stay in step with productPage() in src/templates.js: more in
@@ -3868,7 +3868,7 @@
         '<span class="gallery-pin-title" role="heading" aria-level="2">' + keepAppleNamesJS(escapeHtmlJS(displayName)) + '</span>' +
         (meta ? '<span class="gallery-pin-meta">' + meta + '</span>' : '') +
         (photo.story ? '<span class="gallery-pin-story">' + escapeHtmlJS(storyPreviewJS(photo.story)) + '</span>' : '') +
-        '<span class="gallery-pin-go">View album \u2192</span>' +
+        '<span class="gallery-pin-go">View ' + (images.length > 1 ? 'photos' : 'photo') + ' \u2192</span>' +
       '</span>' +
       '<span class="gallery-pin-photos gallery-pin-photos--' + Math.min(images.length, 4) + '">' +
         images.slice(0, 4).map(function (u, n) { return '<span class="gallery-pin-photo">' + photoImgHtmlJS(u, ' alt="' + (n === 0 ? escapeHtmlJS(displayName) : '') + '"' + (onProduct ? ' loading="lazy"' : n === 0 ? ' fetchpriority="high"' : '')) + '</span>'; }).join('') +
@@ -4105,6 +4105,31 @@
   // --- Live refresh: a single gallery photo page, matched by its URL id.
 
   var galleryPhotoPageEl = document.querySelector('.gallery-photo-page');
+
+  // Someone who came to an album from a product's page gets a large button
+  // back to it. The page they came from says which product; its name was
+  // noted when they were there. It sits outside the album, which is redrawn
+  // below.
+  (function () {
+    var productEl = document.querySelector('.product-page[data-name]');
+    try {
+      if (productEl) sessionStorage.setItem('last-product', JSON.stringify([window.location.pathname, productEl.getAttribute('data-name')]));
+    } catch (e) { /* no storage: the button says "the product" */ }
+    if (!galleryPhotoPageEl || !document.referrer) return;
+    var from;
+    try { from = new URL(document.referrer); } catch (e) { return; }
+    if (from.origin !== window.location.origin || !/^\/products\/[^/]+\/?$/.test(from.pathname)) return;
+    var name = 'the product';
+    try {
+      var last = JSON.parse(sessionStorage.getItem('last-product'));
+      if (last && last[0] === from.pathname && last[1]) name = last[1];
+    } catch (e) { /* as above */ }
+    var back = document.createElement('a');
+    back.className = 'album-back';
+    back.href = from.pathname + '#photo-album';
+    back.innerHTML = '<span aria-hidden="true">\u2190</span> <span>Back to ' + escapeHtmlJS(name) + '</span>';
+    galleryPhotoPageEl.parentNode.insertBefore(back, galleryPhotoPageEl);
+  })();
   if (galleryPhotoPageEl && window.SUPABASE_URL && window.SUPABASE_ANON_KEY) {
     var galleryPathParts = window.location.pathname.split('/').filter(Boolean);
     var idFromUrl = galleryPathParts[galleryPathParts.length - 1];

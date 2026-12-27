@@ -1955,7 +1955,7 @@ function galleryPinHtml(photo, onProduct) {
       `<span class="gallery-pin-title" role="heading" aria-level="2">${keepAppleNames(escapeHtml(displayName))}</span>` +
       (meta ? `<span class="gallery-pin-meta">${meta}</span>` : '') +
       (photo.story ? `<span class="gallery-pin-story">${escapeHtml(storyPreview(photo.story))}</span>` : '') +
-      '<span class="gallery-pin-go">View album &rarr;</span>' +
+      `<span class="gallery-pin-go">View ${images.length > 1 ? 'photos' : 'photo'} &rarr;</span>` +
     '</span>' +
     `<span class="gallery-pin-photos gallery-pin-photos--${Math.min(images.length, 4)}">` +
       images.slice(0, 4).map((url, n) => `<span class="gallery-pin-photo">${photoImgHtml(url, ` alt="${n === 0 ? escapeHtml(displayName) : ''}"${onProduct ? ' loading="lazy"' : n === 0 ? ' fetchpriority="high"' : ''}`)}</span>`).join('') +
@@ -4210,7 +4210,7 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
   // answer under it and the question headings (SeoKit, shared with
   // productBodyHtmlJS() in public/app.js, which must pass the same facts).
   const body = `
-<article class="product-page">
+<article class="product-page" data-name="${escapeHtml(product.name)}">
   ${breadcrumbsHtml([
     { label: 'Home', href: '/' },
     { label: product.category || 'Products', href: `/categories/${slugify(product.category || 'other')}/` },
@@ -4247,7 +4247,7 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
 
   ${product.rumor_note ? `<div class="callout"><div class="callout-head"><h2 class="callout-label tone-h">${twoTone('Notes')}</h2>${releaseHistorySection ? jumpPillHtml('#release-history') : ''}</div><div class="callout-body${notesLong ? ' callout-body--cols' : ''}">${sanitizeRichText(product.rumor_note, siteUrl)}</div></div>` : ''}
 
-  ${album ? `<div class="product-album">${galleryPinHtml(album, true)}</div>` : ''}
+  ${album ? `<div class="product-album" id="photo-album">${galleryPinHtml(album, true)}</div>` : ''}
 
   ${seo.qaHtml}
 
