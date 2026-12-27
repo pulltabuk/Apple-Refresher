@@ -1461,6 +1461,16 @@
 
     // Other tabs (Facts) hand a fact over to post: switch here and fill it in.
     window.AdminX = {
+      // From Results: an idea to write about, ready in Create a post.
+      idea(topic) {
+        const tabBtn = document.querySelector('.admin-tab-btn[data-tab="x"]');
+        if (tabBtn) tabBtn.click();
+        showXView('compose', true);
+        $x('x-topic').value = topic;
+        paintBegin();
+        window.scrollTo({ top: 0 });
+        $x('x-topic').focus();
+      },
       use(idea) {
         const tabBtn = document.querySelector('.admin-tab-btn[data-tab="x"]');
         if (tabBtn) tabBtn.click();
@@ -3785,6 +3795,17 @@
     }
   }
 
+  // The Results tab (public/results.js): the login it asks with, and what
+  // its buttons open here.
+  function openResults() {
+    if (!window.ResultsPage) return;
+    window.ResultsPage.open(document.getElementById('results-root'), {
+      token: async () => { const { data } = await client.auth.getSession(); return data && data.session ? data.session.access_token : ''; },
+      editProduct(slug) { document.querySelector('.admin-tab-btn[data-tab="products"]').click(); editProduct(slug); },
+      writePost(topic) { window.AdminX.idea(topic); },
+    });
+  }
+
   document.querySelectorAll('.admin-tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.admin-tab-btn').forEach((b) => b.classList.remove('active'));
@@ -3819,6 +3840,7 @@
       document.getElementById('tab-earnings').style.display = tab === 'earnings' ? 'block' : 'none';
       document.getElementById('tab-facts').style.display = tab === 'facts' ? 'block' : 'none';
       document.getElementById('tab-x').style.display = tab === 'x' ? 'block' : 'none';
+      document.getElementById('tab-results').style.display = tab === 'results' ? 'block' : 'none';
       document.getElementById('tab-pagetext').style.display = tab === 'pagetext' ? 'block' : 'none';
       document.getElementById('tab-about').style.display = tab === 'about' ? 'block' : 'none';
       document.getElementById('tab-banner').style.display = tab === 'banner' ? 'block' : 'none';
@@ -3834,6 +3856,7 @@
       }
       if (tab === 'earnings') loadEarningsAdmin();
       if (tab === 'x' && xDraftsLoader) xDraftsLoader();
+      if (tab === 'results') openResults();
       if (tab === 'facts') loadFactRotation();
       if (tab === 'facts' && !factsLoaded) {
         factsLoaded = true;

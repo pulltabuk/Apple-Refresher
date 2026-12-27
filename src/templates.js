@@ -5241,6 +5241,9 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
     </div>
   </div>
 
+  <!-- The week on Google and what was added: drawn by public/results.js. -->
+  <div id="tab-results" class="admin-tab-panel" style="display:none;"><div id="results-root" class="rs"></div></div>
+
   <div id="tab-facts" class="admin-tab-panel" style="display:none;">
     <h3 class="admin-form-section">On the homepage</h3>
     <p class="admin-hint">The homepage &ldquo;Did you know?&rdquo; changes every morning, taking turns through every product&rsquo;s own fact, the statistics below and your published facts (skipping the products in the big featured tile). Here&rsquo;s today&rsquo;s and the next few, if nothing changes. Post to X opens it in the X posts tab, ready to send.</p>
@@ -5379,6 +5382,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
       `<script src="${assetUrl('banner-lines.js')}" defer></script>`,
       `<script src="${assetUrl('film-kit.js')}" defer></script>`,
       `<script src="${assetUrl('words-kit.js')}" defer></script>`,
+      `<script src="${assetUrl('results.js')}" defer></script>`,
       `<script src="${assetUrl('admin.js')}" defer></script>`,
     ],
   });
@@ -5393,7 +5397,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
 // both: phoneMenuHtml puts any it has no place for under "More".
 const ADMIN_TABS = [
   ['products', 'Products'], ['families', 'Families'], ['gallery', 'Gallery'], ['event', 'Apple Event'], ['earnings', 'Earnings'],
-  ['facts', 'Facts'], ['banner', 'Banner'], ['x', 'X posts'], ['pagetext', 'Page text'], ['about', 'About page'],
+  ['facts', 'Facts'], ['banner', 'Banner'], ['x', 'X posts'], ['results', 'Results'], ['pagetext', 'Page text'], ['about', 'About page'],
 ];
 
 const PHONE_ICONS = {
@@ -5410,6 +5414,7 @@ const PHONE_ICONS = {
   pagetext: '<path d="M5 6V4.5h14V6M12 4.5v15M9 19.5h6"/>',
   about: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.8v.2"/>',
   x: '<path d="M4 4l16 16M20 4L4 20"/>',
+  results: '<path d="M4 17l5-5 4 3.500 7-8"/><path d="M15.500 7.500H20V12"/>',
   more: '<path d="M5 12h.01M12 12h.01M19 12h.01"/>',
 };
 const phoneIcon = (name) => `<span class="up-home-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${PHONE_ICONS[name] || PHONE_ICONS.more}</svg></span>`;
@@ -5439,11 +5444,12 @@ function phoneMenuHtml() {
       { tab: 'about', icon: 'about', title: 'About page' },
     ]],
   ];
-  const placed = ['x'].concat(...groups.map(([, tiles]) => tiles.map((t) => t.tab || t.covers)));
+  const placed = ['x', 'results'].concat(...groups.map(([, tiles]) => tiles.map((t) => t.tab || t.covers)));
   const rest = ADMIN_TABS.filter(([id]) => !placed.includes(id));
   if (rest.length) groups.push(['More', rest.map(([tab, title]) => ({ tab, title, icon: tab }))]);
   const tile = (t) => `<button type="button" class="up-home-tile"${t.id ? ` id="${t.id}"` : ''}${t.tab ? ` data-panel="${t.tab}" data-title="${escapeHtml(t.title)}"` : ''}>${phoneIcon(t.icon)}<span class="up-home-title">${escapeHtml(t.title)}</span></button>`;
   return `<button type="button" class="up-home-x" id="up-go-x">${phoneIcon('x')}<span class="up-home-x-text"><span class="up-home-title">X posts</span><span class="up-home-desc">Write one, review drafts, see what&rsquo;s scheduled</span></span></button>
+    <button type="button" class="up-home-x" data-panel="results" data-title="Results">${phoneIcon('results')}<span class="up-home-x-text"><span class="up-home-title">Results</span><span class="up-home-desc">Your week on Google, and what to do next</span></span></button>
     ${groups.map(([name, tiles]) => `<h2 class="up-home-group">${name}</h2>
     <div class="up-home-grid">${tiles.map(tile).join('')}</div>`).join('\n    ')}
     <div class="up-home-site">

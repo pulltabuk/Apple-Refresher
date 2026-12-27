@@ -34,6 +34,7 @@
 
 const crypto = require('crypto');
 const { ownerCheck } = require('../lib/owner');
+const { seal, unseal } = require('../lib/vault')('x-ask-secret');
 const FactsKit = require('../../public/facts-kit.js');
 
 const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
@@ -78,24 +79,7 @@ async function rest(path, opts) {
 }
 const returning = { Prefer: 'return=representation' };
 
-// --- The token, encrypted at rest. The key comes from the service role
-// key, which only Netlify holds, so the row alone is no use to anyone.
-const secretKey = () => crypto.createHash('sha256').update('x-ask-secret:' + SERVICE_KEY).digest();
-function seal(obj) {
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv('aes-256-gcm', secretKey(), iv);
-  const body = Buffer.concat([cipher.update(JSON.stringify(obj), 'utf8'), cipher.final()]);
-  return 'v1:' + Buffer.concat([iv, cipher.getAuthTag(), body]).toString('base64');
-}
-function unseal(value) {
-  try {
-    if (!/^v1:/.test(String(value || ''))) return null;
-    const raw = Buffer.from(String(value).slice(3), 'base64');
-    const decipher = crypto.createDecipheriv('aes-256-gcm', secretKey(), raw.subarray(0, 12));
-    decipher.setAuthTag(raw.subarray(12, 28));
-    return JSON.parse(Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString('utf8'));
-  } catch (e) { return null; }
-}
+// --- The token, encrypted at rest (netlify/lib/vault.js).
 // { token, routine } from Netlify's settings if set there, else as saved
 // from the admin. null when Claude isn't connected.
 async function connection() {
