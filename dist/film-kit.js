@@ -305,18 +305,21 @@
       const first = edge + (band - 2 - words.lines.length * line) / 2 + words.size * 0.87;
       words.lines.forEach((l, i) => ctx.fillText(l, W / 2, first + i * line));
     }
-    // Whose it is, on a cream tab in the bottom corner.
-    ctx.font = '700 6.6px ' + FONT;
+    // Whose it is, always: the logo and the address, on a cream tab in
+    // the bottom left corner.
+    ctx.font = '700 8px ' + FONT;
     const name = 'applesunset.com';
-    const wide = 58;
+    const mark = 19;
+    const wide = 6 + mark + 5 + ctx.measureText(name).width + 7;
     ctx.fillStyle = CREAM;
     ctx.beginPath();
-    roundRect(ctx, W - edge - wide, H - edge - 12, wide + 6, 18, 5);
+    roundRect(ctx, -8, H - edge - 14, wide + 8 + edge, 26, 6);
     ctx.fill();
+    window.FactsKit.drawMark(ctx, edge + 2, H - edge - 9.6, mark, NAVY);
     ctx.fillStyle = NAVY;
-    ctx.textAlign = 'center';
+    ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillText(name, W - edge - wide / 2 + 1, H - edge - 2.6);
+    ctx.fillText(name, edge + 2 + mark + 5, H - edge - 2.2);
     ctx.restore();
   }
 
@@ -439,7 +442,7 @@
     '- Attributes on shapes: the geometry ones (x y width height rx ry cx cy r points d), transform (translate, rotate and scale only), opacity, and fill as a six-digit hex colour. Every shape needs a fill.\n' +
     '- No stroke, style, class, gradients, text, letters, numbers or images. Draw a line as a thin filled shape.\n' +
     '- Start with a full background: <rect width="320" height="180" .../>. Cover the canvas all the way to every edge.\n' +
-    '- Keep the main subject large, between x=30 and x=290 and between y=35 and y=165. The top 35 units may be trimmed to make room for a title, so put only sky or wall there. A small label covers the bottom right corner (x over 250, y over 160).\n' +
+    '- Keep the main subject large, between x=30 and x=290 and between y=35 and y=165. The top 35 units may be trimmed to make room for a title, so put only sky or wall there. A small label covers the bottom left corner (x under 105, y over 158): put nothing that matters there.\n' +
     '- Strong contrast between the subject and what is behind it. It must be recognisable when shown only 300 pixels wide.\n' +
     '- At most one decimal place in any number.';
   const STILL_BRIEF = 'You draw poster pictures for the X account of a website about Apple products and their history.\n\n' + STYLE + '\n\n' +

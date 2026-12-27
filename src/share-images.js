@@ -83,12 +83,10 @@ function cardSvg({ name, headline, sub }) {
   const afterName = nameY + (nameLines.length - 1) * (nameSize + 10);
   const headlineSize = headline.length > 12 ? 78 : 104;
   // The site's evening sky: deep blue down to a horizon, the logo's
-  // striped sun half set on it, and the ground carrying the address.
+  // sun half set on it, and the ground carrying the address.
   const line = 512;
   const sunX = 1010;
   const R = 116;
-  const bands = [[0, 0.54], [0.58, 0.71], [0.77, 0.87], [0.95, 1]]
-    .map(([from, to]) => `<rect x="${sunX - R}" y="${(line - R + R * from).toFixed(1)}" width="${R * 2}" height="${(R * (to - from)).toFixed(1)}"/>`).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}">
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
@@ -105,11 +103,11 @@ function cardSvg({ name, headline, sub }) {
       <stop offset="0%" stop-color="#ffd166" stop-opacity="0.55"/>
       <stop offset="100%" stop-color="#ffd166" stop-opacity="0"/>
     </radialGradient>
-    <clipPath id="bands">${bands}</clipPath>
+    <clipPath id="above"><rect width="${WIDTH}" height="${line}"/></clipPath>
   </defs>
   <rect width="${WIDTH}" height="${line}" fill="url(#sky)"/>
   <rect width="${WIDTH}" height="${line}" fill="url(#glow)"/>
-  <circle cx="${sunX}" cy="${line}" r="${R}" fill="url(#sun)" clip-path="url(#bands)"/>
+  <circle cx="${sunX}" cy="${line}" r="${R}" fill="url(#sun)" clip-path="url(#above)"/>
   <rect y="${line}" width="${WIDTH}" height="${HEIGHT - line}" fill="#0b2138"/>
   <g stroke="#f29a3b" stroke-width="7" stroke-linecap="round">
     <line x1="${sunX - 105}" x2="${sunX + 105}" y1="${line + 26}" y2="${line + 26}"/>
@@ -119,7 +117,8 @@ function cardSvg({ name, headline, sub }) {
   ${nameLines.map((text, i) => `<text x="80" y="${nameY - 60 + i * (nameSize + 10)}" font-family="${FONT_STACK}" font-size="${nameSize}" font-weight="bold" fill="#ffffff">${escapeXml(text)}</text>`).join('\n  ')}
   <text x="80" y="${afterName + 70}" font-family="${FONT_STACK}" font-size="${headlineSize}" font-weight="bold" fill="#ffd166">${escapeXml(headline)}</text>
   <text x="80" y="${afterName + 130}" font-family="${FONT_STACK}" font-size="38" fill="#ffffff">${escapeXml(sub)}</text>
-  <text x="80" y="${line + 71}" font-family="${FONT_STACK}" font-size="30" font-weight="bold" fill="#ffffff" opacity="0.88">applesunset.com</text>
+  <g transform="translate(80 ${line + 42}) scale(1.42)"><path d="M8 15.5a15 15 0 0 1 30 0z" fill="#f5b942"/><path d="M2 21h42" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g>
+  <text x="160" y="${line + 71}" font-family="${FONT_STACK}" font-size="30" font-weight="bold" fill="#ffffff" opacity="0.88">applesunset.com</text>
 </svg>`;
 }
 

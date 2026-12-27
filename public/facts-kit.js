@@ -211,17 +211,37 @@
 
   const FONT = '-apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif';
 
-  let logoPromise = null;
-  function loadLogo() {
-    if (!logoPromise) {
-      logoPromise = new Promise((resolve) => {
-        const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = () => resolve(null); // the card still works without it
-        img.src = '/logo.png';
-      });
-    }
-    return logoPromise;
+  // The site's logo: a plain half sun on its horizon (as in the header,
+  // LOGO_MARK in templates.js). x, y is its top left corner; it is half
+  // as tall as it is wide. line: the horizon's colour, white on a dark
+  // card and navy on a light one. sun: one colour, where its own yellow
+  // would not show.
+  function drawMark(ctx, x, y, w, line, sun) {
+    const k = w / 46;
+    ctx.save();
+    ctx.shadowColor = 'transparent';
+    ctx.translate(x, y);
+    ctx.scale(k, k);
+    const g = ctx.createLinearGradient(0, 0.5, 0, 15.5);
+    g.addColorStop(0, '#ffd166');
+    g.addColorStop(1, '#f29a3b');
+    ctx.fillStyle = sun || g;
+    ctx.beginPath();
+    ctx.arc(23, 15.5, 15, Math.PI, Math.PI * 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = line || '#fff';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(2, 21);
+    ctx.lineTo(44, 21);
+    ctx.stroke();
+    ctx.restore();
+  }
+  // At the foot of a card, level with the address beside it.
+  function footMark(ctx, style, x, middle, w, onGround) {
+    drawMark(ctx, x, middle - w / 4 - 1, w, onGround ? '#fff' : style.text, style.id === 'sunshine' ? style.text : '');
   }
 
   function roundedRect(ctx, x, y, w, h, r) {
@@ -1671,7 +1691,7 @@
   // site's answer tiles) and 'tile' (a large icon beside the words).
   //   sunset:    a deep blue evening, the sun half set. Facts, anything else.
   //   sunshine:  the sun's own yellow with navy words. Facts, taking turns.
-  //   deep:      deep blue, the logo's striped sun behind the words. Facts too.
+  //   deep:      deep blue, the logo's sun behind the words. Facts too.
   //   night:     navy, a crescent moon and stars. "On this day": history.
   //   ember:     the sun far along its dotted arc. "Still waiting".
   //   dawn:      a pale morning sky, the sun coming up. "Coming soon".
@@ -1719,16 +1739,15 @@
   // The sky cards' horizon, and the dark ground under it that carries the
   // logo and address.
   const SKY_LINE = 556;
-  // The striped sun from the logo. With `line`, only what is above that
-  // height shows: a sun that is setting (or rising) behind the horizon.
+  // The logo's sun, whole. With `line`, only what is above that height
+  // shows: a sun that is setting (or rising) behind the horizon.
   // flat: one colour instead of the sun's own, for a faint one behind words.
-  const SUN_BANDS = [[0, 0.54], [0.58, 0.71], [0.77, 0.87], [0.95, 1]];
   function drawSun(ctx, cx, cy, R, line, flat) {
     const top = cy - R;
     const bottom = line === undefined || line === null ? cy + R : Math.min(cy + R, line);
     ctx.save();
     ctx.beginPath();
-    SUN_BANDS.forEach(([a, b]) => ctx.rect(cx - R, top + (bottom - top) * a, R * 2, (bottom - top) * (b - a)));
+    ctx.rect(cx - R, top, R * 2, bottom - top);
     ctx.clip();
     const g = ctx.createLinearGradient(0, top, 0, bottom);
     [[0, '#ffd166'], [0.5, '#f29a3b'], [1, '#e8752c']].forEach(([stop, colour]) => g.addColorStop(stop, colour));
@@ -1877,7 +1896,6 @@
     const ctx = canvas.getContext('2d');
     const style = cardStyle(label, fields);
     const dark = !!style.shadow;
-    const logo = await loadLogo();
     const src = fields.photoKey ? cardPhotos[fields.photoKey] : '';
     const photo = src ? await loadImage(src, false) : null;
     const headline = stripCardMarks(String(fields.line || '').trim());
@@ -1977,7 +1995,7 @@
     ctx.fillStyle = dark ? style.soft : 'rgba(15, 44, 72, 0.85)';
     ctx.font = '500 24px ' + FONT;
     const address = 'applesunset.com';
-    const ax = logo ? tx + LOGO + 16 : tx;
+    const ax = tx + LOGO + 16;
     ctx.fillText(address, ax, ly + LOGO / 2 + 8);
     const used = ax + ctx.measureText(address).width - tx;
     if (source) {
@@ -1986,20 +2004,7 @@
       ctx.fillText(source, tx + tw, ly + LOGO / 2 + 8, Math.max(80, tw - used - 28));
       ctx.textAlign = 'left';
     }
-    if (logo) {
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
-      ctx.shadowBlur = 14;
-      ctx.shadowOffsetY = 4;
-      roundedRect(ctx, tx, ly, LOGO, LOGO, 14);
-      ctx.fillStyle = '#000';
-      ctx.fill();
-      ctx.shadowColor = 'transparent';
-      ctx.save();
-      roundedRect(ctx, tx, ly, LOGO, LOGO, 14);
-      ctx.clip();
-      ctx.drawImage(logo, tx, ly, LOGO, LOGO);
-      ctx.restore();
-    }
+    footMark(ctx, style, tx, ly + LOGO / 2, LOGO);
     canvas.lineCut = lineCut;
     return canvas;
   }
@@ -2053,7 +2058,6 @@
     ctx.imageSmoothingQuality = 'high';
     const style = cardStyle(label, fields);
     const dark = !!style.shadow;
-    const logo = await loadLogo();
     const photos = (await Promise.all((fields.photoKeys || []).slice(0, 4).map((k) => (cardPhotos[k] ? loadImage(cardPhotos[k], false) : null)))).filter(Boolean);
 
     const bg = ctx.createLinearGradient(0, 0, W, H);
@@ -2166,14 +2170,8 @@
     ctx.shadowColor = 'transparent';
     ctx.fillStyle = dark ? style.soft : 'rgba(15, 44, 72, 0.85)';
     ctx.font = '500 24px ' + FONT;
-    ctx.fillText('applesunset.com', logo ? PAD + LOGO + 16 : PAD, ly + LOGO / 2 + 8);
-    if (logo) {
-      ctx.save();
-      roundedRect(ctx, PAD, ly, LOGO, LOGO, 14);
-      ctx.clip();
-      ctx.drawImage(logo, PAD, ly, LOGO, LOGO);
-      ctx.restore();
-    }
+    ctx.fillText('applesunset.com', PAD + LOGO + 16, ly + LOGO / 2 + 8);
+    footMark(ctx, style, PAD, ly + LOGO / 2, LOGO);
     canvas.lineCut = lineCut;
     return canvas;
   }
@@ -2221,7 +2219,6 @@
     }
     fitText.cut = false;
     let lineCut = false;
-    const logo = await loadLogo();
     const W = 1200;
     const H = 675;
     const PAD = 80;
@@ -2289,12 +2286,8 @@
       const dw = ratio >= 1 ? inner : Math.round(inner * ratio);
       const dh = ratio >= 1 ? Math.round(inner / ratio) : inner;
       ctx.drawImage(art, tx + (TILE - dw) / 2, ty + (TILE - dh) / 2, dw, dh);
-    } else if (logo) {
-      ctx.save();
-      roundedRect(ctx, tx, ty, TILE, TILE, ROUND);
-      ctx.clip();
-      ctx.drawImage(logo, tx, ty, TILE, TILE);
-      ctx.restore();
+    } else {
+      drawMark(ctx, tx + TILE * 0.05, ty + TILE * 0.27, TILE * 0.9, style.text, style.id === 'sunshine' ? style.text : '');
     }
 
     // Beside it: the name, one big figure, and what the figure means.
@@ -2380,22 +2373,9 @@
     const ly = LOGO_Y;
     ctx.fillStyle = style.soft;
     ctx.font = '500 26px ' + FONT;
-    ctx.fillText('applesunset.com', logo ? lx + size2 + 20 : PAD, ly + size2 / 2 + 9);
+    ctx.fillText('applesunset.com', lx + size2 + 18, ly + size2 / 2 + 9);
 
-    if (logo) {
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
-      ctx.shadowBlur = 16;
-      ctx.shadowOffsetY = 4;
-      roundedRect(ctx, lx, ly, size2, size2, 16);
-      ctx.fillStyle = '#000';
-      ctx.fill();
-      ctx.shadowColor = 'transparent';
-      ctx.save();
-      roundedRect(ctx, lx, ly, size2, size2, 16);
-      ctx.clip();
-      ctx.drawImage(logo, lx, ly, size2, size2);
-      ctx.restore();
-    }
+    footMark(ctx, style, lx, ly + size2 / 2, size2, sky);
     ctx.shadowColor = 'transparent';
     canvas.lineCut = lineCut;
     canvas.tight = y > TEXT_BOTTOM + 2;
@@ -2421,10 +2401,6 @@
       }, 'image/png');
     });
   }
-
-  // Start fetching the logo straight away so the first card is quick
-  // (in a browser only: the build also uses this file).
-  if (typeof Image !== 'undefined') loadLogo();
 
   function generateFactCandidates(products) {
     const cachedProducts = products || [];
@@ -3238,10 +3214,10 @@
     // A card for another site's article forwards there, so the article is
     // part of its address too.
     const away = outsideLink ? '\nlink:' + outsideLink : '';
-    // "card5": the blue suite, icons without a box. Each style has an address of its own, so X
+    // "card6": the blue suite, icons without a box, the plain sun as the logo. Each style has an address of its own, so X
     // shows the new look and never a card kept from the old one.
     const style = cardStyle(label, fields).id;
-    return factKey('card5:' + style + '\n' + String(label || '') + '\n' + String(text || '').trim() + own + away);
+    return factKey('card6:' + style + '\n' + String(label || '') + '\n' + String(text || '').trim() + own + away);
   }
 
   // outsideLink: an article on another site the card should open. It is
@@ -4944,7 +4920,7 @@
     factPostFor,
     leadEmoji,
     xWithoutLead,
-    CARD_STYLES,
+    drawMark, CARD_STYLES,
     cardStyleFor,
     cardStyle,
     X_ACCOUNTS,

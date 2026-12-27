@@ -1446,6 +1446,10 @@ function siteNavHtml(path) {
     </nav>`;
 }
 
+// The logo: a plain half sun on its horizon. The same shape is drawn on
+// the cards (drawMark in facts-kit.js) and kept as public/logo.svg.
+const LOGO_MARK = '<svg class="site-logo-mark" viewBox="0 0 46 23" aria-hidden="true" focusable="false"><defs><linearGradient id="site-sun" x2="0" y2="1"><stop stop-color="#ffd166"/><stop offset="1" stop-color="#f29a3b"/></linearGradient></defs><path d="M8 15.5a15 15 0 0 1 30 0z" fill="url(#site-sun)"/><path d="M2 21h42" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>';
+
 function shell({ title, description, siteUrl, path, bodyHtml, supabaseUrl, supabaseAnonKey, noindex, scripts, ogImage, ogType, extraJsonLd }) {
   const bodyClass = path === '/admin/' ? ' class="is-admin"' : '';
   const scriptTags = (scripts || DEFAULT_SCRIPTS).join('\n');
@@ -1491,7 +1495,7 @@ ${noindex ? '<meta name="robots" content="noindex">' : '<meta name="robots" cont
 ${extraJsonLd ? `<script type="application/ld+json">${JSON.stringify(extraJsonLd).replace(/</g, "\\u003c")}</script>` : ''}
 <link rel="stylesheet" href="/styles.css">
 <link rel="alternate" type="application/rss+xml" title="Apple Sunset — Recent Refreshes &amp; Discontinuations" href="/feed.xml">
-<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="icon" type="image/png" href="/favicon.png?v=2">
 <meta name="generated" content="${BUILT_AT}">
 <noscript><style>.site-search{display:inline-flex!important;position:static!important;transform:none!important}.search-toggle,.site-search-close{display:none!important}.nav-group:focus-within .nav-panel{opacity:1;visibility:visible;transform:none}</style></noscript>
 </head>
@@ -1499,7 +1503,7 @@ ${extraJsonLd ? `<script type="application/ld+json">${JSON.stringify(extraJsonLd
 <header class="site-header-bg">
   <div class="site-header">
     <a class="site-title" href="/">
-      <img src="/logo.png" alt="Apple Sunset" class="site-logo-img" width="300" height="300">
+      ${LOGO_MARK}<span class="site-logo-name">Apple Sunset</span>
     </a>
     <button type="button" class="search-toggle" id="search-toggle" aria-expanded="false" aria-controls="site-search" aria-label="Search the site" title="Search the site"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg></button>
     <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Menu">
@@ -5111,6 +5115,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
         <div class="x-post-pic">
           <div class="x-pic-stage" id="x-pic-stage">
             <img id="x-card" class="x-card" alt="The picture on this post" hidden>
+            <div id="x-art" class="x-art" role="img" aria-label="The picture on this post, with your words" hidden></div>
             <canvas id="x-made" class="x-made" width="960" height="540" role="img" aria-label="The picture Claude made" hidden></canvas>
             <div id="x-photo-preview" class="x-photo-preview" hidden></div>
             <p class="x-pic-empty" id="x-pic-empty"></p>
@@ -5122,6 +5127,13 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
             <button type="button" class="x-pic-choice" data-pic="photos">My photos</button>
             <button type="button" class="x-pic-choice" data-pic="none">None</button>
           </div>
+
+          <details class="x-card-edit" id="x-art-edit" hidden>
+            <summary>Change the words</summary>
+            <div class="x-art-lines" id="x-art-lines"></div>
+            <p class="x-make-note" id="x-art-note" aria-live="polite" hidden></p>
+          </details>
+          <p class="admin-hint x-art-none" id="x-art-none" hidden>The words on this one are part of the picture. Choose Card to write your own.</p>
 
           <div class="x-make" id="x-make" hidden>
             <textarea id="x-make-words" rows="2" maxlength="400" placeholder="e.g. an iMac G3 on a beach at sunrise. Leave it empty and Claude picks something for your post." aria-label="Describe the picture or video"></textarea>
@@ -5369,6 +5381,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
       `<script src="${assetUrl('facts-kit.js')}" defer></script>`,
       `<script src="${assetUrl('banner-lines.js')}" defer></script>`,
       `<script src="${assetUrl('film-kit.js')}" defer></script>`,
+      `<script src="${assetUrl('words-kit.js')}" defer></script>`,
       `<script src="${assetUrl('admin.js')}" defer></script>`,
     ],
   });
@@ -5458,8 +5471,8 @@ function uploadPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
 <meta name="apple-mobile-web-app-title" content="Apple Sunset">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="/upload.webmanifest">
-<link rel="apple-touch-icon" href="/logo.png">
-<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="icon" type="image/png" href="/favicon.png?v=2">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 ${supabaseUrl ? `<link rel="preconnect" href="${escapeHtml(supabaseUrl)}" crossorigin>` : ''}
 <link rel="stylesheet" href="${assetUrl('upload.css')}">
@@ -5468,7 +5481,7 @@ ${supabaseUrl ? `<link rel="preconnect" href="${escapeHtml(supabaseUrl)}" crosso
 <main class="up">
   <header class="up-header">
     <button type="button" id="up-home-btn" class="up-home-btn" hidden>&lsaquo; Menu</button>
-    <img src="/logo.png" alt="" class="up-logo" id="up-logo" width="44" height="44">
+    <img src="/icon.png" alt="" class="up-logo" id="up-logo" width="44" height="44">
     <h1 id="up-heading">Add to gallery</h1>
     <button type="button" id="up-panel-publish" class="up-header-btn" hidden>Publish</button>
   </header>
