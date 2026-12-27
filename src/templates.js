@@ -5116,9 +5116,13 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
           </div>
           <div class="x-photos" id="x-photos">
             <div class="x-photos-row">
-              <button type="button" class="admin-btn admin-btn--small" id="x-photos-btn">Use my own photos instead</button>
-              <span class="admin-hint" id="x-photos-hint">Up to 4. They go out in place of the card.</span>
+              <button type="button" class="admin-btn admin-btn--small" id="x-photos-btn">Add photos to the card</button>
+              <span class="admin-hint" id="x-photos-hint">Up to 4 of your own, laid out for you.</span>
               <input type="file" id="x-photos-input" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif" multiple hidden>
+            </div>
+            <div class="x-pic-choices" id="x-photos-how" role="group" aria-label="How the photos go out" hidden>
+              <button type="button" class="x-pic-choice" data-how="card">On the card</button>
+              <button type="button" class="x-pic-choice" data-how="alone">On their own, no card</button>
             </div>
             <ul class="x-photos-list" id="x-photos-list" hidden></ul>
             <p class="form-error" id="x-photos-error"></p>

@@ -2004,9 +2004,184 @@
     return canvas;
   }
 
+  // --- The photo card: one to four of the writer's own photos in white
+  // frames on the right, the words beside them. { layout: 'photos',
+  // photoKeys (see setCardPhoto), headline, line, title, source }.
+  // How the photos sit: every way of putting them in rows, or in columns,
+  // each photo keeping its own shape, and the one that shows them largest
+  // (the smallest counting double, so none ends up a stamp). Only a very
+  // tall or very wide one is trimmed. shapes: width / height of each.
+  // Returns { w, h, places: [{ x, y, w, h }] } to fit boxW by boxH.
+  function photoLayout(shapes, boxW, boxH, gap) {
+    const splits = (n) => (n === 0 ? [[]] : Array.from({ length: n }, (_, i) => i + 1).reduce((all, k) => all.concat(splits(n - k).map((rest) => [k].concat(rest))), []));
+    let best = null;
+    [false, true].forEach((columns) => {
+      // Columns are rows laid on their side.
+      const a = shapes.map((v) => (columns ? 1 / v : v));
+      const W = columns ? boxH : boxW;
+      const H = columns ? boxW : boxH;
+      splits(a.length).forEach((split) => {
+        let at = 0;
+        const rows = split.map((k) => { const row = a.slice(at, at + k); at += k; return row; });
+        const sum = (row) => row.reduce((t, v) => t + v, 0);
+        const slope = rows.reduce((t, row) => t + 1 / sum(row), 0);
+        const less = rows.reduce((t, row) => t + gap * (row.length - 1) / sum(row), 0) - gap * (rows.length - 1);
+        const w = Math.min(W, (H + less) / slope);
+        const places = [];
+        let y = 0;
+        rows.forEach((row) => {
+          const h = (w - gap * (row.length - 1)) / sum(row);
+          let x = 0;
+          row.forEach((v) => { places.push(columns ? { x: y, y: x, w: h, h: v * h } : { x, y, w: v * h, h }); x += v * h + gap; });
+          y += h + gap;
+        });
+        const areas = places.map((p) => p.w * p.h);
+        if (areas.some((v) => !(v > 0))) return;
+        const score = areas.reduce((t, v) => t + v, 0) + Math.min(...areas) * areas.length;
+        if (!best || score > best.score) best = { score, w: columns ? y - gap : w, h: columns ? w : y - gap, places };
+      });
+    });
+    return best;
+  }
+  async function drawPhotosCanvas(label, fields) {
+    const W = 1200;
+    const H = 675;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    const style = cardStyle(label, fields);
+    const dark = !!style.shadow;
+    const logo = await loadLogo();
+    const photos = (await Promise.all((fields.photoKeys || []).slice(0, 4).map((k) => (cardPhotos[k] ? loadImage(cardPhotos[k], false) : null)))).filter(Boolean);
+
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    style.bg.forEach(([stop, colour]) => bg.addColorStop(stop, colour));
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    if (style.motif === 'grid' || style.motif === 'beams') drawCardMotif(ctx, style, W, H);
+
+    // The photos, as large as they go on the right of the card, with the
+    // sun's light behind them.
+    const PAD = 64;
+    const EDGE = 44;
+    const FRAME = 9;
+    const shapes = photos.map((p) => Math.min(1.9, Math.max(0.6, (p.naturalWidth || 1) / (p.naturalHeight || 1))));
+    const group = photos.length ? photoLayout(shapes, 620, H - EDGE * 2, 16) : { w: 0, h: 0, places: [] };
+    const gx = W - EDGE - group.w;
+    const gy = (H - group.h) / 2;
+    if (photos.length && dark) drawGlow(ctx, gx + group.w / 2, H / 2, 520, '255, 236, 196', 0.3);
+    photos.forEach((photo, i) => {
+      const p = group.places[i];
+      const x = gx + p.x;
+      const y = gy + p.y;
+      ctx.save();
+      ctx.shadowColor = 'rgba(4, 14, 26, 0.45)';
+      ctx.shadowBlur = 26;
+      ctx.shadowOffsetY = 10;
+      roundedRect(ctx, x, y, p.w, p.h, 20);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.restore();
+      ctx.save();
+      const w = p.w - FRAME * 2;
+      const h = p.h - FRAME * 2;
+      roundedRect(ctx, x + FRAME, y + FRAME, w, h, 12);
+      ctx.clip();
+      const iw = photo.naturalWidth || 1;
+      const ih = photo.naturalHeight || 1;
+      const scale = Math.max(w / iw, h / ih);
+      ctx.drawImage(photo, (iw - w / scale) / 2, (ih - h / scale) / 2, w / scale, h / scale, x + FRAME, y + FRAME, w, h);
+      ctx.restore();
+    });
+
+    // The words: heading at the top, logo and address at the foot, and
+    // the rest in the middle of the room between them.
+    const tw = (photos.length ? gx - 44 : W - PAD) - PAD;
+    ctx.textBaseline = 'alphabetic';
+    drawCardPill(ctx, style, label || 'Did you know?', PAD, 56, tw);
+    const LOGO = 60;
+    const ly = H - 48 - LOGO;
+    const top = 126;
+    const bottom = ly - 22;
+    const title = String(fields.title || '').trim();
+    const big = cardHeadline(fields.headline);
+    const line = String(fields.line || '').trim();
+    const source = String(fields.source || '').trim();
+    // "608 pages": the number as large as it goes, what it counts under
+    // it. (A date, "28 October 2024", stays together.)
+    const parts = /^([$\u00a3\u20ac]?\d[\d,.]*(?:%|x|th|st|nd|rd)?)\s+(.+)$/i.exec(big);
+    const split = parts && !/^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i.test(parts[2]) ? parts : null;
+    const words = (c, from) => {
+      let y = from;
+      let cut = false;
+      const end = source ? bottom - 46 : bottom;
+      // The room the line needs under the headline, at a size that reads.
+      const lineRoom = (() => {
+        if (!line) return 0;
+        c.font = '700 30px ' + FONT;
+        return 20 + Math.min(5, wrapLines(c, stripCardMarks(line), tw).length) * 38;
+      })();
+      const put = (text, weight, size, min, lines, limit, keep, leading) => {
+        fitText.cut = false;
+        y = fitText(c, text, PAD, y, tw, weight, size, min, lines, limit, keep, leading);
+        cut = cut || fitText.cut;
+      };
+      if (title) { c.fillStyle = style.text; put(title, '800', 40, 28, 2, end); y += 6; }
+      if (big) {
+        c.fillStyle = split ? style.text : style.accent;
+        const limit = Math.max(y + 90, end - lineRoom);
+        if (split) {
+          const unitLines = split[2].length > 16 ? 2 : 1;
+          put(split[1], '800', 168, 64, 1, Math.max(y + 84, limit - 66 * unitLines));
+          y -= 14;
+          c.fillStyle = style.accent;
+          put(split[2], '800', 68, 32, unitLines, limit, 0, 1.08);
+        } else put(big, '800', /\s/.test(big) ? 66 : 130, 36, 4, limit, 0, 1.08);
+      }
+      if (line) {
+        c.fillStyle = style.text;
+        y += big ? 16 : 0;
+        fitText.cut = false;
+        const size = big ? 36 : 52;
+        const rest = [size, 22, big ? 6 : 8, end, 0, 1.24];
+        y = hasCardMarks(line) ? fitRichText(c, line, PAD, y, tw, ...rest) : fitText(c, line, PAD, y, tw, '700', ...rest);
+        cut = cut || fitText.cut;
+      }
+      if (source) { y += 10; c.fillStyle = dark ? style.soft : 'rgba(15, 44, 72, 0.85)'; put(source, '600', 23, 18, 1, bottom); }
+      return { y, cut };
+    };
+    const probe = document.createElement('canvas').getContext('2d');
+    const down = Math.max(0, Math.round((bottom - words(probe, top).y) / 2));
+    ctx.shadowColor = style.shadow || 'transparent';
+    ctx.shadowBlur = style.shadow ? 12 : 0;
+    ctx.shadowOffsetY = style.shadow ? 2 : 0;
+    // (Drawn lower, it keeps the sizes it had: there is the same room.)
+    ctx.save();
+    ctx.translate(0, down);
+    const lineCut = words(ctx, top).cut;
+    ctx.restore();
+
+    ctx.shadowColor = 'transparent';
+    ctx.fillStyle = dark ? style.soft : 'rgba(15, 44, 72, 0.85)';
+    ctx.font = '500 24px ' + FONT;
+    ctx.fillText('applesunset.com', logo ? PAD + LOGO + 16 : PAD, ly + LOGO / 2 + 8);
+    if (logo) {
+      ctx.save();
+      roundedRect(ctx, PAD, ly, LOGO, LOGO, 14);
+      ctx.clip();
+      ctx.drawImage(logo, PAD, ly, LOGO, LOGO);
+      ctx.restore();
+    }
+    canvas.lineCut = lineCut;
+    return canvas;
+  }
+
   async function drawFactCanvas(factText, label, fields) {
     await ensureCardProducts();
     if (fields && fields.layout === 'news') return drawNewsCanvas(label, fields);
+    if (fields && fields.layout === 'photos') return drawPhotosCanvas(label, fields);
     // A sky card has less room for words. One with more than it can hold
     // is drawn as a tile card instead, on the light or dark style nearest.
     const wanted = cardStyle(label, fields);
@@ -3058,7 +3233,8 @@
     const own = fields ? '\n' + cardHeadline(fields.headline) + '\n' + String(fields.line || '').trim() +
       (fields.title !== undefined || fields.icon ? '\n' + String(fields.title || '').trim() + '\n' + String(fields.icon || 'auto').trim() : '') +
       (String(fields.source || '').trim() ? '\nsource:' + String(fields.source).trim() : '') +
-      (fields.layout ? '\nlayout:' + fields.layout + '\nphoto:' + String(fields.photoKey || '') + '\nstat:' + String(fields.headline || '').trim() : '') : '';
+      (fields.layout ? '\nlayout:' + fields.layout + '\nphoto:' + String(fields.photoKey || '') + '\nstat:' + String(fields.headline || '').trim() : '') +
+      (fields.photoKeys ? '\nphotos:' + fields.photoKeys.join(',') : '') : '';
     // A card for another site's article forwards there, so the article is
     // part of its address too.
     const away = outsideLink ? '\nlink:' + outsideLink : '';
