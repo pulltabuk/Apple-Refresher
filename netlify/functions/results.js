@@ -9,6 +9,9 @@
 //   { action: "proof" }                       the DNS record that lets it in
 //   { action: "prove" }                       the record is there: ask Google
 //   { action: "disconnect" }                  forget it
+// The Monday email's scheduled task, with its own key in an x-results-token
+// header (only the key's SHA-256 is kept here), and nothing else:
+//   { action: "email" }                       last week as a ready message
 //
 // Google's figures come from Search Console, read afresh each time (it
 // keeps 16 months, so nothing is stored here). They are read as a Google
@@ -26,6 +29,7 @@
 const crypto = require('crypto');
 const dns = require('dns').promises;
 const { ownerCheck } = require('../lib/owner');
+const { weeklyEmail } = require('../lib/results-email');
 const { seal, unseal } = require('../lib/vault')('results-secret');
 
 const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
@@ -39,6 +43,7 @@ const SCOPE = 'https://www.googleapis.com/auth/webmasters.readonly';
 // Only for proving the domain (prove below).
 const PROOF_SCOPE = 'https://www.googleapis.com/auth/siteverification.verify_only https://www.googleapis.com/auth/webmasters';
 const WEEKS = 13;
+const EMAIL_TOKEN_SHA256 = '3ff225e24c6e93f202d0aec5b14e61742da3a630aa025934ee8ea7251b65bc06';
 
 const reply = (statusCode, body) => ({ statusCode, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, body: JSON.stringify(body) });
 const oneLine = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -276,19 +281,34 @@ function shape({ week, days, queries, queriesBefore, pages, pagesBefore, month, 
   };
 }
 
-async function googleReport(k, week, products) {
+// The week's finished days, and the same days a week earlier.
+function finishedDays(days, week) {
+  const incomplete = days.metadata && (days.metadata.firstIncompleteDate || days.metadata.first_incomplete_date);
+  const to = incomplete && incomplete <= addDays(week, 6) ? addDays(incomplete, -1) : addDays(week, 6);
+  if (to < week) return null;
+  const sum = (from, end) => (days.rows || []).filter((r) => r.keys[0] >= from && r.keys[0] <= end).reduce((t, r) => ({ clicks: t.clicks + (r.clicks || 0), shown: t.shown + (r.impressions || 0) }), { clicks: 0, shown: 0 });
+  return { to, now: sum(week, to), was: sum(addDays(week, -7), addDays(to, -7)) };
+}
+
+// finishedOnly (the email): leaves out days Google is still counting, on
+// both sides, so a Monday doesn't always look like a fall.
+async function googleReport(k, week, products, finishedOnly) {
   const token = await accessToken(k);
   const site = pickSite((await google(token, '')).siteEntry);
   if (!site) throw googleError('The key works. One step left: step 3.', 'user');
   const ask = (startDate, endDate, dimensions, rowLimit) => google(token, '/' + encodeURIComponent(site) + '/searchAnalytics/query', { startDate, endDate, dimensions, rowLimit, type: 'web', dataState: 'all' });
-  const end = addDays(week, 6); const before = addDays(week, -7); const beforeEnd = addDays(week, -1);
+  const askDays = ask(addDays(week, -7 * (WEEKS - 1)), addDays(week, 6), ['date'], 1000);
+  const total = finishedOnly ? finishedDays(await askDays, week) : null;
+  if (finishedOnly && !total) throw googleError('Google hasn\u2019t finished counting any of that week yet.');
+  const end = total ? total.to : addDays(week, 6); const before = addDays(week, -7); const beforeEnd = addDays(end, -7);
   const [days, queries, queriesBefore, pages, pagesBefore, month] = await Promise.all([
-    ask(addDays(week, -7 * (WEEKS - 1)), end, ['date'], 1000),
+    askDays,
     ask(week, end, ['query'], 5000), ask(before, beforeEnd, ['query'], 5000),
     ask(week, end, ['page'], 5000), ask(before, beforeEnd, ['page'], 5000),
     ask(addDays(week, -21), end, ['query', 'page'], 10000),
   ]);
-  return shape({ week, days, queries, queriesBefore, pages, pagesBefore, month, products });
+  // With only finished days in the lists, nothing in them is still settling.
+  return Object.assign(shape({ week, days: total ? { rows: days.rows } : days, queries, queriesBefore, pages, pagesBefore, month, products }), { total });
 }
 
 // --- What went on the site that week. ---------------------------------------
@@ -313,17 +333,18 @@ async function added(week, now) {
 
 // --- Requests. --------------------------------------------------------------
 
-async function report(body) {
+async function report(body, forEmail) {
   const now = new Date();
   const week = weekAsked(body.week, now);
   const [k, add, products] = await Promise.all([savedKey(), added(week, now), rest('products?select=slug,name,category&limit=2000')]);
   const out = { ok: true, week, end: addDays(week, 6), last: lastWeek(now), added: add, connected: !!k, email: k ? k.email : '', google: null, problem: null };
-  if (!k) return reply(200, out);
-  try { out.google = await googleReport(k, week, products); } catch (err) {
+  const answer = () => reply(200, forEmail ? Object.assign({ ok: true }, weeklyEmail(out)) : out);
+  if (!k) return answer();
+  try { out.google = await googleReport(k, week, products, forEmail); } catch (err) {
     if (!err.google) console.error('results: Google part failed:', err);
     out.problem = { code: err.google || 'error', text: err.google ? err.message : 'Couldn\u2019t reach Google just now. Try again in a minute.' };
   }
-  return reply(200, out);
+  return answer();
 }
 
 async function connect(body) {
@@ -381,15 +402,24 @@ async function prove() {
   return reply(200, { ok: true });
 }
 
+// Is this the Monday email's task, by its key?
+function emailTask(event) {
+  const given = String((event.headers || {})['x-results-token'] || '');
+  if (!given) return false;
+  return crypto.timingSafeEqual(crypto.createHash('sha256').update(given).digest(), Buffer.from(EMAIL_TOKEN_SHA256, 'hex'));
+}
+
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') return reply(405, { ok: false, error: 'POST only.' });
   if (!SUPABASE_URL || !SERVICE_KEY) return reply(500, { ok: false, error: 'Not configured.' });
-  const denied = await ownerCheck(event);
+  const forEmail = emailTask(event);
+  const denied = forEmail ? null : await ownerCheck(event);
   if (denied) return reply(denied.statusCode, { ok: false, error: denied.error });
   let body;
   try { body = JSON.parse(String(event.isBase64Encoded ? Buffer.from(event.body || '', 'base64').toString('utf8') : event.body || '')); } catch (e) { body = null; }
   if (!body || typeof body !== 'object') return reply(400, { ok: false, error: 'The body must be JSON.' });
   try {
+    if (forEmail) return body.action === 'email' ? await report({}, true) : reply(403, { ok: false, error: 'This key only reads the weekly email.' });
     if (body.action === 'report') return await report(body);
     if (body.action === 'connect') return await connect(body);
     if (body.action === 'proof') return await proof();
