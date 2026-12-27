@@ -1,6 +1,1 @@
-<svg width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <rect width="48" height="48" rx="12" fill="#5F5E5A"/>
-  <circle cx="24" cy="24" r="13" stroke="#ffffff" stroke-width="2"/>
-  <path d="M24 24V16" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
-  <path d="M24 24H30" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#1f5c8f"/><stop offset="1" stop-color="#0f2c48"/></linearGradient><linearGradient id="sun" x2="0" y2="1"><stop stop-color="#ffd166"/><stop offset="1" stop-color="#f29a3b"/></linearGradient></defs><rect width="512" height="512" fill="url(#sky)"/><g transform="translate(49 146) scale(9)"><path d="M8 15.5a15 15 0 0 1 30 0z" fill="url(#sun)"/><path d="M2 21h42" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g></svg>

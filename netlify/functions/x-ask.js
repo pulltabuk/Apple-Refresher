@@ -27,7 +27,8 @@
 //      { request, start: true }            -> the idea, and recent posts
 //      { request, progress: "..." }        a line shown to the owner
 //      { request, post: { kind, text, sources, confidence, card } } -> { id }
-//      { request, picture: { draft, image } }   a PNG, base64
+//      { request, picture: { draft, image, art } }   a PNG, base64, and
+//          the SVG it was made from, so the owner can change its words
 //      { request, done: true, note } or { request, failed: "why" }
 //    Nothing is ever posted from here: the owner sends each draft.
 
@@ -235,6 +236,19 @@ function forgetPicture(url) {
   return fetch(SUPABASE_URL + '/storage/v1/object/' + BUCKET + '/x-cards/' + m[1] + '.png', { method: 'DELETE', headers: { apikey: SERVICE_KEY, Authorization: 'Bearer ' + SERVICE_KEY } }).catch(() => {});
 }
 
+// The drawing a picture was made from, kept with the draft so the owner
+// can change its words (public/words-kit.js, which rebuilds it from a list
+// of plain shapes before using it). Returns { art } or { error }.
+const MAX_ART = 80000;
+function drawingOf(raw) {
+  const art = String(raw || '').replace(/^\s*<\?xml[^>]*\?>/i, '').replace(/<!--[\s\S]*?-->/g, '').trim();
+  if (!/^<svg[\s>][\s\S]*<\/svg>$/i.test(art)) return { error: 'art must be one whole <svg> element.' };
+  if (art.length > MAX_ART) return { error: 'art is over ' + MAX_ART + ' characters. Use fewer shapes.' };
+  if (/<(?:script|foreignObject|image|style|iframe|a)\b|\son\w+\s*=|&lt;script/i.test(art)) return { error: 'art may hold shapes and <text> only: no style, image, script or foreignObject elements.' };
+  if (!/<text[\s>]/i.test(art)) return { error: 'art has no <text>: its words must be real text, not shapes.' };
+  return { art };
+}
+
 const sameText = (a, b) => String(a).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() === String(b).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 async function savePost(request, post) {
@@ -303,9 +317,14 @@ async function addPicture(request, picture) {
   card.image = pic.url;
   card.image_alt = oneLine(picture.alt, 200) || card.image_alt || '';
   delete card.image_pending;
+  delete card.art;
+  delete card.words;
+  const drawing = picture.art ? drawingOf(picture.art) : {};
+  if (drawing.art) card.art = drawing.art;
   await rest('x_drafts?id=eq.' + picture.draft, { method: 'PATCH', body: { card } });
   if (old && old !== pic.url) await forgetPicture(old);
-  return reply(200, { ok: true, url: pic.url });
+  // The picture counts even when its drawing can't be used.
+  return reply(200, Object.assign({ ok: true, url: pic.url }, drawing.error ? { art_error: drawing.error } : {}));
 }
 
 // The run is finished (or gave up): no draft of it is left waiting for a
@@ -366,4 +385,4 @@ exports.handler = async (event) => {
 };
 
 // For the tests.
-exports._test = { seal, unseal, pngSize, cleanText, fireError };
+exports._test = { seal, unseal, pngSize, cleanText, fireError, drawingOf };

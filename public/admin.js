@@ -679,6 +679,7 @@
         // Claude's picture can arrive after its words.
         if (composerItem === item && item.post.claudePic() !== claudePic) {
           claudePic = item.post.claudePic();
+          if (art && !art.words) closeArt();
           setPic(!picPicked && claudePic ? 'claude' : picMode === 'claude' && !claudePic ? 'card' : picMode);
         }
       };
@@ -1168,7 +1169,8 @@
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
       const src = picMode === 'claude' ? claudePic : wantsCard() ? cardUrl : '';
-      $x('x-card').hidden = !src;
+      paintArt();
+      $x('x-card').hidden = !src || (!$x('x-art').hidden && !!art.kit);
       if (src && $x('x-card').getAttribute('src') !== src) $x('x-card').src = src;
       $x('x-made').hidden = !(picMode === 'made' && made);
       const alone = picMode === 'photos' && xPhotos.length > 0 && !photoCard();
@@ -1203,6 +1205,108 @@
       if (kind === 'photos' && !xPhotos.length) $x('x-photos-input').click();
       if (kind === 'made' && !made) $x('x-make-words').focus();
     });
+
+    // --- The words on Claude's picture. It comes with the drawing it was
+    // made from (card.art), which words-kit.js shows here with the words
+    // as they are typed. Leaving a box saves the new picture, so it is
+    // the draft's own wherever it is sent from.
+    let art = null; // { item, kit, words, dirty, saving }
+    const artOf = (item) => (item ? item.post.draft().art : '');
+    function closeArt() {
+      art = null;
+      $x('x-art-edit').open = false;
+      $x('x-art').hidden = true;
+      $x('x-art').innerHTML = '';
+      $x('x-art-lines').innerHTML = '';
+      artNote('');
+    }
+    function artNote(text, bad) {
+      $x('x-art-note').hidden = !text;
+      $x('x-art-note').textContent = text;
+      $x('x-art-note').classList.toggle('is-bad', !!bad);
+    }
+    function paintArt() {
+      const on = picMode === 'claude' && !!claudePic;
+      const can = on && !!artOf(composerItem);
+      $x('x-art-edit').hidden = !can;
+      $x('x-art-none').hidden = !on || can;
+      $x('x-art').hidden = !(can && art && ($x('x-art-edit').open || art.dirty));
+    }
+    async function openArt() {
+      const item = composerItem;
+      if (!item || (art && art.item === item)) { paintPic(); return; }
+      const mine = { item, kit: null, words: null, dirty: false, saving: null };
+      art = mine;
+      artNote('Opening the picture\u2026');
+      try {
+        // It has to be showing to be measured.
+        $x('x-art').hidden = false;
+        const kit = await window.WordsKit.open(artOf(item), $x('x-art'));
+        if (art !== mine) return;
+        if (!kit) throw new Error('this picture has no words that can be changed');
+        // What was changed before, on top of what Claude wrote.
+        const before = item.post.draft().words || [];
+        const now = kit.lines.map((l, i) => (typeof before[i] === 'string' ? before[i] : l));
+        now.forEach((w, i) => { if (w !== kit.lines[i]) kit.set(i, w); });
+        mine.kit = kit;
+        mine.words = now;
+        artNote('');
+        now.forEach((w, i) => {
+          const t = document.createElement('textarea');
+          t.value = w;
+          t.maxLength = 200;
+          t.rows = Math.max(1, w.split('\n').length);
+          t.setAttribute('aria-label', 'Words ' + (i + 1) + ' on the picture');
+          t.addEventListener('input', () => {
+            t.rows = Math.max(1, t.value.split('\n').length);
+            mine.words[i] = t.value;
+            mine.dirty = true;
+            kit.set(i, t.value);
+            artNote('');
+          });
+          t.addEventListener('change', () => { saveArt(mine).catch(() => {}); });
+          $x('x-art-lines').appendChild(t);
+        });
+      } catch (err) {
+        if (art !== mine) return;
+        art = null;
+        artNote('That didn\u2019t open: ' + err.message + '.', true);
+      }
+      paintPic();
+    }
+    $x('x-art-edit').addEventListener('toggle', () => { if ($x('x-art-edit').open) openArt(); else paintPic(); });
+    // The picture with its new words, saved as the draft's own. One at a
+    // time, and always the latest words.
+    function saveArt(which) {
+      const a = which || art;
+      if (!a || (!a.dirty && !a.saving)) return Promise.resolve();
+      a.saving = (a.saving || Promise.resolve()).catch(() => {}).then(async () => {
+        if (!a.dirty) return;
+        a.dirty = false;
+        const words = a.words.slice();
+        try {
+          const file = await window.WordsKit.toPng(a.kit.svg(), 4 / 3);
+          const path = 'x-made/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.png';
+          const { error } = await client.storage.from('product-images').upload(path, file, { contentType: 'image/png' });
+          if (error) throw new Error(error.message || 'storage error');
+          const url = client.storage.from('product-images').getPublicUrl(path).data.publicUrl;
+          await a.item.post.saveWords(words, url);
+          // (The same draft may also be in Review drafts, as another copy.)
+          document.querySelectorAll('[data-draft-id="' + a.item.post.draft().id + '"]').forEach((el) => { if (el !== a.item && el.post) el.post.tookWords(words, url); });
+          if (composerItem === a.item) { claudePic = url; artNote(''); paintPic(); }
+        } catch (err) {
+          a.dirty = true;
+          // (A moment later: it may be the press on a send button that
+          // left the box, and the note would move the button from under it.)
+          setTimeout(() => { if (art === a && a.dirty && !a.saving) artNote('The new words didn\u2019t save: ' + err.message + '. Change them again to retry.', true); }, 400);
+          throw new Error('the picture\u2019s new words didn\u2019t save (' + err.message + ')');
+        }
+      });
+      const mine = a.saving;
+      const over = () => { if (a.saving === mine) a.saving = null; };
+      mine.then(over, over);
+      return mine;
+    }
 
     // --- "Describe one": Claude draws a poster picture, or a ten-second
     // moving one, from a few words (netlify/functions/x-draw.mjs). What
@@ -1302,7 +1406,12 @@
     }
     $x('x-make-still').addEventListener('click', () => makeOne(false));
     $x('x-make-film').addEventListener('click', () => makeOne(true));
-    $x('x-make-title').addEventListener('input', () => { if (made) made.title = $x('x-make-title').value; });
+    $x('x-make-title').addEventListener('input', () => {
+      if (!made) return;
+      made.title = $x('x-make-title').value;
+      // (A moving one picks it up by itself.)
+      if (!made.moving) window.FilmKit.play($x('x-made'), made.film, made.title);
+    });
     $x('x-make-title').addEventListener('change', () => { keepMade(); paintBefore(); });
     // The PNG or MP4 of it, made once for each title.
     async function madeFile(onProgress) {
@@ -1796,7 +1905,7 @@
           $x('x-ask-results').appendChild(postTile(item));
           fresh = true;
         } else if (askItems[d.id].item) {
-          if (card.image) askItems[d.id].item.setPicture(card.image, card.image_alt);
+          if (card.image) askItems[d.id].item.setPicture(card.image, card.image_alt, card.art);
           if (!card.image_pending) askItems[d.id].item.pictureDone();
         }
       });
@@ -1956,6 +2065,7 @@
       composerItem = null;
       composerSources = [];
       claudePic = '';
+      closeArt();
       picPicked = false;
       if (picMode === 'claude') picMode = 'card';
       paintTiles();
@@ -2035,7 +2145,7 @@
         try {
           if (wantsCard()) file = await window.FactsKit.factImageFile($x('x-text').value.trim(), $x('x-card-label').value.trim() || 'Did you know?', cardFields());
           else if (picMode === 'made' && made) file = await madeFile();
-          else if (picMode === 'claude' && claudePic) file = new File([await (await fetch(claudePic)).blob()], 'apple-sunset-post.png', { type: 'image/png' });
+          else if (picMode === 'claude' && claudePic && await saveArt().then(() => true)) file = new File([await (await fetch(claudePic)).blob()], 'apple-sunset-post.png', { type: 'image/png' });
         } catch (err) { file = null; }
         const files = picMode === 'photos' && !photoCard() ? xPhotos.map((p) => p.file) : file ? [file] : [];
         const withFiles = files.length && navigator.canShare && navigator.canShare({ files });
@@ -2207,6 +2317,7 @@
         paintPic();
         return;
       }
+      if (picMode === 'claude') { try { await saveArt(); } catch (err) { return; } }
       const cardUrl = $x('x-card').getAttribute('src');
       if (!cardUrl) return;
       // (Claude's picture is kept elsewhere, and only a copy can be saved.)
@@ -2528,7 +2639,7 @@
     }
     // The picture showing, saved where Buffer can fetch it.
     async function pictureForBuffer(say) {
-      if (picMode === 'claude' && claudePic) return { imageUrl: claudePic };
+      if (picMode === 'claude' && claudePic) { await saveArt(); return { imageUrl: claudePic }; }
       if (picMode === 'made' && made) {
         const url = await madeUrl((done) => say('Making the video\u2026 ' + Math.round(done * 100) + '%'));
         return made.moving ? { videoUrl: url } : { imageUrl: url };
@@ -3456,7 +3567,8 @@
       }
       picToggle.addEventListener('click', () => { usePicture = !usePicture; showPicture(); });
       // Claude's picture arrived (or was replaced) after the draft was drawn.
-      item.setPicture = (url, alt) => {
+      item.setPicture = (url, alt, drawing) => {
+        if (drawing) card.art = drawing;
         if (!/^https:\/\//.test(url || '') || url === picture) return;
         picture = url;
         card.image_alt = alt || card.image_alt || '';
@@ -3473,7 +3585,15 @@
         setText: (t) => { text.value = t; showCount(); drawTags(); },
         claudePic: () => picture,
         picture: () => (img.hidden ? '' : img.getAttribute('src') || ''),
-        draft: () => ({ id: d.id, text: text.value, label, fields, link, reply: !!draftReply(), sources: Array.isArray(d.sources) ? d.sources : [], picture, usePicture: showsPicture(), photos: own.show ? own.photos : [], show: own.show }),
+        // New words on Claude's picture (see saveArt): the picture with
+        // them on, and the words, to change again another day.
+        tookWords: (words, url) => { card.words = words; card.image = url; item.setPicture(url); },
+        saveWords: async (words, url) => {
+          item.post.tookWords(words, url);
+          const { error } = await client.from('x_drafts').update({ card: Object.assign({}, card) }).eq('id', d.id);
+          if (error) console.error('Could not keep the picture\u2019s new words:', error);
+        },
+        draft: () => ({ id: d.id, art: card.art || '', words: card.words || null, text: text.value, label, fields, link, reply: !!draftReply(), sources: Array.isArray(d.sources) ? d.sources : [], picture, usePicture: showsPicture(), photos: own.show ? own.photos : [], show: own.show }),
       };
 
       const busy = (on) => { [queueBtn, nowBtn, schedBtn, editBtn, rejectBtn].forEach((b) => { b.disabled = on; }); };

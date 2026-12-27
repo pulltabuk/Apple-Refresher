@@ -2841,7 +2841,7 @@
         '</div>' +
         '<div class="post-composer-angles" role="tablist"></div>' +
         '<div class="post-preview">' +
-          '<div class="post-preview-avatar"><img src="/logo.png" alt=""></div>' +
+          '<div class="post-preview-avatar"><img src="/icon.png" alt=""></div>' +
           '<div class="post-preview-main">' +
             '<p class="post-preview-who"><strong>Apple Sunset</strong> <span>@applesunset</span></p>' +
             '<textarea class="post-preview-text" rows="7" aria-label="Post text"></textarea>' +
