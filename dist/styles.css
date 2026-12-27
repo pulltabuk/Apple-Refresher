@@ -47,10 +47,10 @@ main { max-width: 1040px; margin: 0 auto; padding: 0 1.5rem 4rem; }
 a { color: inherit; text-decoration: none; }
 
 /* Header */
-/* One colour family: burnt orange fading to a deeper shade. It keeps the
-   left-to-right sunset feel of the five-colour gradient it replaced, and
-   white text measures 5:1 or better across it without a dark wash. */
-.site-header-bg { background: linear-gradient(100deg, #2a7fb8 0%, #1c6495 38%, #133f66 76%, #0e2740 100%); }
+/* One colour family, navy behind the logo easing to a lighter blue on the
+   right. White text measures 6:1 or better across it without a dark
+   wash. */
+.site-header-bg { background: linear-gradient(100deg, #0e2740 0%, #133f66 42%, #1c6495 100%); }
 .site-header {
   display: flex;
   flex-wrap: wrap;
