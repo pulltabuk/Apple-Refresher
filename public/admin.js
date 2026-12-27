@@ -526,8 +526,13 @@
     let ideas = [];
     let shown = 0;
     let cardUrl = null;
-    // The writer's own photos, in place of the card: { file, preview, url }.
+    // The writer's own photos, laid out on the card or going out in place
+    // of it: { file, preview, url, small, key } (see makePhoto).
     let xPhotos = [];
+    let photosOnCard = true;
+    // (A shared article's card has a photo place of its own.)
+    const photoCard = () => xPhotos.length > 0 && photosOnCard && !newsCard;
+    const withPhotos = (fields, photos) => Object.assign({}, fields, { layout: 'photos', photoKeys: photos.map((p) => p.key) });
     let cardTimer = null;
 
     // The card rides along as the link's preview (see xCardLink in
@@ -572,6 +577,7 @@
       $x('x-card-fields').classList.toggle('is-news', on);
       $x('x-card-news-hint').hidden = !on;
       paintCardPhoto();
+      renderPhotos();
     }
     // The photo row shows for every news card: with the article's photo
     // (or one put in by hand) and a tick box, or, with none, how to add
@@ -642,7 +648,7 @@
       icon: $x('x-card-emoji').value.trim() || $x('x-card-icon').value,
       source: $x('x-card-source').value,
       style: $x('x-card-style').value,
-    }, newsCard ? { layout: 'news', photoKey: cardPhoto && $x('x-card-photo-on').checked ? cardPhoto.key : '' } : {});
+    }, newsCard ? { layout: 'news', photoKey: cardPhoto && $x('x-card-photo-on').checked ? cardPhoto.key : '' } : photoCard() ? withPhotos({}, xPhotos) : {});
 
     // --- Tags: accounts a post could fairly credit ("... @MacRumors"),
     // offered as buttons. Nothing is tagged unless a button is pressed,
@@ -910,7 +916,8 @@
     const postText = () => $x('x-preview').value.trim();
 
     const cardSig = () => ($x('x-card-label').value.trim() || 'Did you know?') + '\n' + $x('x-text').value.trim() + '\n' + JSON.stringify(cardFields()) + '\n' + outsideLink();
-    const wantsCard = () => $x('x-card-on').checked && !!$x('x-text').value.trim() && !xPhotos.length;
+    const cardOn = () => (xPhotos.length ? photoCard() : $x('x-card-on').checked);
+    const wantsCard = () => cardOn() && !!$x('x-text').value.trim();
     const cardReady = () => !wantsCard() || (cardKey && cardFor === cardSig());
     // Whether the saved card's link opened properly when checked; if not,
     // the post carries the plain link.
@@ -1022,11 +1029,12 @@
       updateCount();
       // The card follows the text, redrawn a moment after typing stops.
       clearTimeout(cardTimer);
-      // Own photos take the card's place: no card is drawn or shown.
+      // Own photos sent by themselves take the card's place.
       const wantCard = wantsCard();
       $x('x-card').hidden = !wantCard;
       $x('x-card-btn').hidden = !wantCard;
-      $x('x-card-fields').hidden = !$x('x-card-on').checked || xPhotos.length > 0;
+      $x('x-card-fields').hidden = !cardOn();
+      $x('x-card-fields').classList.toggle('has-photos', photoCard());
       if (!wantCard) $x('x-card-note').hidden = true;
       if (wantCard) {
         cardTimer = setTimeout(async () => {
@@ -1149,7 +1157,11 @@
           const c = document.createElement('canvas');
           c.width = Math.max(1, Math.round(img.naturalWidth * scale));
           c.height = Math.max(1, Math.round(img.naturalHeight * scale));
-          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          const ctx = c.getContext('2d');
+          ctx.imageSmoothingQuality = 'high';
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, c.width, c.height);
+          ctx.drawImage(img, 0, 0, c.width, c.height);
           resolve({ src: c.toDataURL('image/jpeg', 0.88), width: c.width, height: c.height });
         };
         img.onerror = () => reject(new Error('the picture couldn\u2019t be opened'));
@@ -1841,15 +1853,16 @@
       link.click();
     });
 
-    // --- Own photos in place of the card: up to four (X's limit),
+    // --- Own photos: up to four, laid out on the card (drawPhotosCanvas
+    // in facts-kit.js), or by themselves in its place (four is X's limit),
     // attached to the post by the Buffer buttons. X's "Post to X" link
     // can't carry pictures, so there they are added by hand in X.
     const MAX_X_PHOTOS = 4;
     const PHOTO_MAX_BYTES = 4.5 * 1024 * 1024; // X takes pictures up to 5MB
     const PHOTO_MAX_SIDE = 4096;
-    // A photo as X will take it: as it is when it's a JPG, PNG, WebP or
-    // GIF of a sensible size; otherwise (too big, or an iPhone's HEIC)
-    // redrawn smaller as a JPG. Throws when it isn't a picture the
+    // A photo as X will take it: as it is when it's a PNG, WebP or GIF of
+    // a sensible size; otherwise (too big, an iPhone's HEIC, or any JPG,
+    // which can say where it was taken) redrawn as a plain JPG. Throws when it isn't a picture the
     // browser can read.
     async function readyPhoto(file) {
       const url = URL.createObjectURL(file);
@@ -1863,7 +1876,7 @@
         const w = img.naturalWidth;
         const h = img.naturalHeight;
         if (!w || !h) throw new Error('not a picture');
-        const plain = /^image\/(jpeg|png|webp|gif)$/.test(file.type);
+        const plain = /^image\/(png|webp|gif)$/.test(file.type);
         if (plain && file.size <= PHOTO_MAX_BYTES && Math.max(w, h) <= PHOTO_MAX_SIDE) return file;
         const scale = Math.min(1, 2400 / Math.max(w, h));
         const canvas = document.createElement('canvas');
@@ -1880,12 +1893,43 @@
         URL.revokeObjectURL(url);
       }
     }
-    function renderPhotos() {
-      const list = $x('x-photos-list');
-      const preview = $x('x-photo-preview');
+    // A picked file, ready to go out and with a copy for the card.
+    async function makePhoto(file) {
+      const ready = await readyPhoto(file);
+      const preview = URL.createObjectURL(ready);
+      return copyPhoto({ file: ready, small: (await smallerPhoto(preview)).src }, preview);
+    }
+    function copyPhoto(p, preview) {
+      const key = 'own:' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+      window.FactsKit.setCardPhoto(key, p.small);
+      return { file: p.file, small: p.small, url: p.url || null, preview: preview || URL.createObjectURL(p.file), key };
+    }
+    function forgetPhoto(p) {
+      URL.revokeObjectURL(p.preview);
+      window.FactsKit.setCardPhoto(p.key, null);
+    }
+    // Picked files added to a list of photos, as many as there is room
+    // for. Returns what went wrong, in words ('' when nothing did).
+    async function takePhotos(list, files) {
+      const problems = [];
+      const room = Math.max(0, MAX_X_PHOTOS - list.length);
+      if (files.length > room) {
+        const over = files.length - room;
+        problems.push('A post takes ' + MAX_X_PHOTOS + ' photos at most, so ' + (over === 1 ? 'the last one was' : 'the last ' + over + ' were') + ' left out.');
+      }
+      for (const file of files.slice(0, room)) {
+        try {
+          list.push(await makePhoto(file));
+        } catch (err) {
+          problems.push('\u201c' + file.name + '\u201d couldn\u2019t be read as a picture: use a JPG or PNG.');
+        }
+      }
+      return problems.join(' ');
+    }
+    // The small pictures with a Remove button each.
+    function photoThumbs(list, photos, onRemove) {
       list.innerHTML = '';
-      preview.innerHTML = '';
-      xPhotos.forEach((p, i) => {
+      photos.forEach((p, i) => {
         const li = document.createElement('li');
         li.className = 'x-photo';
         const img = document.createElement('img');
@@ -1896,33 +1940,56 @@
         remove.className = 'x-photo-remove';
         remove.textContent = 'Remove';
         remove.setAttribute('aria-label', 'Remove photo ' + (i + 1));
-        remove.addEventListener('click', () => {
-          URL.revokeObjectURL(p.preview);
-          xPhotos = xPhotos.filter((x) => x !== p);
-          $x('x-photos-error').textContent = '';
-          photosChanged();
-        });
+        remove.addEventListener('click', () => onRemove(p));
         li.appendChild(img);
         li.appendChild(remove);
         list.appendChild(li);
+      });
+      list.hidden = !photos.length;
+    }
+    // The photos by themselves, as X shows them.
+    function photoGrid(box, photos) {
+      box.innerHTML = '';
+      photos.forEach((p, i) => {
         const shown = document.createElement('img');
         shown.src = p.preview;
         shown.alt = 'Photo ' + (i + 1) + ' on the post';
-        preview.appendChild(shown);
+        box.appendChild(shown);
+      });
+      box.dataset.count = String(photos.length);
+      box.hidden = !photos.length;
+    }
+    const morePhotosText = (n, none) => (!n ? none : n < MAX_X_PHOTOS ? 'Add another photo' : 'All ' + MAX_X_PHOTOS + ' photos added');
+    function renderPhotos() {
+      photoThumbs($x('x-photos-list'), xPhotos, (p) => {
+        forgetPhoto(p);
+        xPhotos = xPhotos.filter((x) => x !== p);
+        $x('x-photos-error').textContent = '';
+        photosChanged();
       });
       const n = xPhotos.length;
-      list.hidden = !n;
-      preview.hidden = !n;
-      preview.dataset.count = String(n);
-      $x('x-photos-btn').textContent = !n ? 'Use my own photos instead' : n < MAX_X_PHOTOS ? 'Add another photo' : 'All ' + MAX_X_PHOTOS + ' photos added';
+      const alone = n > 0 && !photoCard();
+      photoGrid($x('x-photo-preview'), alone ? xPhotos : []);
+      $x('x-photos-btn').textContent = morePhotosText(n, newsCard ? 'Use my own photos instead' : 'Add photos to the card');
       $x('x-photos-btn').disabled = n >= MAX_X_PHOTOS;
-      $x('x-photos-hint').textContent = n
-        ? (n === 1 ? 'This goes' : 'These go') + ' out in place of the card. Remove ' + (n === 1 ? 'it' : 'them all') + ' to use the card again.'
-        : 'Up to ' + MAX_X_PHOTOS + '. They go out in place of the card.';
-      // The card's own switch means nothing while photos take its place.
+      $x('x-photos-hint').textContent = !n ? (newsCard ? 'Up to ' + MAX_X_PHOTOS + '. They go out in place of the card.' : 'Up to ' + MAX_X_PHOTOS + ' of your own, laid out for you.')
+        : alone ? (n === 1 ? 'This goes' : 'These go') + ' out in place of the card.' : '';
+      $x('x-photos-how').hidden = !n || newsCard;
+      $x('x-photos-how').querySelectorAll('[data-how]').forEach((b) => {
+        const on = (b.getAttribute('data-how') === 'card') === photosOnCard;
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      // The card's own switch means nothing while there are photos.
       $x('x-card-on').closest('.x-card-toggle').hidden = n > 0;
-      $x('x-photos-send-note').hidden = !n;
+      $x('x-photos-send-note').hidden = !alone;
     }
+    $x('x-photos-how').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-how]');
+      if (!b) return;
+      photosOnCard = b.getAttribute('data-how') === 'card';
+      photosChanged();
+    });
     function photosChanged() {
       renderPhotos();
       $x('x-buffer-note').hidden = true;
@@ -1931,7 +1998,7 @@
     // A new post starts without the last one's photos.
     function dropPhotos() {
       if (!xPhotos.length && !$x('x-photos-error').textContent) return;
-      xPhotos.forEach((p) => URL.revokeObjectURL(p.preview));
+      xPhotos.forEach(forgetPhoto);
       xPhotos = [];
       $x('x-photos-error').textContent = '';
       renderPhotos();
@@ -1939,24 +2006,12 @@
     async function addPhotos(files) {
       const picked = Array.from(files || []);
       if (!picked.length) return;
-      const problems = [];
-      const room = MAX_X_PHOTOS - xPhotos.length;
-      if (picked.length > room) {
-        const over = picked.length - room;
-        problems.push('A post takes ' + MAX_X_PHOTOS + ' photos at most, so ' + (over === 1 ? 'the last one was' : 'the last ' + over + ' were') + ' left out.');
-      }
+      // The first ones go on the card, unless the card was switched off.
+      if (!xPhotos.length) photosOnCard = $x('x-card-on').checked;
       const btn = $x('x-photos-btn');
       btn.disabled = true;
       btn.textContent = 'Adding\u2026';
-      for (const file of picked.slice(0, Math.max(0, room))) {
-        try {
-          const ready = await readyPhoto(file);
-          xPhotos.push({ file: ready, preview: URL.createObjectURL(ready), url: null });
-        } catch (err) {
-          problems.push('\u201c' + file.name + '\u201d couldn\u2019t be read as a picture: use a JPG or PNG.');
-        }
-      }
-      $x('x-photos-error').textContent = problems.join(' ');
+      $x('x-photos-error').textContent = await takePhotos(xPhotos, picked);
       photosChanged();
     }
     $x('x-photos-btn').addEventListener('click', () => $x('x-photos-input').click());
@@ -1968,9 +2023,9 @@
     });
     // The photos saved to storage, as public addresses for Buffer. Each
     // is uploaded once, however many times the post is sent.
-    async function photoUrls() {
+    async function photoUrls(photos) {
       const urls = [];
-      for (const p of xPhotos.slice()) {
+      for (const p of photos.slice()) {
         if (!p.url) {
           const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' }[p.file.type] || 'jpg';
           const path = 'x-photos/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
@@ -2112,8 +2167,8 @@
       note.textContent = 'Sending to Buffer\u2026';
       try {
         const label = $x('x-card-label').value.trim() || 'Did you know?';
-        // The writer's own photos when there are any, else the card.
-        const imageUrls = xPhotos.length ? await photoUrls() : [];
+        // The writer's own photos when they go by themselves, else the card.
+        const imageUrls = xPhotos.length && !photoCard() ? await photoUrls(xPhotos) : [];
         const imageUrl = !imageUrls.length && wantsCard() ? await cardImageUrl(body, label, cardFields()) : '';
         const sent = await sendToBuffer({ text, imageUrl, imageUrls, reply }, mode, dueAt);
         sentThisPost = true;
@@ -2771,6 +2826,10 @@
       return item;
     }
 
+    // Photos added to a draft, by its id, so they stay when the list is
+    // drawn again: { photos, show: 'card' (on the card), 'alone' (in its
+    // place) or '' (kept, but the draft's own picture goes out) }.
+    const draftPhotos = {};
     function draftItem(d) {
       const card = d.card || {};
       // The kind of post names the card's heading (and so its style)
@@ -2825,6 +2884,18 @@
       pic.appendChild(img);
       pic.appendChild(picNote);
       pic.appendChild(picToggle);
+      // The owner's own photos: on the card, or by themselves.
+      const own = draftPhotos[d.id] || (draftPhotos[d.id] = { photos: [], show: '' });
+      const grid = document.createElement('div');
+      grid.className = 'x-photo-preview x-draft-grid';
+      pic.insertBefore(grid, img);
+      const ownBox = document.createElement('div');
+      ownBox.className = 'x-photos x-draft-photos';
+      ownBox.innerHTML = '<div class="x-pic-choices" role="group" aria-label="The picture on this post"></div><ul class="x-photos-list"></ul>' +
+        '<div class="x-photos-row"><button type="button" class="admin-btn admin-btn--small x-draft-photos-btn"></button><span class="admin-hint"></span><input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif" multiple hidden></div><p class="form-error"></p>';
+      const [ownChoices, ownList, ownRow, ownError] = ownBox.children;
+      const [ownBtn, ownHint, ownInput] = ownRow.children;
+      pic.appendChild(ownBox);
       let picture = /^https:\/\//.test(card.image || '') ? card.image : '';
       let usePicture = !!picture;
       const main = document.createElement('div');
@@ -2923,10 +2994,67 @@
 
       // The picture as it will go out: Claude's, or the standard card
       // drawn here.
-      const drawCard = () => window.FactsKit.xCardPreview(draftWords, label, fields).then((p) => { if (!usePicture) { img.hidden = false; img.src = p.url; } }).catch(() => { if (!usePicture) img.hidden = true; });
+      const showsPicture = () => usePicture && !own.show;
+      const cardNow = () => (own.show === 'card' ? withPhotos(fields, own.photos) : fields);
+      let drawn = 0;
+      const drawCard = () => {
+        const mine = ++drawn;
+        const still = () => mine === drawn && !showsPicture() && own.show !== 'alone';
+        return window.FactsKit.xCardPreview(draftWords, label, cardNow()).then((p) => { if (still()) { img.hidden = false; img.src = p.url; } }).catch(() => { if (still()) img.hidden = true; });
+      };
+      // The photos, and a button for each picture this post could have.
+      function paintPhotos() {
+        const n = own.photos.length;
+        photoThumbs(ownList, own.photos, (p) => {
+          forgetPhoto(p);
+          own.photos = own.photos.filter((x) => x !== p);
+          if (!own.photos.length) own.show = '';
+          ownError.textContent = '';
+          showPicture();
+        });
+        photoGrid(grid, own.show === 'alone' ? own.photos : []);
+        ownBtn.textContent = morePhotosText(n, 'Add photos to the card');
+        ownBtn.disabled = n >= MAX_X_PHOTOS;
+        ownHint.textContent = n ? '' : 'Up to ' + MAX_X_PHOTOS + ' of your own.';
+        ownChoices.hidden = !n;
+        ownChoices.innerHTML = '';
+        const choice = (text, on, pick) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'x-pic-choice' + (on ? ' is-on' : '');
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+          b.textContent = text;
+          b.addEventListener('click', () => { pick(); showPicture(); });
+          ownChoices.appendChild(b);
+        };
+        if (!n) return;
+        choice('Photo card', own.show === 'card', () => { own.show = 'card'; });
+        choice('Photos only', own.show === 'alone', () => { own.show = 'alone'; });
+        if (picture) choice('Claude\u2019s picture', showsPicture(), () => { own.show = ''; usePicture = true; });
+        choice('Standard card', !own.show && !usePicture, () => { own.show = ''; usePicture = false; });
+      }
+      ownBtn.addEventListener('click', () => ownInput.click());
+      ownInput.addEventListener('change', async () => {
+        const files = Array.from(ownInput.files || []);
+        // Emptied, so picking the same photo again still counts as a change.
+        ownInput.value = '';
+        if (!files.length) return;
+        ownBtn.disabled = true;
+        ownBtn.textContent = 'Adding\u2026';
+        const first = !own.photos.length;
+        const problem = await takePhotos(own.photos, files);
+        if (first && own.photos.length) own.show = 'card';
+        ownError.textContent = problem;
+        showPicture();
+      });
       function showPicture() {
         img.onerror = null;
-        if (usePicture) {
+        paintPhotos();
+        if (own.show === 'alone') {
+          drawn++;
+          img.hidden = true;
+        } else if (showsPicture()) {
+          drawn++;
           // (If Claude's picture won't load, the standard card stands in.)
           img.onerror = () => { img.onerror = null; usePicture = false; showPicture(); };
           img.hidden = false;
@@ -2936,13 +3064,13 @@
           img.alt = 'The card for this post';
           drawCard();
         }
-        picToggle.hidden = !picture;
+        picToggle.hidden = !picture || own.photos.length > 0;
         picToggle.textContent = usePicture ? 'Use the standard card instead' : 'Use Claude\u2019s picture';
-        picNote.hidden = !(card.image_pending && !picture);
+        picNote.hidden = !(card.image_pending && !picture) || !!own.show;
         picNote.textContent = 'Claude is designing a picture for this one\u2026 The standard card is shown until it arrives.';
         // The composer makes standard cards only, so a draft going out
         // with Claude's picture is edited here, in its own box.
-        editBtn.hidden = usePicture;
+        editBtn.hidden = showsPicture();
       }
       picToggle.addEventListener('click', () => { usePicture = !usePicture; showPicture(); });
       // Claude's picture arrived (or was replaced) after the draft was drawn.
@@ -2966,8 +3094,9 @@
           const words = wordsOnly();
           if (!postBody) throw new Error('the post is empty');
           if (window.FactsKit.xPostLength(postBody) > 280) throw new Error('it is over X\u2019s 280 characters: shorten it a little');
-          const imageUrl = usePicture ? picture : await cardImageUrl(words, label, fields);
-          const sent = await sendToBuffer({ text: postBody, imageUrl, reply: draftReply() }, mode, dueAt);
+          const imageUrls = own.show === 'alone' ? await photoUrls(own.photos) : [];
+          const imageUrl = imageUrls.length ? '' : showsPicture() ? picture : await cardImageUrl(words, label, cardNow());
+          const sent = await sendToBuffer({ text: postBody, imageUrl, imageUrls, reply: draftReply() }, mode, dueAt);
           await markDraft(d.id, { status: mode === 'schedule' ? 'scheduled' : 'queued', buffer_post_id: sent.id || null, scheduled_for: sent.dueAt || dueAt || null, text: words });
           item.classList.add('is-done', 'is-sent');
           note.classList.add('x-sent-note');
@@ -3005,6 +3134,13 @@
         $x('x-card-style').value = fields.style || 'auto';
         cardFieldsOwn = true;
         $x('x-card-on').checked = true;
+        // And its photos (the composer's own from before don't join it).
+        dropPhotos();
+        if (own.show) {
+          xPhotos = own.photos.map((p) => copyPhoto(p));
+          photosOnCard = own.show === 'card';
+          renderPhotos();
+        }
         composerDraft = d.id;
         setEditing(true);
         refresh();

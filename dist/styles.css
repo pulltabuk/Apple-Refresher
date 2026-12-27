@@ -7508,3 +7508,17 @@ details.banner-slot.is-pinned { border-color: #e0a52e; }
   .admin-tab-panel > h2:first-child { margin-top: 0; }
 }
 #dashboard .admin-btn, .admin-tab-btn, .admin-back-link { font-family: inherit; }
+
+/* X posts: the owner's photos on the card, and which picture goes out. */
+.x-pic-choices { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+.x-pic-choices[hidden] { display: none; }
+.x-pic-choice { min-height: 36px; padding: 0 14px; border: 1px solid #a9bfcb; border-radius: 999px; background: #fff; color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.x-pic-choice:hover { border-color: var(--accent); }
+.x-pic-choice.is-on { border-color: #16446d; background: #16446d; color: #fff; }
+.x-draft-card[hidden] { display: none; }
+.x-draft-grid { margin: 0; }
+.x-draft-photos { display: flex; flex-direction: column; gap: 10px; }
+.x-draft-photos .x-photos-list, .x-draft-photos .x-pic-choices, .x-draft-photos .form-error { margin: 0; }
+.x-draft-photos .x-photos-list { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.x-draft-photos .x-photo-remove { padding: 5px 2px; font-size: 12px; }
+.x-card-fields.has-photos .x-icon-box { display: none; }
