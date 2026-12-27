@@ -1772,8 +1772,10 @@
     var latest = sortedDates[sortedDates.length - 1] || null;
 
     var productNameLower = product.name.trim().toLowerCase();
+    // The album about this product: its own banner, as in the build.
+    var album = window.SeoKit && window.SeoKit.albumFor ? window.SeoKit.albumFor(product, galleryPhotos, productsBySlug ? Object.keys(productsBySlug).map(function (k) { return productsBySlug[k]; }) : []) : null;
     var relatedPhotos = (galleryPhotos || []).filter(function (photo) {
-      return (photo.tags || []).some(function (tag) { return tag.trim().toLowerCase() === productNameLower; });
+      return photo !== album && (photo.tags || []).some(function (tag) { return tag.trim().toLowerCase() === productNameLower; });
     });
 
     // Must match productPage() in src/templates.js.
@@ -1910,6 +1912,7 @@
       // Under the top block, at the page's full width (as productPage() in
       // src/templates.js).
       (product.rumor_note ? '<div class="callout"><div class="callout-head"><h2 class="callout-label tone-h">' + twoToneJS('Notes') + '</h2>' + (releaseHistorySection ? '<a class="jump-pill" href="#release-history">Release history <span aria-hidden="true">&darr;</span></a>' : '') + '</div><div class="callout-body' + (String(product.rumor_note || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().length > 700 ? ' callout-body--cols' : '') + '">' + sanitizeRichTextJS(product.rumor_note) + '</div></div>' : '') +
+      (album ? '<div class="product-album">' + galleryPinHtmlJS(album, true) + '</div>' : '') +
       (seo ? seo.qaHtml : '') +
       '<div class="detail-cards">' + specs + '</div>' +
       // Must stay in step with productPage() in src/templates.js: more in
@@ -3854,7 +3857,7 @@
     for (var n = 0; n < (photos || []).length; n++) if (photos[n] && photos[n].pinned === true) return photos[n];
     return null;
   }
-  function galleryPinHtmlJS(photo) {
+  function galleryPinHtmlJS(photo, onProduct) {
     if (!photo) return '';
     var displayName = photo.caption || (photo.tags && photo.tags[0]) || 'Untitled photo';
     var images = galleryPhotoImagesJS(photo);
@@ -3868,7 +3871,7 @@
         '<span class="gallery-pin-go">View album \u2192</span>' +
       '</span>' +
       '<span class="gallery-pin-photos gallery-pin-photos--' + Math.min(images.length, 4) + '">' +
-        images.slice(0, 4).map(function (u, n) { return '<span class="gallery-pin-photo">' + photoImgHtmlJS(u, ' alt="' + (n === 0 ? escapeHtmlJS(displayName) : '') + '"' + (n === 0 ? ' fetchpriority="high"' : '')) + '</span>'; }).join('') +
+        images.slice(0, 4).map(function (u, n) { return '<span class="gallery-pin-photo">' + photoImgHtmlJS(u, ' alt="' + (n === 0 ? escapeHtmlJS(displayName) : '') + '"' + (onProduct ? ' loading="lazy"' : n === 0 ? ' fetchpriority="high"' : '')) + '</span>'; }).join('') +
       '</span>' +
     '</a>';
   }

@@ -297,7 +297,7 @@
       ? '<linearGradient id="' + id + '-sky" x1="0" y1="0" x2="1" y2="0">' + RELAY_STOPS.map((st) => '<stop offset="' + st[0] + '" stop-color="' + st[1] + '"/>').join('') + '</linearGradient>'
       : '<linearGradient id="' + id + '-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + c[0] + '"/><stop offset="0.55" stop-color="' + c[1] + '"/><stop offset="0.8" stop-color="' + c[2] + '"/></linearGradient>';
     return '<defs>' + grad +
-      '<linearGradient id="' + id + '-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd869"/><stop offset="0.55" stop-color="#f68b2c"/><stop offset="1" stop-color="#e14f3a"/></linearGradient>' +
+      '<linearGradient id="' + id + '-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd166"/><stop offset="0.5" stop-color="#f29a3b"/></linearGradient>' +
       '<radialGradient id="' + id + '-glow"><stop offset="0" stop-color="#ffe08a" stop-opacity="0.85"/><stop offset="0.45" stop-color="#ffc869" stop-opacity="0.3"/><stop offset="1" stop-color="#ffc869" stop-opacity="0"/></radialGradient>' +
       '<clipPath id="' + id + '-above"><rect x="0" y="0" width="' + SKY_W + '" height="' + HORIZON + '"/></clipPath></defs>';
   }
@@ -476,10 +476,10 @@
   // What stands in for a product's picture when there is no product to
   // show: nothing came before, nothing came after, or it isn't on record.
   const LINE_MARKS = {
-    first: '<svg viewBox="0 0 48 48" width="48" height="48" fill="none" focusable="false"><path d="M8 31h32" stroke="#14213d" stroke-width="2.4" stroke-linecap="round"/><path d="M14.500 31a9.500 9.500 0 0 1 19 0z" fill="#f68b2c"/><path d="M24 12v5M11.500 17.500l3.300 3.300M36.500 17.500l-3.300 3.300" stroke="#f68b2c" stroke-width="2.400" stroke-linecap="round"/><path d="M17 37h14" stroke="#f68b2c" stroke-width="2.4" stroke-linecap="round" opacity="0.5"/></svg>',
-    end: '<svg viewBox="0 0 48 48" width="48" height="48" fill="none" focusable="false"><path d="M15.500 28a8.500 8.500 0 0 1 17 0z" fill="#e14f3a"/><path d="M8 28h32" stroke="#14213d" stroke-width="2.4" stroke-linecap="round"/><path d="M15 34h18M19.500 39.500h9" stroke="#e14f3a" stroke-width="2.400" stroke-linecap="round" opacity="0.6"/><path d="M24 9v7m0 0-3.200-3.200M24 16l3.200-3.200" stroke="#6b6459" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    first: '<svg viewBox="0 0 48 48" width="48" height="48" fill="none" focusable="false"><defs><linearGradient id="lm-first" x2="0" y2="1"><stop stop-color="#ffd166"/><stop offset="1" stop-color="#f29a3b"/></linearGradient></defs><path d="M12.500 28a11.500 11.500 0 0 1 23 0z" fill="url(#lm-first)"/><path d="M8 33h32" stroke="#0f2c48" stroke-width="2.600" stroke-linecap="round"/></svg>',
+    end: '<svg viewBox="0 0 48 48" width="48" height="48" fill="none" focusable="false"><defs><linearGradient id="lm-end" x2="0" y2="1"><stop stop-color="#ffd166"/><stop offset="1" stop-color="#f29a3b"/></linearGradient></defs><path d="M24 7v8m0 0-3.200-3.200M24 15l3.200-3.200" stroke="#46627b" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.500 30a9.500 9.500 0 0 1 19 0z" fill="url(#lm-end)"/><path d="M8 35h32" stroke="#0f2c48" stroke-width="2.600" stroke-linecap="round"/></svg>',
     current: '<svg viewBox="0 0 48 48" width="48" height="48" fill="none" focusable="false"><circle class="line-mark-ring" cx="24" cy="24" r="13" fill="#e6f2dc"/><circle cx="24" cy="24" r="7" fill="#3d8a1a"/></svg>',
-    next: '<svg viewBox="0 0 48 48" width="48" height="48" fill="none" focusable="false"><path d="M8 31h32" stroke="#14213d" stroke-width="2.4" stroke-linecap="round"/><path d="M14.500 31a9.500 9.500 0 0 1 19 0" stroke="#f68b2c" stroke-width="2.600" stroke-linecap="round" stroke-dasharray="0.1 4.870"/><g class="line-mark-rays" stroke="#f68b2c" stroke-width="2.400" stroke-linecap="round"><path d="M24 11.500v4.500M11.500 17.500l3.300 3.300M36.500 17.500l-3.300 3.300"/></g><path d="M17 37h14" stroke="#f68b2c" stroke-width="2.400" stroke-linecap="round" opacity="0.35"/></svg>',
+    next: '<svg viewBox="0 0 48 48" width="48" height="48" fill="none" focusable="false"><path d="M12.500 28a11.500 11.500 0 0 1 23 0" stroke="#f29a3b" stroke-width="2.600" stroke-linecap="round" stroke-dasharray="0.1 5.040"/><path d="M8 33h32" stroke="#0f2c48" stroke-width="2.600" stroke-linecap="round"/></svg>',
     unknown: '<svg viewBox="0 0 48 48" width="48" height="48" fill="none" focusable="false"><path d="M19.500 19.500a4.700 4.700 0 1 1 6.700 4.300c-1.400.7-2.200 1.600-2.200 3.200" stroke="#98948b" stroke-width="2.600" stroke-linecap="round"/><path d="M24 32.500v.2" stroke="#98948b" stroke-width="3" stroke-linecap="round"/></svg>',
   };
   // Before, this model, after: three stops on one line. Each stop is
@@ -876,7 +876,30 @@
     };
   }
 
-  const SeoKit = { stopDate, product, category, qaHtml, verdictPanel, videoCard, dateText, onDate, priceText, spanText, detailIcon, lineageHtml };
+  // The photo album that is about one product, for its page: the album's
+  // name starts with the product's ("iPod HiFi" for iPod Hi-Fi, "iPhone Duo
+  // at Apple Store, Cardiff" for iPhone Duo). An album belongs to the
+  // longest name it starts with, and never to a shorter one when what
+  // follows is another model ("iPhone 18 Launch Day" is not the iPhone).
+  // The newest album if there are several.
+  const words = (v) => String(v || '').toLowerCase().replace(/([a-z])[-\u2011](?=[a-z])/g, '$1').split(/[^a-z0-9]+/).filter(Boolean);
+  const MODEL_WORD = /\d|^(pro|max|plus|mini|air|ultra|se|e|duo|neo|classic|nano|shuffle|touch|studio)$/;
+  function startsWith(album, name) {
+    if (!name.length) return false;
+    const key = name.join(''); let built = ''; let n = 0;
+    while (n < album.length && built.length < key.length) built += album[n++];
+    return built === key && !(n < album.length && MODEL_WORD.test(album[n]));
+  }
+  function albumFor(product, photos, products) {
+    const name = words(product && product.name);
+    const longer = (products || []).map((p) => words(p.name)).filter((w) => w.join('').length > name.join('').length);
+    return (photos || []).filter((photo) => {
+      const album = words(photo && photo.caption);
+      return startsWith(album, name) && !longer.some((w) => startsWith(album, w));
+    }).sort((a, b) => String(b.date_taken || '').localeCompare(String(a.date_taken || '')) || String(b.created_at || '').localeCompare(String(a.created_at || '')))[0] || null;
+  }
+
+  const SeoKit = { albumFor, stopDate, product, category, qaHtml, verdictPanel, videoCard, dateText, onDate, priceText, spanText, detailIcon, lineageHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = SeoKit;
   if (typeof window !== 'undefined') window.SeoKit = SeoKit;
 })();

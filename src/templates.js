@@ -1942,7 +1942,9 @@ function galleryPhotoPage({ photo, prevPhoto, nextPhoto, siteUrl, supabaseUrl, s
 function galleryPinned(photos) {
   return (photos || []).find((p) => p && p.pinned === true) || null;
 }
-function galleryPinHtml(photo) {
+// onProduct: the same banner on the page of the product it shows, where it
+// is further down, so its photos wait until they are near.
+function galleryPinHtml(photo, onProduct) {
   if (!photo) return '';
   const displayName = photo.caption || (photo.tags && photo.tags[0]) || 'Untitled photo';
   const images = galleryPhotoImages(photo);
@@ -1956,7 +1958,7 @@ function galleryPinHtml(photo) {
       '<span class="gallery-pin-go">View album &rarr;</span>' +
     '</span>' +
     `<span class="gallery-pin-photos gallery-pin-photos--${Math.min(images.length, 4)}">` +
-      images.slice(0, 4).map((url, n) => `<span class="gallery-pin-photo">${photoImgHtml(url, ` alt="${n === 0 ? escapeHtml(displayName) : ''}"${n === 0 ? ' fetchpriority="high"' : ''}`)}</span>`).join('') +
+      images.slice(0, 4).map((url, n) => `<span class="gallery-pin-photo">${photoImgHtml(url, ` alt="${n === 0 ? escapeHtml(displayName) : ''}"${onProduct ? ' loading="lazy"' : n === 0 ? ' fetchpriority="high"' : ''}`)}</span>`).join('') +
     '</span>' +
   '</a>';
 }
@@ -3050,8 +3052,8 @@ function searchBoxHtml(inputHtml, extraClass) {
   return `<div class="search-box${extraClass ? ' ' + extraClass : ''}"><span class="search-box-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg></span>${inputHtml}</div>`;
 }
 
-// The dividing line on the A to Z page: a setting sun between two rules.
-const SUNSET_DIVIDER = `<div class="az-divider" aria-hidden="true"><span></span><svg viewBox="0 0 96 48" width="96" height="48"><defs><linearGradient id="az-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6a823"/><stop offset="0.55" stop-color="#dd5a14"/><stop offset="1" stop-color="#7a2a3c"/></linearGradient><clipPath id="az-horizon"><rect width="96" height="46"/></clipPath></defs><g clip-path="url(#az-horizon)"><circle cx="48" cy="46" r="38" fill="url(#az-sun)"/><g fill="#fff"><rect y="21" width="96" height="1.6"/><rect y="27.5" width="96" height="2.2"/><rect y="34" width="96" height="2.8"/><rect y="40.6" width="96" height="3.2"/></g></g></svg><span></span></div>`;
+// The dividing line on the A to Z page: the logo's half sun between two rules.
+const SUNSET_DIVIDER = `<div class="az-divider" aria-hidden="true"><span></span><svg viewBox="0 0 46 23" width="60" height="30"><defs><linearGradient id="az-sun" x2="0" y2="1"><stop stop-color="#ffd166"/><stop offset="1" stop-color="#f29a3b"/></linearGradient></defs><path d="M8 15.5a15 15 0 0 1 30 0z" fill="url(#az-sun)"/><path d="M2 21h42" stroke="#133f66" stroke-width="2.6" stroke-linecap="round"/></svg><span></span></div>`;
 
 // Names in dictionary order, with the numbers in them read as numbers
 // (iPhone 4 before iPhone 11).
@@ -3302,7 +3304,7 @@ function comingEmptyArtHtml() {
   return `<svg class="coming-empty-svg" viewBox="0 0 1200 340" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
   <defs>
     <linearGradient id="ce-sky" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${HORIZON}"><stop offset="0" stop-color="#0f2238"/><stop offset="0.45" stop-color="#1b4468"/><stop offset="0.78" stop-color="#2f74a6"/><stop offset="1" stop-color="#8fc0de"/></linearGradient>
-    <linearGradient id="ce-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#ff8a3d"/></linearGradient>
+    <linearGradient id="ce-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd166"/><stop offset="1" stop-color="#f29a3b"/></linearGradient>
     <linearGradient id="ce-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#173a5a"/><stop offset="1" stop-color="#0b1a2c"/></linearGradient>
     <radialGradient id="ce-glow"><stop offset="0" stop-color="#ffc46b" stop-opacity="0.55"/><stop offset="1" stop-color="#ffc46b" stop-opacity="0"/></radialGradient>
     <clipPath id="ce-above"><rect width="1200" height="${HORIZON}"/></clipPath>
@@ -4101,7 +4103,9 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
   // so it stays a bonus rather than a guess, and the section below is
   // fully hidden when nothing matches.
   const productNameLower = product.name.trim().toLowerCase();
-  const relatedPhotos = (galleryPhotos || []).filter((photo) =>
+  // The album about this product has a banner of its own, above.
+  const album = SeoKit.albumFor(product, galleryPhotos, productsBySlug ? Object.values(productsBySlug) : []);
+  const relatedPhotos = (galleryPhotos || []).filter((photo) => photo !== album &&
     (photo.tags || []).some((tag) => tag.trim().toLowerCase() === productNameLower)
   );
 
@@ -4242,6 +4246,8 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
   ${videoCard}
 
   ${product.rumor_note ? `<div class="callout"><div class="callout-head"><h2 class="callout-label tone-h">${twoTone('Notes')}</h2>${releaseHistorySection ? jumpPillHtml('#release-history') : ''}</div><div class="callout-body${notesLong ? ' callout-body--cols' : ''}">${sanitizeRichText(product.rumor_note, siteUrl)}</div></div>` : ''}
+
+  ${album ? `<div class="product-album">${galleryPinHtml(album, true)}</div>` : ''}
 
   ${seo.qaHtml}
 
