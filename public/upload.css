@@ -10,7 +10,7 @@
   --accent-dark: #174f77;
   --accent-bg: #dfeef7;
   --navy: #0f2c48;
-  --bar: linear-gradient(100deg, #24709f 0%, #1a5480 45%, #0f2c48 100%);
+  --bar: linear-gradient(100deg, #0e2740 0%, #133f66 42%, #1c6495 100%);
   --sunshine: linear-gradient(135deg, #ffdc85 0%, #ffd166 50%, #f5b942 100%);
   --error: #9b1c1c;
   --ok: #174f77;
@@ -261,12 +261,13 @@ body {
 }
 .up-home-title { font-size: 14px; font-weight: 700; line-height: 1.2; }
 .up-home-desc { font-size: 13.5px; line-height: 1.35; }
-/* The one used every day, across the top. */
+/* The two used most, across the top. */
 .up-home-x {
   display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px; text-align: left;
   border: 0; border-radius: 14px; background: var(--sunshine); color: var(--navy); font: inherit; cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
+.up-home-x + .up-home-x { margin-top: 10px; }
 .up-home-x .up-home-icon { background: var(--navy); color: #fff; }
 .up-home-x .up-home-title { font-size: 18px; font-weight: 800; }
 .up-home-x-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
