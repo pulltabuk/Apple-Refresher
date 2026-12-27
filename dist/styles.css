@@ -7522,3 +7522,15 @@ details.banner-slot.is-pinned { border-color: #e0a52e; }
 .x-draft-photos .x-photos-list { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .x-draft-photos .x-photo-remove { padding: 5px 2px; font-size: 12px; }
 .x-card-fields.has-photos .x-icon-box { display: none; }
+
+/* One of Claude's posts shown in Check and send beside it: steps 2 and 3
+   are out of the way, and the panel's buttons are the ones that send. */
+.x-compose.is-linked .x-step[aria-labelledby="x-step-2"], .x-compose.is-linked .x-step[aria-labelledby="x-step-3"] { display: none; }
+.x-compose.is-linked #x-step-4 .x-step-num { font-size: 0; }
+.x-compose.is-linked #x-step-4 .x-step-num::before { content: "2"; display: block; font-size: 13px; line-height: 1; }
+.x-compose.is-linked .x-ask-results .x-draft-send { display: none; }
+.x-ask-results .x-draft.is-chosen { border-color: #1f5c8f; box-shadow: 0 0 0 1px #1f5c8f; }
+.x-draft-pick { display: none; }
+@media (min-width: 980px) {
+  .x-ask-results .x-draft:not(.is-chosen):not(.is-done) .x-draft-pick { display: inline-flex; }
+}
