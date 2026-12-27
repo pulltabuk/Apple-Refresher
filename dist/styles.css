@@ -7689,4 +7689,9 @@ details.banner-slot.is-pinned { border-color: #e0a52e; }
 }
 
 /* A product's own photo album: the Gallery page's banner, on its page. */
-.product-album { margin: 1.5rem 0 1.75rem; }
+.product-album { margin: 1.5rem 0 1.75rem; scroll-margin-top: 24px; }
+
+/* On an album reached from a product's page: the way back to it. */
+.album-back { display: flex; align-items: center; justify-content: center; gap: 10px; box-sizing: border-box; max-width: 640px; min-height: 56px; margin: 1.5rem auto 0; padding: 12px 22px; border-radius: 999px; background: var(--sunshine); color: #0f2c48; font-size: 18px; font-weight: 800; line-height: 1.25; text-align: center; text-decoration: none; transition: filter 0.15s ease; }
+.album-back:hover { color: #0f2c48; filter: brightness(0.95); }
+.album-back:focus-visible { outline: 3px solid #1c6495; outline-offset: 3px; }
