@@ -5053,7 +5053,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
                 <button type="button" id="x-ask-btn" class="admin-btn admin-btn--primary">Write</button>
               </div>
             </div>
-            <p class="admin-hint x-start-note" id="x-ask-note">Claude researches the idea, writes the posts and designs a picture for each, all on this page, usually in 2 to 5 minutes. Then send the one you like with its own buttons.</p>
+            <p class="admin-hint x-start-note" id="x-ask-note">Claude researches the idea, writes the posts and designs a picture for each, all on this page, usually in 2 to 5 minutes. Then check the one you like and send it.</p>
             <div class="x-ask-connect x-start-note" id="x-ask-connect" hidden>
               <p class="x-ask-connect-title">Connect Claude (once)</p>
               <p class="admin-hint x-ask-where">The token is a long code that Claude makes for you. It isn&rsquo;t on this page yet: you get it from Claude in steps 1 and 2.</p>

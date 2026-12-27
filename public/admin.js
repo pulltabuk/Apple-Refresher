@@ -555,15 +555,19 @@
     // send buttons, and Done goes back to the drafts still to review.
     let fromDraft = false;
     let draftEdited = false;
-    function setEditing(on) {
+    // Whether it is one Claude has just written, still on this page.
+    let fromAsk = false;
+    function setEditing(on, ask) {
       fromDraft = on;
+      fromAsk = !!(on && ask);
       draftEdited = false;
       $x('x-compose').classList.toggle('is-editing', on);
       $x('x-editing').hidden = !on;
-      const next = on ? 'Done: back to drafts' : 'Done: start a new post';
+      $x('x-editing-back').textContent = fromAsk ? '\u2039 Back to Claude\u2019s posts' : '\u2039 Back to drafts';
+      const next = fromAsk ? 'Done: back to Claude\u2019s posts' : on ? 'Done: back to drafts' : 'Done: start a new post';
       $x('x-done-btn').textContent = next;
       $x('x-sent-next').textContent = next;
-      $x('x-another-btn').textContent = on ? 'Done: back to drafts' : 'Start a new post';
+      $x('x-another-btn').textContent = on ? next : 'Start a new post';
     }
     // A shared article's card is the news card: the article's photo
     // beside its headline (see drawNewsCanvas in facts-kit.js). The photo
@@ -641,6 +645,59 @@
         useOwnCardPhoto(file);
       });
     });
+    // --- One of Claude's posts (written under Start from) shown in Check
+    // and send, beside it: its words, picture and reply, with the panel's
+    // own buttons sending it. What is typed in either box shows in both.
+    // The first one that arrives is taken by itself while nothing else is
+    // being written; steps 2 and 3 are out of the way meanwhile. On one
+    // column (a phone) the posts keep their own buttons instead.
+    let shownPost = null; // the draft's element, with .post (see draftItem)
+    let ownInstead = false; // "Write my own instead" was pressed
+    const askPosts = () => Array.from($x('x-ask-results').children).filter((el) => el.post && !el.classList.contains('is-done'));
+    function linkPost(item) {
+      if (shownPost) shownPost.classList.remove('is-chosen');
+      const was = shownPost;
+      shownPost = item || null;
+      $x('x-compose').classList.toggle('is-linked', !!shownPost);
+      if (shownPost) {
+        shownPost.classList.add('is-chosen');
+        previewOwn = false;
+        sentThisPost = false;
+        $x('x-after').hidden = true;
+        $x('x-buffer-note').hidden = true;
+        $x('x-buffer-when').hidden = true;
+        $x('x-sent-done').hidden = true;
+        $x('x-done-row').hidden = false;
+        $x('x-done-btn').textContent = 'Write my own instead';
+        $x('x-sent-next').textContent = askPosts().length > 1 ? 'Done: next post' : 'Done: start a new post';
+        paintLinked();
+      } else if (was) {
+        setEditing(false);
+        $x('x-photo-preview').hidden = true;
+        $x('x-preview').value = '';
+      }
+    }
+    // Takes the next of Claude's posts when the composer is free.
+    function linkNext() {
+      if (shownPost || ownInstead || fromDraft || phoneWide.matches || $x('x-text').value.trim()) return;
+      const next = askPosts()[0];
+      if (next) linkPost(next);
+    }
+    function paintLinked() {
+      if (!shownPost) return;
+      const post = shownPost.post;
+      if ($x('x-preview').value !== post.text()) $x('x-preview').value = post.text();
+      const pic = post.picture();
+      photoGrid($x('x-photo-preview'), pic.photos || []);
+      cardUrl = pic.src || null;
+      if (pic.src && $x('x-card').getAttribute('src') !== pic.src) $x('x-card').src = pic.src;
+      $x('x-card').hidden = !pic.src;
+      $x('x-card-btn').hidden = !pic.src;
+      $x('x-card-note').hidden = true;
+      $x('x-link-note').hidden = true;
+      updateCount();
+      $x('x-photos-send-note').hidden = !pic.photos;
+    }
     const cardFields = () => Object.assign({
       headline: $x('x-card-headline').value,
       line: $x('x-card-line').value,
@@ -884,8 +941,8 @@
       else $x('x-photo-preview').before($x('x-card'));
     }
     placeCard();
-    if (phoneWide.addEventListener) phoneWide.addEventListener('change', placeCard);
-    const replyText = () => (linkWhere() === 'reply' ? window.FactsKit.xLinkReply(linkValue(), cachedProducts) : '');
+    if (phoneWide.addEventListener) phoneWide.addEventListener('change', () => { placeCard(); if (phoneWide.matches && shownPost) { linkPost(null); refresh(); } else linkNext(); });
+    const replyText = () => (shownPost ? shownPost.post.reply() : linkWhere() === 'reply' ? window.FactsKit.xLinkReply(linkValue(), cachedProducts) : '');
     const drawComposerTags = tagButtons($x('x-tag-row'), () => $x('x-text').value, (t) => { $x('x-text').value = t; refresh(); },
       () => ({ text: $x('x-text').value, link: linkWhere() === 'none' ? '' : linkValue(), sources: composerSources }), () => !phoneWide.matches && !!$x('x-text').value.trim());
     // The post's link when it is in the post and goes to another site (an
@@ -990,9 +1047,10 @@
       $x('x-reply-text').textContent = reply;
       // What Post to X can't carry (it sends the words alone).
       const sendNote = $x('x-card-send-note');
-      sendNote.hidden = !post || !!linkInPost() || !(wantsCard() || reply);
-      sendNote.textContent = wantsCard() && reply ? 'The card and the reply go out with the Buffer buttons. \u201cPost to X\u201d sends the words alone: add the card in X (Download card), then reply with the link.'
-        : wantsCard() ? 'The card goes out with the Buffer buttons. \u201cPost to X\u201d sends the words alone: add the card in X (Download card).'
+      const picture = wantsCard() || (!!shownPost && !!shownPost.post.picture().src);
+      sendNote.hidden = !post || !!linkInPost() || !(picture || reply);
+      sendNote.textContent = picture && reply ? 'The card and the reply go out with the Buffer buttons. \u201cPost to X\u201d sends the words alone: add the card in X (Download card), then reply with the link.'
+        : picture ? 'The card goes out with the Buffer buttons. \u201cPost to X\u201d sends the words alone: add the card in X (Download card).'
         : 'The reply goes out with the Buffer buttons. After \u201cPost to X\u201d, reply with the link yourself (Copy the reply).';
       $x('x-share-btn').disabled = !post || len > 280;
       $x('x-share-btn').textContent = wantsCard() ? 'Share to X with card' : 'Share to X';
@@ -1011,6 +1069,11 @@
 
     function refresh() {
       const text = $x('x-text').value.trim();
+      if (shownPost) {
+        // Something else has been put in the composer: that takes over.
+        if (text) linkPost(null);
+        else { paintLinked(); return; }
+      }
       guessCardFields();
       drawComposerTags();
       // What Automatic gives this heading, said beside the menu.
@@ -1505,7 +1568,7 @@
           if (!card.image_pending) askItems[d.id].item.pictureDone();
         }
       });
-      if (fresh) loadDrafts();
+      if (fresh) { linkNext(); loadDrafts(); }
       const r = req.data;
       if (!r) return;
       askNote = r.note ? 'Claude: ' + r.note : '';
@@ -1535,6 +1598,8 @@
       askNote = '';
       askOver = false;
       Object.keys(askItems).forEach((k) => { delete askItems[k]; });
+      if (shownPost) { linkPost(null); refresh(); }
+      ownInstead = false;
       $x('x-ask-results').innerHTML = '';
       $x('x-ask-watch').hidden = !/^https:\/\/claude\.ai\//.test(sessionUrl || '');
       if (sessionUrl) $x('x-ask-watch').href = sessionUrl;
@@ -1612,7 +1677,11 @@
     $x('x-card-style').addEventListener('change', refresh);
     window.FactsKit.mountIconPicker($x('x-card-icon-picker'), $x('x-card-icon'), $x('x-card-emoji'), refresh);
     const markIcon = () => { if ($x('x-card-icon-picker').markPicked) $x('x-card-icon-picker').markPicked(); };
-    $x('x-preview').addEventListener('input', () => { previewOwn = true; updateCount(); });
+    $x('x-preview').addEventListener('input', () => {
+      if (shownPost) { shownPost.post.setText($x('x-preview').value); return; }
+      previewOwn = true;
+      updateCount();
+    });
     $x('x-preview-reset').addEventListener('click', () => { previewOwn = false; refresh(); });
     ['x-tags', 'x-link-where', 'x-card-on', 'x-card-photo-on'].forEach((id) => $x(id).addEventListener('change', refresh));
 
@@ -1707,12 +1776,15 @@
         let file = null;
         if (wantsCard()) {
           try { file = await window.FactsKit.factImageFile($x('x-text').value.trim(), $x('x-card-label').value.trim() || 'Did you know?', cardFields()); } catch (err) { file = null; }
+        } else if (shownPost && cardUrl) {
+          try { file = new File([await (await fetch(cardUrl)).blob()], 'apple-sunset-post.png', { type: 'image/png' }); } catch (err) { file = null; }
         }
         const withCard = file && navigator.canShare && navigator.canShare({ files: [file] });
         try {
           await navigator.share(withCard ? { text, files: [file] } : { text });
           sentThisPost = true;
-          draftPosted();
+          if (shownPost) markDraft(shownPost.post.id, { status: 'posted', text: shownPost.post.words() }).then(loadDrafts);
+          else draftPosted();
         } catch (err) {
           if (err && err.name === 'AbortError') return;
           $x('x-buffer-note').hidden = false;
@@ -1722,7 +1794,8 @@
     }
     $x('x-post-btn').addEventListener('click', () => {
       sentThisPost = true;
-      draftPosted();
+      if (shownPost) markDraft(shownPost.post.id, { status: 'posted', text: shownPost.post.words() }).then(loadDrafts);
+      else draftPosted();
       window.open('https://x.com/intent/post?text=' + encodeURIComponent(postText()), '_blank', 'noopener');
       $x('x-after-reply').hidden = !replyText();
       $x('x-after').hidden = false;
@@ -1748,7 +1821,7 @@
       box.setRangeText(btn.dataset.emoji, start, end, 'end');
       carets[id] = [box.selectionStart, box.selectionEnd];
       emojiTarget = id;
-      if (id === 'x-preview') { previewOwn = true; updateCount(); } else box.dispatchEvent(new Event('input', { bubbles: true }));
+      box.dispatchEvent(new Event('input', { bubbles: true }));
       box.focus();
     }));
 
@@ -1801,8 +1874,12 @@
     // Either way at the top of the page (in the phone app too, where the
     // screen around this page is what scrolls).
     function startNewPost() {
-      const back = fromDraft;
+      const back = fromDraft && !fromAsk;
+      // One of Claude's that has gone out is finished with.
+      if (shownPost && sentThisPost) shownPost.post.finish();
+      linkPost(null);
       clearPost();
+      linkNext();
       if (back) {
         showXView('drafts', true);
         checkDrafts();
@@ -1812,6 +1889,13 @@
     // Done. A post that hasn't gone to X or Buffer yet is checked first,
     // so a stray tap doesn't lose it.
     $x('x-done-btn').addEventListener('click', () => {
+      if (shownPost && !sentThisPost) {
+        ownInstead = true;
+        linkPost(null);
+        refresh();
+        $x('x-text').focus();
+        return;
+      }
       if ($x('x-text').value.trim() && !sentThisPost && !confirmByTap($x('x-done-btn'), fromDraft ? 'Not sent yet: tap again to leave it' : 'Not sent yet: tap again to clear it')) return;
       startNewPost();
     });
@@ -1845,10 +1929,13 @@
         setTimeout(() => { btn.textContent = 'Copy text'; }, 1500);
       }).catch(() => window.prompt('Copy this:', text));
     });
-    $x('x-card-btn').addEventListener('click', () => {
+    $x('x-card-btn').addEventListener('click', async () => {
       if (!cardUrl) return;
       const link = document.createElement('a');
-      link.href = cardUrl;
+      // (Claude's picture is kept elsewhere, and only a copy can be saved.)
+      if (/^https:/.test(cardUrl)) {
+        try { link.href = URL.createObjectURL(await (await fetch(cardUrl)).blob()); } catch (err) { window.open(cardUrl, '_blank', 'noopener'); return; }
+      } else link.href = cardUrl;
       link.download = 'apple-sunset-post.png';
       link.click();
     });
@@ -2142,10 +2229,16 @@
     // The composer's draft went straight to X (Post to X, or the phone's
     // share sheet) rather than through Buffer: it is done all the same,
     // so it leaves the drafts.
+    // The same post under Start from, once sent from the composer.
+    function askSent(id) {
+      const it = askItems[id] && askItems[id].item;
+      if (it && it.post) it.post.finish();
+    }
     async function draftPosted() {
       if (!composerDraft) return;
       const id = composerDraft;
       composerDraft = null;
+      askSent(id);
       await markDraft(id, { status: 'posted', text: $x('x-text').value.trim() });
       loadDrafts();
     }
@@ -2158,7 +2251,7 @@
       const note = $x('x-buffer-note');
       note.hidden = false;
       note.classList.remove('x-card-note');
-      const body = $x('x-text').value.trim();
+      const body = shownPost ? postText() : $x('x-text').value.trim();
       if (!body) { note.textContent = 'Write a post first.'; return; }
       bufferSending = true;
       const link = linkInPost();
@@ -2167,10 +2260,16 @@
       note.textContent = 'Sending to Buffer\u2026';
       try {
         const label = $x('x-card-label').value.trim() || 'Did you know?';
-        // The writer's own photos when they go by themselves, else the card.
-        const imageUrls = xPhotos.length && !photoCard() ? await photoUrls(xPhotos) : [];
-        const imageUrl = !imageUrls.length && wantsCard() ? await cardImageUrl(body, label, cardFields()) : '';
-        const sent = await sendToBuffer({ text, imageUrl, imageUrls, reply }, mode, dueAt);
+        let sent;
+        if (shownPost) {
+          // Claude's post sends itself, with whichever picture it shows.
+          sent = await shownPost.post.send(mode, dueAt);
+        } else {
+          // The writer's own photos when they go by themselves, else the card.
+          const imageUrls = xPhotos.length && !photoCard() ? await photoUrls(xPhotos) : [];
+          const imageUrl = !imageUrls.length && wantsCard() ? await cardImageUrl(body, label, cardFields()) : '';
+          sent = await sendToBuffer({ text, imageUrl, imageUrls, reply }, mode, dueAt);
+        }
         sentThisPost = true;
         // Sent: a green Done button says when it goes out, and the note
         // under the buttons says what happened to the reply.
@@ -2186,6 +2285,7 @@
         setTimeout(reloadScheduled, 1500);
         if (composerDraft) {
           await markDraft(composerDraft, { status: mode === 'schedule' ? 'scheduled' : 'queued', buffer_post_id: sent.id || null, scheduled_for: sent.dueAt || dueAt || null, text: body });
+          askSent(composerDraft);
           composerDraft = null;
           loadDrafts();
         }
@@ -2740,6 +2840,7 @@
       const schedBtn = btn('Schedule\u2026');
       const editBtn = btn('Edit in composer');
       const rejectBtn = btn('Reject', 'admin-btn--ghost');
+      [queueBtn, nowBtn, schedBtn].forEach((b) => b.classList.add('x-draft-send'));
       main.appendChild(actions);
       const when = document.createElement('div');
       when.className = 'x-buffer-when';
@@ -2900,6 +3001,8 @@
       let usePicture = !!picture;
       const main = document.createElement('div');
       main.className = 'x-draft-main';
+      // Tells Check and send, when it is showing this post.
+      const changed = () => { if (shownPost === item) paintLinked(); };
       const text = document.createElement('textarea');
       text.className = 'x-draft-text';
       text.rows = 4;
@@ -2921,6 +3024,7 @@
         const len = window.FactsKit.xPostLength(text.value.trim());
         count.textContent = len + ' / 280 characters';
         count.classList.toggle('is-over', len > 280);
+        changed();
       };
       // Accounts this post could credit. The best one starts pressed
       // when it is a source and hasn't been tagged in the last week.
@@ -2945,6 +3049,7 @@
       replyRow.innerHTML = '<input type="checkbox" checked> <span><span class="x-reply-lead">Then, as a reply under it:</span> <span class="x-draft-reply-text"></span></span>';
       replyRow.querySelector('.x-draft-reply-text').textContent = replyWords;
       const replyOn = replyRow.querySelector('input');
+      replyOn.addEventListener('change', changed);
       if (replyWords) main.appendChild(replyRow);
       // The words alone (no hashtags, no link), for the card and the composer.
       const wordsOnly = () => window.FactsKit.xUntag(window.FactsKit.xWithoutLead(window.FactsKit.xWithoutHashtags(link ? text.value.split(link).join('') : text.value)), cachedProducts).trim();
@@ -2978,6 +3083,7 @@
       const schedBtn = btn('Schedule\u2026');
       const editBtn = btn('Edit in composer');
       const rejectBtn = btn('Reject', 'admin-btn--ghost');
+      [queueBtn, nowBtn, schedBtn].forEach((b) => b.classList.add('x-draft-send'));
       main.appendChild(actions);
       const when = document.createElement('div');
       when.className = 'x-buffer-when';
@@ -3000,7 +3106,7 @@
       const drawCard = () => {
         const mine = ++drawn;
         const still = () => mine === drawn && !showsPicture() && own.show !== 'alone';
-        return window.FactsKit.xCardPreview(draftWords, label, cardNow()).then((p) => { if (still()) { img.hidden = false; img.src = p.url; } }).catch(() => { if (still()) img.hidden = true; });
+        return window.FactsKit.xCardPreview(draftWords, label, cardNow()).then((p) => { if (still()) { img.hidden = false; img.src = p.url; changed(); } }).catch(() => { if (still()) { img.hidden = true; changed(); } });
       };
       // The photos, and a button for each picture this post could have.
       function paintPhotos() {
@@ -3071,6 +3177,7 @@
         // The composer makes standard cards only, so a draft going out
         // with Claude's picture is edited here, in its own box.
         editBtn.hidden = showsPicture();
+        changed();
       }
       picToggle.addEventListener('click', () => { usePicture = !usePicture; showPicture(); });
       // Claude's picture arrived (or was replaced) after the draft was drawn.
@@ -3083,6 +3190,34 @@
       };
       item.pictureDone = () => { card.image_pending = false; picNote.hidden = true; };
       showPicture();
+
+      // This post as Check and send shows it (see linkPost).
+      item.post = {
+        id: d.id,
+        text: () => text.value,
+        setText: (t) => { text.value = t; showCount(); drawTags(); },
+        words: () => wordsOnly(),
+        reply: () => draftReply(),
+        picture: () => (own.show === 'alone' ? { photos: own.photos } : { src: img.hidden ? '' : img.getAttribute('src') || '' }),
+        send: async (mode, dueAt) => {
+          const sent = await send(mode, dueAt);
+          if (!sent) throw new Error(note.textContent.replace(/^Not sent: /, ''));
+          return sent;
+        },
+        finish: () => { busy(true); item.classList.add('is-done', 'is-sent'); if (!note.textContent) { note.classList.add('x-sent-note'); note.textContent = '\u2713 Sent.'; } },
+      };
+      const pick = document.createElement('button');
+      pick.type = 'button';
+      pick.className = 'admin-btn admin-btn--primary x-draft-pick';
+      pick.textContent = 'Check and send this one';
+      pick.addEventListener('click', () => {
+        if ($x('x-text').value.trim() && !sentThisPost && !window.confirm('Replace the post you are writing with this one?')) return;
+        linkPost(null);
+        clearPost();
+        ownInstead = false;
+        linkPost(item);
+      });
+      actions.prepend(pick);
 
       const busy = (on) => { [queueBtn, nowBtn, schedBtn, editBtn, rejectBtn].forEach((b) => { b.disabled = on; }); };
       async function send(mode, dueAt) {
@@ -3103,10 +3238,12 @@
           note.textContent = '\u2713 ' + (mode === 'schedule' ? 'Scheduled in Buffer for ' + whenText(sent.dueAt || dueAt) + '.' : 'Added to your Buffer queue' + (sent.dueAt ? ', going out ' + whenText(sent.dueAt) : '') + '.') + replyNote(sent);
           setTimeout(loadDrafts, 2500);
           setTimeout(reloadScheduled, 1500);
+          return sent;
         } catch (err) {
           note.classList.add('x-card-note');
           note.textContent = 'Not sent: ' + err.message;
           busy(false);
+          return null;
         }
       }
       queueBtn.addEventListener('click', () => send('queue'));
@@ -3124,6 +3261,8 @@
       schedBtn.addEventListener('click', () => draftWhen.pick(postOn && postOn > todayIso ? postOn + 'T09:00' : defaultPickTime()));
       editBtn.addEventListener('click', () => {
         showXView('compose', true);
+        const ask = $x('x-ask-results').contains(item);
+        if (shownPost) linkPost(null);
         // (Not taken if the post already being written was kept.)
         if (!useIdea({ kind: label, text: wordsOnly(), link: d.link || '', sources: d.sources || [] })) return;
         // Its card comes with it, to change there.
@@ -3142,14 +3281,16 @@
           renderPhotos();
         }
         composerDraft = d.id;
-        setEditing(true);
+        setEditing(true, ask);
         refresh();
         $x('tab-x').scrollIntoView({ block: 'start' });
       });
       rejectBtn.addEventListener('click', async () => {
         busy(true);
         await markDraft(d.id, { status: 'rejected' });
+        if (shownPost === item) { linkPost(null); refresh(); }
         item.remove();
+        linkNext();
         loadDrafts();
       });
       return item;
