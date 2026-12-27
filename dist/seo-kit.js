@@ -114,6 +114,9 @@
   }
 
   // --- <title> ---------------------------------------------------------
+  // Products on sale whose title leads with the release date, because that is
+  // what people search for on Google. Being tried on one page first.
+  const RELEASE_DATE_TITLES = ['apple-tv-4k-4th-generation'];
   function productTitle(c) {
     const n = c.product.name;
     const kind = kindOf(c);
@@ -131,6 +134,9 @@
         n + years,
         n,
       ], 60);
+    }
+    if (RELEASE_DATE_TITLES.indexOf(c.product.slug) !== -1) {
+      return fit([n + ' Release Date: Buy or Wait? (' + c.year + ')', n + ' Release Date: Buy or Wait?', n + ' Release Date'], 60);
     }
     return fit([
       'Should You Buy ' + n + ' Right Now? Release Date & Next Update (' + c.year + ')',
