@@ -299,14 +299,13 @@
     return '<defs>' + grad +
       '<linearGradient id="' + id + '-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd869"/><stop offset="0.55" stop-color="#f68b2c"/><stop offset="1" stop-color="#e14f3a"/></linearGradient>' +
       '<radialGradient id="' + id + '-glow"><stop offset="0" stop-color="#ffe08a" stop-opacity="0.85"/><stop offset="0.45" stop-color="#ffc869" stop-opacity="0.3"/><stop offset="1" stop-color="#ffc869" stop-opacity="0"/></radialGradient>' +
-      '<mask id="' + id + '-cut" maskUnits="userSpaceOnUse" x="-22" y="-22" width="44" height="44"><rect x="-22" y="-22" width="44" height="44" fill="#fff"/><rect x="-22" y="4" width="44" height="1.5"/><rect x="-22" y="8.6" width="44" height="2.3"/><rect x="-22" y="13.8" width="44" height="3.2"/></mask>' +
       '<clipPath id="' + id + '-above"><rect x="0" y="0" width="' + SKY_W + '" height="' + HORIZON + '"/></clipPath></defs>';
   }
-  // The site's own sun: the striped one from the logo.
+  // The site's own sun: the plain one from the logo.
   function sunSvg(id, r, glow) {
     const k = r1(r / 20 * 100) / 100;
     return (glow ? '<circle class="qs-glow" r="' + glow + '" fill="url(#' + id + '-glow)"/>' : '') +
-      '<g transform="scale(' + k + ')"><circle r="20" fill="url(#' + id + '-sun)" mask="url(#' + id + '-cut)"/></g>';
+      '<g transform="scale(' + k + ')"><circle r="20" fill="url(#' + id + '-sun)"/></g>';
   }
   function skyBack(id) {
     return '<rect width="' + SKY_W + '" height="' + SKY_H + '" fill="url(#' + id + '-sky)"/>';
