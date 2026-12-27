@@ -530,8 +530,12 @@
     // of it: { file, preview, url, small, key } (see makePhoto).
     let xPhotos = [];
     let photosOnCard = true;
+    // Which picture goes out: 'card' (drawn from the words), 'photos'
+    // (the writer's own), 'made' (from a description, see film-kit.js),
+    // 'claude' (the one a draft of Claude's came with) or 'none'.
+    let picMode = 'card';
     // (A shared article's card has a photo place of its own.)
-    const photoCard = () => xPhotos.length > 0 && photosOnCard && !newsCard;
+    const photoCard = () => picMode === 'photos' && xPhotos.length > 0 && photosOnCard && !newsCard;
     const withPhotos = (fields, photos) => Object.assign({}, fields, { layout: 'photos', photoKeys: photos.map((p) => p.key) });
     let cardTimer = null;
 
@@ -555,19 +559,18 @@
     // send buttons, and Done goes back to the drafts still to review.
     let fromDraft = false;
     let draftEdited = false;
-    // Whether it is one Claude has just written, still on this page.
-    let fromAsk = false;
-    function setEditing(on, ask) {
+    function setEditing(on) {
       fromDraft = on;
-      fromAsk = !!(on && ask);
       draftEdited = false;
       $x('x-compose').classList.toggle('is-editing', on);
       $x('x-editing').hidden = !on;
-      $x('x-editing-back').textContent = fromAsk ? '\u2039 Back to Claude\u2019s posts' : '\u2039 Back to drafts';
-      const next = fromAsk ? 'Done: back to Claude\u2019s posts' : on ? 'Done: back to drafts' : 'Done: start a new post';
-      $x('x-done-btn').textContent = next;
+      paintNext();
+    }
+    // What the button after sending does next, in words.
+    function paintNext() {
+      const next = fromDraft ? 'Done: back to drafts' : nextTile() ? 'Done: next post' : 'Done: start a new post';
       $x('x-sent-next').textContent = next;
-      $x('x-another-btn').textContent = on ? next : 'Start a new post';
+      $x('x-another-btn').textContent = next;
     }
     // A shared article's card is the news card: the article's photo
     // beside its headline (see drawNewsCanvas in facts-kit.js). The photo
@@ -587,15 +590,15 @@
     // (or one put in by hand) and a tick box, or, with none, how to add
     // one. A site that turns the fetch away leaves it to the writer.
     function paintCardPhoto() {
-      $x('x-card-photo').hidden = !newsCard;
+      $x('x-card-photo').hidden = !newsCard || picMode !== 'card';
       $x('x-card-photo-thumb').hidden = !cardPhoto;
       $x('x-card-photo-on-label').hidden = !cardPhoto;
       if (cardPhoto) $x('x-card-photo-thumb').src = cardPhoto.src;
       else $x('x-card-photo-thumb').removeAttribute('src');
       $x('x-card-photo-pick').textContent = cardPhoto ? 'Change photo' : 'Choose a photo';
       $x('x-card-photo-note').textContent = cardPhoto
-        ? (cardPhoto.own ? 'Your photo.' : 'From the article.') + ' Untick for a card of words alone.'
-        : 'No photo on the card yet. Copy the article\u2019s picture (right-click it, Copy image) and paste it anywhere on this page, or choose one.';
+        ? (cardPhoto.own ? 'Your photo.' : 'From the article.')
+        : 'No photo yet: copy the article\u2019s picture and paste it on this page, or choose one.';
     }
     // A photo put in by hand: chosen, pasted or dropped.
     async function useOwnCardPhoto(file) {
@@ -613,9 +616,7 @@
         window.FactsKit.setCardPhoto(key, photo.src);
         cardPhoto = { key, src: photo.src, own: true };
         $x('x-card-photo-on').checked = true;
-        $x('x-card-on').checked = true;
-        paintCardPhoto();
-        refresh();
+        setPic('card');
       } catch (err) {
         $x('x-card-photo-note').textContent = 'That picture couldn\u2019t be used (' + err.message + ').';
       }
@@ -626,77 +627,103 @@
       useOwnCardPhoto($x('x-card-photo-file').files[0]);
       $x('x-card-photo-file').value = '';
     });
-    // Pasting a picture anywhere on the page, while a news card is being
-    // made, puts it on the card (words pasted are left to go where they go).
+    // A picture pasted anywhere on this screen, or dropped on the one
+    // showing: onto the news card when that is what is being made,
+    // otherwise in among the writer's own photos. (Words pasted are left
+    // to go where they go.)
+    const takePicture = (files) => {
+      const pics = files.filter((f) => f && /^image\//.test(f.type || ''));
+      if (!pics.length) return false;
+      if (newsCard && picMode === 'card') useOwnCardPhoto(pics[0]);
+      else { setPic('photos'); addPhotos(pics); }
+      return true;
+    };
     document.addEventListener('paste', (e) => {
-      if (!newsCard || $x('x-card-photo').offsetParent === null) return;
+      if ($x('x-pic-stage').offsetParent === null) return;
       const file = imageIn(e.clipboardData && e.clipboardData.items);
-      if (!file) return;
+      if (file && takePicture([file])) e.preventDefault();
+    });
+    $x('x-pic-stage').addEventListener('dragover', (e) => e.preventDefault());
+    $x('x-pic-stage').addEventListener('drop', (e) => {
       e.preventDefault();
-      useOwnCardPhoto(file);
+      takePicture(Array.from((e.dataTransfer && e.dataTransfer.files) || []));
     });
-    ['x-card-photo', 'x-card'].forEach((id) => {
-      $x(id).addEventListener('dragover', (e) => { if (newsCard) e.preventDefault(); });
-      $x(id).addEventListener('drop', (e) => {
-        if (!newsCard) return;
-        const file = imageIn(e.dataTransfer && e.dataTransfer.files);
-        if (!file) return;
-        e.preventDefault();
-        useOwnCardPhoto(file);
+    // --- The draft in the composer: one of Claude's posts from the row
+    // above, or one from Review drafts. Its item (see draftItem) keeps
+    // what is typed here, so moving between posts loses nothing.
+    let composerItem = null;
+    let ownInstead = false; // "Start again" was pressed: Claude's posts wait
+    let claudePic = ''; // the picture Claude designed for this draft
+    let picPicked = false; // a picture was chosen by hand for this post
+    const tiles = () => Array.from($x('x-ask-results').children);
+    const nextTile = () => tiles().find((t) => t.item !== composerItem && !t.classList.contains('is-done')) || null;
+    function paintTiles() {
+      tiles().forEach((t) => {
+        const on = !!composerItem && t.item === composerItem;
+        t.classList.toggle('is-on', on);
+        t.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
-    });
-    // --- One of Claude's posts (written under Start from) shown in Check
-    // and send, beside it: its words, picture and reply, with the panel's
-    // own buttons sending it. What is typed in either box shows in both.
-    // The first one that arrives is taken by itself while nothing else is
-    // being written; steps 2 and 3 are out of the way meanwhile. On one
-    // column (a phone) the posts keep their own buttons instead.
-    let shownPost = null; // the draft's element, with .post (see draftItem)
-    let ownInstead = false; // "Write my own instead" was pressed
-    const askPosts = () => Array.from($x('x-ask-results').children).filter((el) => el.post && !el.classList.contains('is-done'));
-    function linkPost(item) {
-      if (shownPost) shownPost.classList.remove('is-chosen');
-      const was = shownPost;
-      shownPost = item || null;
-      $x('x-compose').classList.toggle('is-linked', !!shownPost);
-      if (shownPost) {
-        shownPost.classList.add('is-chosen');
-        previewOwn = false;
-        sentThisPost = false;
-        $x('x-after').hidden = true;
-        $x('x-buffer-note').hidden = true;
-        $x('x-buffer-when').hidden = true;
-        $x('x-sent-done').hidden = true;
-        $x('x-done-row').hidden = false;
-        $x('x-done-btn').textContent = 'Write my own instead';
-        $x('x-sent-next').textContent = askPosts().length > 1 ? 'Done: next post' : 'Done: start a new post';
-        paintLinked();
-      } else if (was) {
-        setEditing(false);
-        $x('x-photo-preview').hidden = true;
-        $x('x-preview').value = '';
+    }
+    // A post Claude wrote, as a small button: its picture and its words.
+    function postTile(item) {
+      const t = document.createElement('button');
+      t.type = 'button';
+      t.className = 'x-tile';
+      t.item = item;
+      t.innerHTML = '<img alt=""><span class="x-tile-text"></span>';
+      item.post.onChange = () => {
+        const src = item.post.picture();
+        t.firstChild.hidden = !src;
+        if (src) t.firstChild.src = src;
+        t.lastChild.textContent = item.post.text();
+        // Claude's picture can arrive after its words.
+        if (composerItem === item && item.post.claudePic() !== claudePic) {
+          claudePic = item.post.claudePic();
+          setPic(!picPicked && claudePic ? 'claude' : picMode === 'claude' && !claudePic ? 'card' : picMode);
+        }
+      };
+      item.post.onChange();
+      t.addEventListener('click', () => {
+        if (composerItem === item) return;
+        if (!composerItem && $x('x-text').value.trim() && !sentThisPost && !window.confirm('Replace the post you are writing with this one?')) return;
+        openDraft(item, false);
+        $x('x-preview').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+      return t;
+    }
+    // Puts a draft in the composer: words, link, card and pictures.
+    function openDraft(item, editing) {
+      const d = item.post.draft();
+      clearPost(true);
+      composerItem = item;
+      composerDraft = d.id;
+      composerSources = d.sources;
+      $x('x-link').value = d.link;
+      $x('x-link-where').value = d.reply ? 'reply' : 'none';
+      $x('x-preview').value = d.text;
+      previewOwn = true;
+      $x('x-text').value = wordsOf(d.text);
+      $x('x-card-label').value = d.label;
+      cardLabelOwn = true;
+      ['headline', 'line', 'title', 'source'].forEach((k) => { $x('x-card-' + k).value = d.fields[k] || ''; });
+      $x('x-card-style').value = d.fields.style || 'auto';
+      cardFieldsOwn = true;
+      if (d.photos.length) {
+        xPhotos = d.photos.map((p) => copyPhoto(p));
+        photosOnCard = d.show !== 'alone';
       }
+      claudePic = d.picture;
+      setEditing(editing);
+      setPic(d.show ? 'photos' : d.usePicture ? 'claude' : 'card');
+      picPicked = !!d.show;
+      paintTiles();
+      paintNext();
     }
-    // Takes the next of Claude's posts when the composer is free.
-    function linkNext() {
-      if (shownPost || ownInstead || fromDraft || phoneWide.matches || $x('x-text').value.trim()) return;
-      const next = askPosts()[0];
-      if (next) linkPost(next);
-    }
-    function paintLinked() {
-      if (!shownPost) return;
-      const post = shownPost.post;
-      if ($x('x-preview').value !== post.text()) $x('x-preview').value = post.text();
-      const pic = post.picture();
-      photoGrid($x('x-photo-preview'), pic.photos || []);
-      cardUrl = pic.src || null;
-      if (pic.src && $x('x-card').getAttribute('src') !== pic.src) $x('x-card').src = pic.src;
-      $x('x-card').hidden = !pic.src;
-      $x('x-card-btn').hidden = !pic.src;
-      $x('x-card-note').hidden = true;
-      $x('x-link-note').hidden = true;
-      updateCount();
-      $x('x-photos-send-note').hidden = !pic.photos;
+    // The next of Claude's posts, when nothing else is being written.
+    function takeNext() {
+      if (composerItem || ownInstead || fromDraft || $x('x-text').value.trim()) return;
+      const next = nextTile();
+      if (next) openDraft(next.item, false);
     }
     const cardFields = () => Object.assign({
       headline: $x('x-card-headline').value,
@@ -705,7 +732,7 @@
       icon: $x('x-card-emoji').value.trim() || $x('x-card-icon').value,
       source: $x('x-card-source').value,
       style: $x('x-card-style').value,
-    }, newsCard ? { layout: 'news', photoKey: cardPhoto && $x('x-card-photo-on').checked ? cardPhoto.key : '' } : photoCard() ? withPhotos({}, xPhotos) : {});
+    }, newsCard && picMode === 'card' ? { layout: 'news', photoKey: cardPhoto && $x('x-card-photo-on').checked ? cardPhoto.key : '' } : photoCard() ? withPhotos({}, xPhotos) : {});
 
     // --- Tags: accounts a post could fairly credit ("... @MacRumors"),
     // offered as buttons. Nothing is tagged unless a button is pressed,
@@ -932,19 +959,12 @@
     const linkValue = () => $x('x-link').value.trim();
     const linkWhere = () => (linkValue() ? $x('x-link-where').value : 'none');
     const linkInPost = () => (linkWhere() === 'post' ? linkValue() : '');
-    // One column (a phone, or the phone app): the card sits with the
-    // fields that change it rather than down in Check and send, and the
-    // long list of accounts to tag starts closed.
+    // One column (a phone, or the phone app): the long list of accounts
+    // to tag starts closed.
     const phoneWide = window.matchMedia('(max-width: 979px)');
-    function placeCard() {
-      if (phoneWide.matches) $x('x-card-fields').before($x('x-card'));
-      else $x('x-photo-preview').before($x('x-card'));
-    }
-    placeCard();
-    if (phoneWide.addEventListener) phoneWide.addEventListener('change', () => { placeCard(); if (phoneWide.matches && shownPost) { linkPost(null); refresh(); } else linkNext(); });
-    const replyText = () => (shownPost ? shownPost.post.reply() : linkWhere() === 'reply' ? window.FactsKit.xLinkReply(linkValue(), cachedProducts) : '');
-    const drawComposerTags = tagButtons($x('x-tag-row'), () => $x('x-text').value, (t) => { $x('x-text').value = t; refresh(); },
-      () => ({ text: $x('x-text').value, link: linkWhere() === 'none' ? '' : linkValue(), sources: composerSources }), () => !phoneWide.matches && !!$x('x-text').value.trim());
+    const replyText = () => (linkWhere() === 'reply' ? window.FactsKit.xLinkReply(linkValue(), cachedProducts) : '');
+    const tagContext = () => ({ text: $x('x-text').value, link: linkWhere() === 'none' ? '' : linkValue(), sources: composerSources });
+    const drawComposerTags = tagButtons($x('x-tag-row'), () => $x('x-preview').value, (t) => { $x('x-preview').value = t; typed(); }, tagContext, () => !phoneWide.matches);
     // The post's link when it is in the post and goes to another site (an
     // article being shared): the card then forwards there instead of to
     // this site.
@@ -968,28 +988,62 @@
       $x('x-card-line').value = guess.line;
       $x('x-card-title').value = guess.title;
     }
-    // The X box: built from the fields until it's edited by hand.
+    // The post's box is what goes out, word for word. An idea or an
+    // article fills it (with its emoji, hashtags and link); from the
+    // first key typed in it, it is the writer's (previewOwn). The words
+    // alone, for the card and the tags, are kept in x-text.
     let previewOwn = false;
+    let placedLink = ''; // the link as it stands in the box, if it does
     const postText = () => $x('x-preview').value.trim();
+    const wordsOf = (post) => window.FactsKit.xUntag(window.FactsKit.xWithoutLead(window.FactsKit.xWithoutHashtags(String(post || '').replace(/https?:\/\/\S+/gi, '').trim())), cachedProducts).trim();
+    function withoutLink(post) {
+      const at = placedLink ? post.lastIndexOf(placedLink) : -1;
+      return at === -1 ? post : (post.slice(0, at) + post.slice(at + placedLink.length)).trim();
+    }
+    // The box was typed in, or changed by one of its buttons.
+    function typed() {
+      const post = $x('x-preview').value;
+      previewOwn = !!post.trim();
+      $x('x-text').value = wordsOf(post);
+      if (previewOwn) $x('x-tags').checked = /(^|\s)#[A-Za-z]/.test(post);
+      if (composerItem) composerItem.post.setText(withoutLink(post));
+      refresh();
+    }
+    // The link, or where it goes, changed: it is put in the box, or
+    // taken out of it, and the words stay as they were typed.
+    function linkChanged() {
+      if (previewOwn) {
+        const words = withoutLink($x('x-preview').value);
+        placedLink = linkInPost();
+        $x('x-preview').value = words + (placedLink ? '\n\n' + placedLink : '');
+      }
+      refresh();
+    }
+    function tagsChanged() {
+      if (previewOwn) {
+        const post = $x('x-preview').value;
+        $x('x-preview').value = $x('x-tags').checked ? window.FactsKit.xInlineTags(post, cachedProducts) : window.FactsKit.xUntag(window.FactsKit.xWithoutHashtags(post), cachedProducts);
+        const on = $x('x-tags').checked;
+        typed();
+        $x('x-tags').checked = on;
+      } else refresh();
+    }
 
     const cardSig = () => ($x('x-card-label').value.trim() || 'Did you know?') + '\n' + $x('x-text').value.trim() + '\n' + JSON.stringify(cardFields()) + '\n' + outsideLink();
-    const cardOn = () => (xPhotos.length ? photoCard() : $x('x-card-on').checked);
+    const cardOn = () => picMode === 'card' || photoCard();
     const wantsCard = () => cardOn() && !!$x('x-text').value.trim();
     const cardReady = () => !wantsCard() || (cardKey && cardFor === cardSig());
     // Whether the saved card's link opened properly when checked; if not,
     // the post carries the plain link.
     let cardLinkOk = false;
 
-    // The card link (which shows the card under a post made with Post to
-    // X) stands in for the post's own link, so only when that is in the
-    // post: otherwise the post carries no link at all.
-    function fullText() {
+    const fullText = () => window.FactsKit.xPostText($x('x-text').value, { hashtags: $x('x-tags').checked, products: cachedProducts, link: linkInPost() });
+    // The post for "Open in X", which carries words alone: the card link
+    // (its preview on X is the card) stands in for the post's own link.
+    function textForX() {
+      const post = postText();
       const link = linkInPost();
-      return window.FactsKit.xPostText($x('x-text').value, {
-        hashtags: $x('x-tags').checked,
-        products: cachedProducts,
-        link: link && wantsCard() && cardReady() && cardLinkOk ? window.FactsKit.xCardLink(origin, cardKey, link) : link,
-      });
+      return link && placedLink && wantsCard() && cardReady() && cardLinkOk ? post.replace(placedLink, window.FactsKit.xCardLink(origin, cardKey, link)) : post;
     }
 
     function prepareCard() {
@@ -1008,109 +1062,270 @@
         cardFor = sig;
         cardLinkOk = check.ok;
         const note = $x('x-link-note');
-        note.hidden = false;
-        note.classList.toggle('x-card-note', !check.ok);
-        note.textContent = check.ok
-          ? (away ? 'Card link checked: it shows the card on X and opens the article.' : 'Card link checked: it opens and shows the card on X.')
-          : 'The card link isn\u2019t working (' + check.reason + '), so this post uses the plain link instead. You can still download the card and add it to the post in X.';
-        $x('x-post-btn').textContent = 'Post to X';
+        note.hidden = check.ok;
+        if (!check.ok) note.textContent = 'The card link isn\u2019t working (' + check.reason + '), so \u201cOpen in X\u201d uses the plain link. The other buttons send the card itself.';
         refresh();
       }, 900);
     }
 
-    // The count and buttons follow whatever is in the X box, as that is
-    // what gets posted.
-    // Takes the hashtags out: from the X box itself when it's been edited
-    // by hand (the tick box no longer changes it), otherwise by unticking.
+    // Takes the hashtags out, when the post is over X's limit with them.
     $x('x-over-tags').addEventListener('click', () => {
-      if (previewOwn) {
-        $x('x-preview').value = window.FactsKit.xWithoutHashtags($x('x-preview').value);
-        $x('x-preview').dispatchEvent(new Event('input', { bubbles: true }));
-      } else {
-        $x('x-tags').checked = false;
-        $x('x-tags').dispatchEvent(new Event('change', { bubbles: true }));
-        $x('x-tags').dispatchEvent(new Event('input', { bubbles: true }));
-      }
-      updateCount();
+      $x('x-tags').checked = false;
+      tagsChanged();
     });
 
+    const POST_LABEL = 'Open in X (words only)';
     function updateCount() {
       const post = postText();
       const len = window.FactsKit.xPostLength(post);
-      $x('x-count').textContent = post ? len + ' / 280 characters' + window.FactsKit.xLengthNote(post, $x('x-tags').checked) : '';
+      $x('x-count').textContent = post ? len + ' / 280' : '';
       $x('x-count').classList.toggle('is-over', len > 280);
-      // (The card only has to be saved first when its link is in the post.)
-      const cardWait = !!linkInPost() && !cardReady();
-      $x('x-post-btn').disabled = !post || len > 280 || cardWait;
       const reply = replyText();
       $x('x-reply-note').hidden = !post || !reply;
       $x('x-reply-text').textContent = reply;
-      // What Post to X can't carry (it sends the words alone).
-      const sendNote = $x('x-card-send-note');
-      const picture = wantsCard() || (!!shownPost && !!shownPost.post.picture().src);
-      sendNote.hidden = !post || !!linkInPost() || !(picture || reply);
-      sendNote.textContent = picture && reply ? 'The card and the reply go out with the Buffer buttons. \u201cPost to X\u201d sends the words alone: add the card in X (Download card), then reply with the link.'
-        : picture ? 'The card goes out with the Buffer buttons. \u201cPost to X\u201d sends the words alone: add the card in X (Download card).'
-        : 'The reply goes out with the Buffer buttons. After \u201cPost to X\u201d, reply with the link yourself (Copy the reply).';
-      $x('x-share-btn').disabled = !post || len > 280;
-      $x('x-share-btn').textContent = wantsCard() ? 'Share to X with card' : 'Share to X';
       const overNote = window.FactsKit.xOverNote(post);
       $x('x-over').hidden = !overNote;
       if (overNote) {
         $x('x-over-text').textContent = overNote.text;
         $x('x-over-tags').hidden = !overNote.tagsFix;
       }
-      if (post && cardWait) $x('x-post-btn').textContent = 'Preparing card\u2026';
-      else if ($x('x-post-btn').textContent === 'Preparing card\u2026') $x('x-post-btn').textContent = 'Post to X';
-      $x('x-copy-btn').disabled = !post;
-      $x('x-preview-reset').hidden = !previewOwn;
-      $x('x-preview-note').hidden = !previewOwn;
+      const ok = !!post && len <= 280;
+      if (!bufferSending) ['x-share-btn', 'x-buffer-now-btn', 'x-buffer-queue-btn', 'x-buffer-schedule-btn'].forEach((id) => { $x(id).disabled = !ok; });
+      // (The card only has to be saved first when its link is in the post.)
+      const cardWait = !!linkInPost() && !cardReady();
+      $x('x-post-btn').disabled = !ok || cardWait;
+      $x('x-post-btn').textContent = post && cardWait ? 'Preparing card\u2026' : hasPicture() ? POST_LABEL : 'Open in X';
+      ['x-post-btn', 'x-copy-btn'].forEach((id) => { $x(id).hidden = !post; });
+      $x('x-reject-btn').hidden = !composerDraft;
+      $x('x-done-btn').hidden = fromDraft || !(post || xPhotos.length || made);
+      // What the closed buttons under the box hold.
+      const tagged = window.FactsKit.xTagged(post).length;
+      const offers = post && !tagged ? window.FactsKit.xTagSuggestions(tagContext()).length : 0;
+      toolText('x-tag-box', offers ? 'Tag (' + offers + ' suggested)' : 'Tag', tagged > 0);
+      toolText('x-link-row', 'Link', linkWhere() !== 'none');
     }
+    function toolText(id, text, on) {
+      const b = document.querySelector('.x-tool[data-x-tool="' + id + '"]');
+      b.textContent = text;
+      b.classList.toggle('is-set', !!on);
+    }
+    // Emoji, Tag and Link open one at a time under the post.
+    const tools = Array.from(document.querySelectorAll('.x-tool'));
+    function openTool(id) {
+      tools.forEach((b) => {
+        const on = b.getAttribute('data-x-tool') === id;
+        b.setAttribute('aria-expanded', on ? 'true' : 'false');
+        $x(b.getAttribute('data-x-tool')).hidden = !on;
+      });
+    }
+    tools.forEach((b) => b.addEventListener('click', () => {
+      const id = b.getAttribute('data-x-tool');
+      openTool($x(id).hidden ? id : '');
+      if (id === 'x-link-row' && !$x(id).hidden) $x('x-link').focus();
+    }));
 
     function refresh() {
       const text = $x('x-text').value.trim();
-      if (shownPost) {
-        // Something else has been put in the composer: that takes over.
-        if (text) linkPost(null);
-        else { paintLinked(); return; }
-      }
       guessCardFields();
-      drawComposerTags();
       // What Automatic gives this heading, said beside the menu.
       const autoStyle = window.FactsKit.CARD_STYLES[window.FactsKit.cardStyleFor($x('x-card-label').value, cardFields())];
       $x('x-card-style-auto').textContent = $x('x-card-style').value === 'auto' ? 'automatic gives this card ' + autoStyle.name : 'each kind of post has its own look';
       if (!previewOwn) {
         $x('x-preview').value = text ? fullText() : '';
-      } else if (cardKey && cardReady()) {
-        // Edited by hand: only keep its card link pointing at the latest card.
-        const box = $x('x-preview');
-        const swapped = box.value.replace(new RegExp(origin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '/c/[0-9a-z]+/', 'gi'), cardLinkOk && wantsCard() ? origin + '/c/' + cardKey + '/' : origin + '/');
-        if (swapped !== box.value) box.value = swapped;
+        placedLink = text ? linkInPost() : '';
       }
+      drawComposerTags();
       if (!linkInPost() || !wantsCard() || !cardReady()) $x('x-link-note').hidden = true;
       prepareCard();
       updateCount();
+      paintPic();
       // The card follows the text, redrawn a moment after typing stops.
       clearTimeout(cardTimer);
-      // Own photos sent by themselves take the card's place.
-      const wantCard = wantsCard();
-      $x('x-card').hidden = !wantCard;
-      $x('x-card-btn').hidden = !wantCard;
-      $x('x-card-fields').hidden = !cardOn();
+      if (!wantsCard()) { $x('x-card-note').hidden = true; return; }
+      cardTimer = setTimeout(async () => {
+        const sig = cardSig();
+        const card = await window.FactsKit.xCardPreview(text, $x('x-card-label').value.trim() || 'Did you know?', cardFields());
+        // The wording changed (or the post was cleared) while it drew.
+        if (sig !== cardSig() || !wantsCard()) return;
+        cardUrl = card.url;
+        $x('x-card').src = cardUrl;
+        paintPic();
+        $x('x-card-note').hidden = !card.lineCut;
+        $x('x-card-note').textContent = card.lineCut ? 'The card\u2019s text is too long, so it is cut short (\u2026). Shorten the headline or the line to show it all.' : '';
+      }, 300);
+    }
+
+    // --- The picture: one at a time, chosen by the buttons under it.
+    function hasPicture() {
+      return picMode === 'claude' ? !!claudePic : picMode === 'made' ? !!made : picMode === 'photos' ? xPhotos.length > 0 : wantsCard();
+    }
+    function paintPic() {
+      $x('x-pic-kinds').querySelectorAll('[data-pic]').forEach((b) => {
+        const kind = b.getAttribute('data-pic');
+        const on = kind === picMode;
+        if (kind === 'claude') b.hidden = !claudePic;
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      const src = picMode === 'claude' ? claudePic : wantsCard() ? cardUrl : '';
+      $x('x-card').hidden = !src;
+      if (src && $x('x-card').getAttribute('src') !== src) $x('x-card').src = src;
+      $x('x-made').hidden = !(picMode === 'made' && made);
+      const alone = picMode === 'photos' && xPhotos.length > 0 && !photoCard();
+      if (!alone !== $x('x-photo-preview').hidden || alone) photoGrid($x('x-photo-preview'), alone ? xPhotos : []);
+      const empty = picMode === 'none' ? 'No picture on this one.'
+        : picMode === 'made' ? (made ? '' : 'Describe it below and Claude draws it.')
+        : picMode === 'photos' && !xPhotos.length ? 'Add up to four photos.'
+        : src || alone ? '' : 'The card appears here as you write.';
+      $x('x-pic-empty').hidden = !empty;
+      $x('x-pic-empty').textContent = empty;
+      $x('x-make').hidden = picMode !== 'made';
+      $x('x-photos').hidden = picMode !== 'photos';
+      $x('x-card-photo').hidden = !newsCard || picMode !== 'card';
+      $x('x-card-edit').hidden = !wantsCard();
       $x('x-card-fields').classList.toggle('has-photos', photoCard());
-      if (!wantCard) $x('x-card-note').hidden = true;
-      if (wantCard) {
-        cardTimer = setTimeout(async () => {
-          const sig = cardSig();
-          const card = await window.FactsKit.xCardPreview(text, $x('x-card-label').value.trim() || 'Did you know?', cardFields());
-          // The wording changed (or the post was cleared) while it drew.
-          if (sig !== cardSig() || !wantsCard()) return;
-          cardUrl = card.url;
-          $x('x-card').src = cardUrl;
-          $x('x-card-note').hidden = !card.lineCut;
-          $x('x-card-note').textContent = card.lineCut ? 'The card\u2019s text is too long, so it is cut short (\u2026). Shorten the headline or the line to show it all.' : '';
-        }, 300);
+      $x('x-card-btn').hidden = !(src || (picMode === 'made' && made));
+      $x('x-card-btn').textContent = picMode === 'made' && made && made.moving ? 'Download video' : 'Download picture';
+    }
+    function setPic(kind) {
+      picMode = kind;
+      paintCardPhoto();
+      if (picMode === 'made') paintBefore();
+      renderPhotos();
+      refresh();
+    }
+    $x('x-pic-kinds').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-pic]');
+      if (!b) return;
+      const kind = b.getAttribute('data-pic');
+      picPicked = true;
+      setPic(kind);
+      if (kind === 'photos' && !xPhotos.length) $x('x-photos-input').click();
+      if (kind === 'made' && !made) $x('x-make-words').focus();
+    });
+
+    // --- "Describe one": Claude draws a poster picture, or a ten-second
+    // moving one, from a few words (netlify/functions/x-draw.mjs). What
+    // comes back is shapes; film-kit.js draws them here, and makes the
+    // PNG or MP4 when the post is sent or the file is downloaded.
+    let made = null; // { art, moving, words, title, film, file, fileFor, url }
+    let stopFilm = null;
+    let making = false;
+    const MADE_KEY = 'as-x-made';
+    const MADE_KEEP = 12;
+    const madeBefore = () => { try { const l = JSON.parse(localStorage.getItem(MADE_KEY) || '[]'); return Array.isArray(l) ? l.filter((m) => m && m.art) : []; } catch (e) { return []; } };
+    function keepMade() {
+      if (!made) return;
+      const mine = { art: made.art, moving: made.moving, words: made.words, title: made.title };
+      try { localStorage.setItem(MADE_KEY, JSON.stringify([mine].concat(madeBefore().filter((m) => m.art !== made.art)).slice(0, MADE_KEEP))); } catch (e) { /* private window: not kept */ }
+    }
+    function showMade(m) {
+      if (stopFilm) { stopFilm(); stopFilm = null; }
+      const film = m && window.FilmKit.make(m.art, m.moving);
+      made = film ? { art: film.art, moving: film.moving, words: m.words || '', title: m.title || '', film } : null;
+      $x('x-make-title').hidden = !made;
+      $x('x-make-title').value = made ? made.title : '';
+      if (made) {
+        $x('x-make-words').value = made.words;
+        $x('x-made').setAttribute('aria-label', (made.moving ? 'Moving picture: ' : 'Picture: ') + (made.words || 'made by Claude'));
+        stopFilm = window.FilmKit.play($x('x-made'), film, () => made && made.title);
       }
+    }
+    // Ones made before, to use again.
+    let beforeFor = '';
+    function paintBefore() {
+      const list = madeBefore();
+      const box = $x('x-make-before');
+      const key = list.map((m) => m.art.length + ':' + (m.title || '') + ':' + (m.words || '')).join('|');
+      box.hidden = !list.length;
+      if (key === beforeFor) return;
+      beforeFor = key;
+      box.innerHTML = '';
+      list.forEach((m) => {
+        const film = window.FilmKit.make(m.art, m.moving);
+        if (!film) return;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'x-before';
+        b.title = m.words || 'Made before';
+        b.setAttribute('aria-label', 'Use again: ' + (m.words || 'one made before') + (m.moving ? ' (video)' : ''));
+        window.FilmKit.still(film, m.title, 240).then((c) => { b.prepend(c); }).catch(() => {});
+        if (m.moving) { const tag = document.createElement('span'); tag.className = 'x-before-film'; tag.textContent = 'Video'; b.appendChild(tag); }
+        b.addEventListener('click', () => { showMade(m); makeNote(''); refresh(); });
+        box.appendChild(b);
+      });
+    }
+    function makeNote(text, bad) {
+      $x('x-make-note').hidden = !text;
+      $x('x-make-note').textContent = text;
+      $x('x-make-note').classList.toggle('is-bad', !!bad);
+    }
+    async function makeOne(moving) {
+      if (making) return;
+      const said = $x('x-make-words').value.trim();
+      const post = $x('x-text').value.trim();
+      const words = said || (post ? 'something that suits this post: \u201c' + post + '\u201d' : '');
+      if (!words) { makeNote('Describe it first, or write your post and Claude will pick something for it.', true); $x('x-make-words').focus(); return; }
+      making = true;
+      const buttons = [$x('x-make-still'), $x('x-make-film')];
+      buttons.forEach((b) => { b.disabled = true; });
+      const began = Date.now();
+      const say = () => makeNote((moving ? 'Claude is making your video\u2026 ' : 'Claude is drawing your picture\u2026 ') + Math.floor((Date.now() - began) / 1000) + 's (about 15 seconds)');
+      say();
+      const tick = setInterval(say, 1000);
+      const forItem = composerItem;
+      try {
+        if (moving && !(await window.FilmKit.videoCodec())) throw new Error('This browser can\u2019t make videos. Use an up-to-date Chrome, Edge or Safari, or make a picture instead.');
+        const token = await ownerToken();
+        if (!token) throw new Error('You\u2019re signed out. Log in again.');
+        const res = await fetch('/api/x-draw', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ words, moving }) });
+        const body = await res.json().catch(() => ({}));
+        if (!body.ok) throw new Error(body.error || 'That took too long or didn\u2019t work (' + res.status + '). Try again, or describe something simpler.');
+        const title = $x('x-make-title').hidden ? '' : $x('x-make-title').value.trim();
+        // (Another post may have been opened meanwhile: then it waits
+        // among the ones made before.)
+        if (forItem === composerItem) {
+          showMade({ art: body.art, moving, words: said, title });
+          keepMade();
+        } else {
+          try { localStorage.setItem(MADE_KEY, JSON.stringify([{ art: body.art, moving, words: said, title: '' }].concat(madeBefore()).slice(0, MADE_KEEP))); } catch (e) { /* not kept */ }
+        }
+        makeNote('');
+      } catch (err) {
+        makeNote(err.message, true);
+      }
+      clearInterval(tick);
+      making = false;
+      buttons.forEach((b) => { b.disabled = false; });
+      paintBefore();
+      refresh();
+    }
+    $x('x-make-still').addEventListener('click', () => makeOne(false));
+    $x('x-make-film').addEventListener('click', () => makeOne(true));
+    $x('x-make-title').addEventListener('input', () => { if (made) made.title = $x('x-make-title').value; });
+    $x('x-make-title').addEventListener('change', () => { keepMade(); paintBefore(); });
+    // The PNG or MP4 of it, made once for each title.
+    async function madeFile(onProgress) {
+      const m = made;
+      const title = m.title.trim();
+      if (!m.file || m.fileFor !== title) {
+        m.file = m.moving ? await window.FilmKit.toMp4(m.film, title, onProgress) : await window.FilmKit.toPng(m.film, title);
+        m.fileFor = title;
+        m.url = '';
+      }
+      return m.file;
+    }
+    // Saved to storage, as a public address for Buffer.
+    async function madeUrl(onProgress) {
+      const m = made;
+      const file = await madeFile(onProgress);
+      if (!m.url) {
+        const path = 'x-made/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + (m.moving ? '.mp4' : '.png');
+        const { error } = await client.storage.from('product-images').upload(path, file, { contentType: file.type });
+        if (error) throw new Error('the ' + (m.moving ? 'video' : 'picture') + ' didn\u2019t upload (' + (error.message || 'storage error') + ')');
+        m.url = client.storage.from('product-images').getPublicUrl(path).data.publicUrl;
+      }
+      return m.url;
     }
 
     // The page is three views, chosen at the top: the drafts to review,
@@ -1152,7 +1367,7 @@
         if (tabBtn) tabBtn.click();
         showXView('compose', true);
         window.scrollTo({ top: 0 });
-        if (!info.title) { $x('x-article').value = info.url; $x('x-article-btn').click(); return; }
+        if (!info.title) { shareLink(info.url); return; }
         if (info.description === undefined || info.image === undefined) {
           $x('x-article-note').textContent = 'Reading the article\u2026';
           try {
@@ -1188,9 +1403,10 @@
       $x('x-card-headline').value = angle ? angle.figure + ' ' + angle.meaning : '';
       $x('x-card-line').value = headline;
       cardFieldsOwn = true;
-      $x('x-article').value = '';
-      $x('x-article-note').textContent = 'Ready: check the wording below, then send it.' +
-        (angle && added ? '' : added ? ' The line under the headline is from the article\u2019s own summary: reword it as you like.' : ' (No line of context was added: the article gave no summary that fits.)');
+      $x('x-topic').value = '';
+      paintBegin();
+      $x('x-article-note').textContent = 'Ready below.' +
+        (angle && added ? '' : added ? ' The line under the headline is from the article\u2019s own summary: reword it as you like.' : '');
       refresh();
       loadArticlePhoto(info);
       return true;
@@ -1250,17 +1466,34 @@
         paintCardPhoto();
         refresh();
       } catch (err) {
-        if (still() && !cardPhoto) $x('x-article-note').textContent += ' The article\u2019s photo couldn\u2019t be fetched (' + (err.blocked ? 'the site turns away automated readers' : err.message) + '): add it under The picture, by pasting or choosing it.';
+        if (still() && !cardPhoto) $x('x-article-note').textContent += ' The article\u2019s photo couldn\u2019t be fetched (' + (err.blocked ? 'the site turns away automated readers' : err.message) + '): paste or choose it beside the post.';
       }
     }
 
-    $x('x-article-btn').addEventListener('click', async () => {
-      const raw = $x('x-article').value.trim();
-      const url = /^https?:\/\//i.test(raw) ? raw : raw ? 'https://' + raw : '';
-      if (!url) { $x('x-article').focus(); return; }
-      const btn = $x('x-article-btn');
-      btn.disabled = true;
-      btn.textContent = 'Reading\u2026';
+    // The one box to start from takes an idea (Claude writes the posts)
+    // or an article's link (its headline, summary and photo are used).
+    const looksLikeLink = (v) => /^(?:https?:\/\/\S+|(?:[\w-]+\.)+[a-z]{2,}(?:\/\S*)?)$/i.test(String(v || '').trim());
+    let askWorking = false;
+    let articleWorking = false;
+    function paintBegin() {
+      const link = looksLikeLink($x('x-topic').value);
+      $x('x-ask-count').hidden = link;
+      $x('x-ask-btn').textContent = articleWorking ? 'Reading\u2026' : link ? 'Share it' : askWorking ? 'Writing\u2026' : 'Write it';
+      $x('x-ask-btn').disabled = articleWorking || (askWorking && !link);
+    }
+    $x('x-topic').addEventListener('input', paintBegin);
+    $x('x-begin-more-btn').addEventListener('click', () => {
+      const box = $x('x-begin-extra');
+      box.hidden = !box.hidden;
+      $x('x-begin-more-btn').setAttribute('aria-expanded', box.hidden ? 'false' : 'true');
+      $x('x-begin-more-btn').textContent = box.hidden ? 'More' : 'Less';
+    });
+    async function shareLink(raw) {
+      const typedIn = String(raw || '').trim();
+      const url = /^https?:\/\//i.test(typedIn) ? typedIn : typedIn ? 'https://' + typedIn : '';
+      if (!url) { $x('x-topic').focus(); return; }
+      articleWorking = true;
+      paintBegin();
       $x('x-article-note').textContent = 'Reading the article\u2019s headline\u2026';
       try {
         const { data } = await client.auth.getSession();
@@ -1283,7 +1516,7 @@
         if (guess && useArticle({ url, title: guess, site, via: account ? account.handle : '', image: '', description: '' })) {
           $x('x-article-note').textContent = (err.blocked ? site + ' turns away automated readers' : 'The article couldn\u2019t be read (' + err.message + ')') +
             ', so this headline is worked out from the link: check it against the article. No photo or summary could be fetched. ' +
-            'The Tweet this button, clicked while you are on the article, gets the headline and summary; the photo you can paste in under The picture.';
+            'The Tweet this button (under More), clicked while you are on the article, gets the headline and summary.';
           return;
         }
         // Still useful without the headline: the link is in, type the rest.
@@ -1292,13 +1525,10 @@
         refresh();
         $x('x-article-note').textContent = 'Couldn\u2019t read the headline (' + err.message + '). The link is in: type what you want to say above it.';
       } finally {
-        btn.disabled = false;
-        btn.textContent = 'Share article';
+        articleWorking = false;
+        paintBegin();
       }
-    });
-    $x('x-article').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); $x('x-article-btn').click(); }
-    });
+    }
 
     // The "Tweet this" bookmark: run on an article, it reads the headline,
     // site name, X account, summary and picture from the page's own tags
@@ -1316,16 +1546,17 @@
 
     function useIdea(idea) {
       // (A post already sent is finished with: nothing to ask about.)
-      if ($x('x-text').value.trim() && !sentThisPost && !window.confirm('Replace the post you are writing with this idea?')) return false;
+      if (!composerItem && $x('x-text').value.trim() && !sentThisPost && !window.confirm('Replace the post you are writing with this idea?')) return false;
       // Whatever draft the composer held goes with the post it replaces.
-      composerDraft = null;
+      leaveDraft();
       setNewsCard(false);
       setEditing(false);
       $x('x-sent-done').hidden = true;
       $x('x-done-row').hidden = false;
-      // Photos that went out with the last post don't join this one.
-      if (sentThisPost) dropPhotos();
+      // Pictures that went out with the last post don't join this one.
+      if (sentThisPost) { dropPhotos(); showMade(null); }
       sentThisPost = false;
+      $x('x-tags').checked = true;
       // A fact arrives whole, exactly as written (the count under the
       // post says if it is over X's 280). Other ideas are shortened if
       // need be, so they never arrive over it.
@@ -1351,10 +1582,11 @@
         emoji: $x('x-card-emoji'), select: $x('x-card-icon'), picker: $x('x-card-icon-picker'),
       }, refresh)) {
         cardFieldsOwn = true;
-        $x('x-card-on').checked = true;
       }
-      refresh();
-      $x('x-text').focus();
+      setPic('card');
+      $x('x-preview').focus({ preventScroll: true });
+      $x('x-ideas').innerHTML = '';
+      $x('x-ideas-btn').textContent = 'Ideas from my data';
       return true;
     }
 
@@ -1375,7 +1607,7 @@
         kind.textContent = idea.kind;
         btn.appendChild(kind);
         btn.appendChild(document.createTextNode(idea.text));
-        btn.addEventListener('click', () => useIdea(idea));
+        btn.addEventListener('click', () => { if (useIdea(idea)) $x('x-preview').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
         box.appendChild(btn);
       }
       shown = (shown + 6) % ideas.length;
@@ -1476,8 +1708,8 @@
         $x('x-claude-note').textContent = 'Your chat opened in a new tab, but the request couldn\u2019t be copied for you. Copy it from the box below and paste it into the chat.';
       });
       $x('x-claude-note').textContent = target.pasted
-        ? 'Your \u201cSocial Media Posts\u201d chat opened in a new tab. The request is copied: paste it into the chat and press Enter. Check its sources, then copy the post you like into step 2.'
-        : 'Claude opened in a new tab (the request is also copied, in case it opens empty). Check its sources, then copy the post you like into step 2.';
+        ? 'Your \u201cSocial Media Posts\u201d chat opened in a new tab. The request is copied: paste it into the chat and press Enter. Check its sources, then copy the post you like into the box below.'
+        : 'Claude opened in a new tab (the request is also copied, in case it opens empty). Check its sources, then copy the post you like into the box below.';
       window.open(target.url, '_blank', 'noopener');
     });
     $x('x-topic').addEventListener('keydown', (e) => {
@@ -1525,8 +1757,8 @@
       if (state !== 'working') $x('x-ask-watch').hidden = true;
     }
     function askBusy(on) {
-      $x('x-ask-btn').disabled = on;
-      $x('x-ask-btn').textContent = on ? 'Writing\u2026' : 'Write';
+      askWorking = on;
+      paintBegin();
     }
     function askConnectShow(on) {
       $x('x-ask-connect').hidden = !on;
@@ -1561,14 +1793,14 @@
           if (d.status !== 'new') { askItems[d.id] = { gone: true }; return; }
           const item = draftItem(d);
           askItems[d.id] = { item };
-          $x('x-ask-results').appendChild(item);
+          $x('x-ask-results').appendChild(postTile(item));
           fresh = true;
         } else if (askItems[d.id].item) {
           if (card.image) askItems[d.id].item.setPicture(card.image, card.image_alt);
           if (!card.image_pending) askItems[d.id].item.pictureDone();
         }
       });
-      if (fresh) { linkNext(); loadDrafts(); }
+      if (fresh) { takeNext(); paintNext(); loadDrafts(); }
       const r = req.data;
       if (!r) return;
       askNote = r.note ? 'Claude: ' + r.note : '';
@@ -1578,7 +1810,7 @@
         askOver = true;
         askStop();
         Object.keys(askItems).forEach((k) => { if (askItems[k].item) askItems[k].item.pictureDone(); });
-        if (r.status === 'done' && count) askStatus('Done in ' + askClock() + ': ' + count + (count === 1 ? ' post' : ' posts') + ' below, ready to send. ' + (r.note || '') + ' Any you don\u2019t send stay in Review drafts.', 'done');
+        if (r.status === 'done' && count) askStatus('Done in ' + askClock() + ': ' + count + (count === 1 ? ' post' : ' posts') + '. Tap one to use it; the rest stay in Review drafts. ' + (r.note || ''), 'done');
         else askStatus((r.status === 'failed' ? 'Claude couldn\u2019t do this one: ' : 'Claude finished without any posts: ') + (r.note || 'no reason given') + ' Try wording the idea differently.', 'error');
         loadDrafts();
         return;
@@ -1586,7 +1818,7 @@
       if (Date.now() - askStarted > 45 * 60000) {
         askOver = true;
         askStop();
-        askStatus('Claude didn\u2019t finish this one in 45 minutes. Anything it wrote is below and in Review drafts; press Write to try again.', 'error');
+        askStatus('Claude didn\u2019t finish this one in 45 minutes. Anything it wrote is below and in Review drafts; press Write it to try again.', 'error');
         return;
       }
       askShowWorking();
@@ -1598,12 +1830,11 @@
       askNote = '';
       askOver = false;
       Object.keys(askItems).forEach((k) => { delete askItems[k]; });
-      if (shownPost) { linkPost(null); refresh(); }
       ownInstead = false;
       $x('x-ask-results').innerHTML = '';
       $x('x-ask-watch').hidden = !/^https:\/\/claude\.ai\//.test(sessionUrl || '');
       if (sessionUrl) $x('x-ask-watch').href = sessionUrl;
-      if (topic && !$x('x-topic').value.trim()) $x('x-topic').value = topic;
+      if (topic && !$x('x-topic').value.trim()) { $x('x-topic').value = topic; paintBegin(); }
       askBusy(true);
       askShowWorking();
       askTick = setInterval(askShowWorking, 1000);
@@ -1612,6 +1843,7 @@
     }
     async function askStart() {
       const topic = $x('x-topic').value.trim();
+      if (looksLikeLink(topic)) { shareLink(topic); return; }
       if (!topic) { askStatus('Type an idea first, e.g. \u201cChristmas\u201d or \u201cthe first iPod\u201d.', 'error'); $x('x-topic').focus(); return; }
       askBusy(true);
       askStarted = Date.now();
@@ -1668,7 +1900,9 @@
       } catch (e) { /* the table isn't there yet: nothing to pick up */ }
     }
 
-    ['x-text', 'x-link'].forEach((id) => $x(id).addEventListener('input', refresh));
+    $x('x-link').addEventListener('input', linkChanged);
+    $x('x-link-where').addEventListener('change', linkChanged);
+    $x('x-tags').addEventListener('change', tagsChanged);
     $x('x-card-label').addEventListener('input', () => { cardLabelOwn = true; refresh(); });
     ['x-card-headline', 'x-card-line', 'x-card-title', 'x-card-emoji'].forEach((id) => $x(id).addEventListener('input', () => { cardFieldsOwn = true; refresh(); }));
     // The source isn't guessed from the post, so typing it leaves the
@@ -1677,17 +1911,12 @@
     $x('x-card-style').addEventListener('change', refresh);
     window.FactsKit.mountIconPicker($x('x-card-icon-picker'), $x('x-card-icon'), $x('x-card-emoji'), refresh);
     const markIcon = () => { if ($x('x-card-icon-picker').markPicked) $x('x-card-icon-picker').markPicked(); };
-    $x('x-preview').addEventListener('input', () => {
-      if (shownPost) { shownPost.post.setText($x('x-preview').value); return; }
-      previewOwn = true;
-      updateCount();
-    });
-    $x('x-preview-reset').addEventListener('click', () => { previewOwn = false; refresh(); });
-    ['x-tags', 'x-link-where', 'x-card-on', 'x-card-photo-on'].forEach((id) => $x(id).addEventListener('change', refresh));
+    $x('x-preview').addEventListener('input', typed);
+    $x('x-card-photo-on').addEventListener('change', refresh);
 
     // The writing fields, always editable when the page is in view (a
     // phone coming back from X can leave them looking stuck).
-    const xFields = ['x-text', 'x-link', 'x-card-label', 'x-card-headline', 'x-card-line', 'x-card-title', 'x-card-source', 'x-card-icon', 'x-card-emoji', 'x-preview', 'x-topic', 'x-tags', 'x-link-where', 'x-card-on'];
+    const xFields = ['x-link', 'x-card-label', 'x-card-headline', 'x-card-line', 'x-card-title', 'x-card-source', 'x-card-icon', 'x-card-emoji', 'x-preview', 'x-topic', 'x-tags', 'x-link-where', 'x-make-words', 'x-make-title'];
     function unlockFields() {
       xFields.forEach((id) => { const el = $x(id); if (el) { el.disabled = false; el.readOnly = false; } });
     }
@@ -1717,74 +1946,104 @@
       cardUrl = null;
       $x('x-card').removeAttribute('src');
       $x('x-preview').value = '';
+      placedLink = '';
       $x('x-link-note').hidden = true;
     }
 
-    function clearPost() {
+    // Whatever draft the composer held stays in its list as it is.
+    function leaveDraft() {
+      composerDraft = null;
+      composerItem = null;
+      composerSources = [];
+      claudePic = '';
+      picPicked = false;
+      if (picMode === 'claude') picMode = 'card';
+      paintTiles();
+    }
+    // keepStart: what was typed to start from stays (a post of Claude's
+    // is being opened).
+    function clearPost(keepStart) {
       // Hand edits are forgotten first, so nothing below can leave the
-      // last post's wording stuck in the X box or on the card.
+      // last post's wording stuck in the box or on the card.
       forgetPostState();
+      leaveDraft();
       $x('x-text').value = '';
       $x('x-link').value = '';
       $x('x-link-where').value = 'reply';
       // Back to the defaults.
       $x('x-tags').checked = true;
-      $x('x-card-on').checked = true;
       $x('x-card-label').value = 'Did you know?';
-      $x('x-topic').value = '';
-      $x('x-ideas').innerHTML = '';
+      if (keepStart !== true) {
+        $x('x-topic').value = '';
+        $x('x-ideas').innerHTML = '';
+        $x('x-article-note').textContent = '';
+        paintBegin();
+      }
       $x('x-after').hidden = true;
-      // The last post's Buffer message and draft go with it.
-      composerDraft = null;
-      composerSources = [];
       setEditing(false);
       $x('x-buffer-note').hidden = true;
       $x('x-sent-done').hidden = true;
       $x('x-done-row').hidden = false;
       $x('x-buffer-when').hidden = true;
+      $x('x-card-edit').open = false;
+      openTool('');
       dropPhotos();
+      photosOnCard = true;
+      showMade(null);
+      $x('x-make-words').value = '';
+      makeNote('');
       sentThisPost = false;
       unlockFields();
-      refresh();
+      setPic('card');
     }
 
-    // Pasting into an empty post box, or over the whole of it, is a new
-    // post: the X box and card follow the new words, whatever was edited
-    // by hand for the last one (and even if Clear never ran: a browser
-    // that has blocked its "Clear this post?" question cancels it).
-    $x('x-text').addEventListener('paste', () => {
-      const box = $x('x-text');
+    // Pasting words into an empty post box, or over the whole of it, is a
+    // new post: the card follows the new words, whatever was edited by
+    // hand for the last one.
+    $x('x-preview').addEventListener('paste', (e) => {
+      if (e.defaultPrevented || !(e.clipboardData && e.clipboardData.getData('text'))) return;
+      const box = $x('x-preview');
       const whole = !box.value.trim() || (box.selectionStart === 0 && box.selectionEnd === box.value.length);
       if (whole) forgetPostState();
       // Photos that went out with the last post don't join the next one.
-      if (whole && sentThisPost) dropPhotos();
+      if (whole && sentThisPost) { dropPhotos(); showMade(null); sentThisPost = false; }
     });
 
     // In the phone web app: the share sheet takes the card image and the
     // words into the X app together (Post to X can only carry the words).
     if (navigator.share && document.documentElement.classList.contains('admin-embed')) {
       $x('x-share-btn').hidden = false;
-      // Sharing is the main way to post from the phone.
-      $x('x-post-btn').classList.remove('admin-btn--primary');
       $x('x-share-btn').addEventListener('click', async () => {
-        const origin = window.location.origin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        // The card goes as the picture itself, so its link is the plain one.
-        const text = postText().replace(new RegExp(origin + '/c/[0-9a-z]+/', 'gi'), window.location.origin + '/');
+        const text = postText();
         if (!text) return;
+        const note = $x('x-buffer-note');
+        const say = (words) => { note.hidden = !words; note.textContent = words; };
+        note.classList.remove('x-card-note');
         // Copied first, in case the app picked from the share sheet drops it.
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(() => {});
-        let file = null;
-        if (wantsCard()) {
-          try { file = await window.FactsKit.factImageFile($x('x-text').value.trim(), $x('x-card-label').value.trim() || 'Did you know?', cardFields()); } catch (err) { file = null; }
-        } else if (shownPost && cardUrl) {
-          try { file = new File([await (await fetch(cardUrl)).blob()], 'apple-sunset-post.png', { type: 'image/png' }); } catch (err) { file = null; }
+        // A video takes a few seconds to make, and a phone only opens its
+        // share sheet straight after a tap: so it is made on the first
+        // tap and shared on the second.
+        if (picMode === 'made' && made && !(made.file && made.fileFor === made.title.trim())) {
+          const slow = made.moving;
+          $x('x-share-btn').disabled = true;
+          try { await madeFile((done) => say('Making the video\u2026 ' + Math.round(done * 100) + '%')); say(slow ? 'Ready: tap Share to X again.' : ''); } catch (err) { say(err.message); }
+          $x('x-share-btn').disabled = false;
+          if (slow) return;
         }
-        const withCard = file && navigator.canShare && navigator.canShare({ files: [file] });
+        let file = null;
         try {
-          await navigator.share(withCard ? { text, files: [file] } : { text });
+          if (wantsCard()) file = await window.FactsKit.factImageFile($x('x-text').value.trim(), $x('x-card-label').value.trim() || 'Did you know?', cardFields());
+          else if (picMode === 'made' && made) file = await madeFile();
+          else if (picMode === 'claude' && claudePic) file = new File([await (await fetch(claudePic)).blob()], 'apple-sunset-post.png', { type: 'image/png' });
+        } catch (err) { file = null; }
+        const files = picMode === 'photos' && !photoCard() ? xPhotos.map((p) => p.file) : file ? [file] : [];
+        const withFiles = files.length && navigator.canShare && navigator.canShare({ files });
+        try {
+          await navigator.share(withFiles ? { text, files } : { text });
           sentThisPost = true;
-          if (shownPost) markDraft(shownPost.post.id, { status: 'posted', text: shownPost.post.words() }).then(loadDrafts);
-          else draftPosted();
+          draftPosted();
+          showSent('\u2713 Shared', '');
         } catch (err) {
           if (err && err.name === 'AbortError') return;
           $x('x-buffer-note').hidden = false;
@@ -1794,18 +2053,18 @@
     }
     $x('x-post-btn').addEventListener('click', () => {
       sentThisPost = true;
-      if (shownPost) markDraft(shownPost.post.id, { status: 'posted', text: shownPost.post.words() }).then(loadDrafts);
-      else draftPosted();
-      window.open('https://x.com/intent/post?text=' + encodeURIComponent(postText()), '_blank', 'noopener');
+      window.open('https://x.com/intent/post?text=' + encodeURIComponent(textForX()), '_blank', 'noopener');
+      draftPosted();
+      paintNext();
+      $x('x-after-pic').hidden = !hasPicture() || (!!linkInPost() && wantsCard());
       $x('x-after-reply').hidden = !replyText();
       $x('x-after').hidden = false;
       $x('x-after').scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
-    // Emoji buttons: added where you were last typing (the post, a card
-    // field or the X box), at the cursor; into the X box at its end if
-    // nothing has been clicked into yet. In the X box that counts as
-    // editing it by hand; anywhere else the X box and card follow as usual.
-    const EMOJI_TARGETS = ['x-text', 'x-preview', 'x-card-label', 'x-card-title', 'x-card-headline', 'x-card-line', 'x-card-source'];
+    // Emoji buttons: added where you were last typing (the post or a card
+    // field), at the cursor; at the end of the post if nothing has been
+    // clicked into yet.
+    const EMOJI_TARGETS = ['x-preview', 'x-card-label', 'x-card-title', 'x-card-headline', 'x-card-line', 'x-card-source'];
     let emojiTarget = 'x-preview';
     const carets = {};
     EMOJI_TARGETS.forEach((id) => ['focus', 'select', 'keyup', 'click', 'input'].forEach((ev) => $x(id).addEventListener(ev, () => {
@@ -1814,8 +2073,7 @@
       carets[id] = [box.selectionStart, box.selectionEnd];
     })));
     document.querySelectorAll('#x-emoji-row .x-emoji').forEach((btn) => btn.addEventListener('click', () => {
-      let id = emojiTarget;
-      if (id === 'x-preview' && !$x('x-preview').value.trim()) id = 'x-text';
+      const id = emojiTarget;
       const box = $x(id);
       const [start, end] = carets[id] || [box.value.length, box.value.length];
       box.setRangeText(btn.dataset.emoji, start, end, 'end');
@@ -1874,29 +2132,32 @@
     // Either way at the top of the page (in the phone app too, where the
     // screen around this page is what scrolls).
     function startNewPost() {
-      const back = fromDraft && !fromAsk;
+      const back = fromDraft;
       // One of Claude's that has gone out is finished with.
-      if (shownPost && sentThisPost) shownPost.post.finish();
-      linkPost(null);
-      clearPost();
-      linkNext();
+      if (sentThisPost) tiles().filter((t) => t.classList.contains('is-done')).forEach((t) => t.remove());
+      if (sentThisPost && !tiles().length && !askWorking) askStatus('', '');
+      clearPost(tiles().length > 0);
       if (back) {
         showXView('drafts', true);
         checkDrafts();
-      }
+      } else takeNext();
       $x('tab-x').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
-    // Done. A post that hasn't gone to X or Buffer yet is checked first,
-    // so a stray tap doesn't lose it.
+    // Start again. A post that hasn't gone out yet is checked first, so a
+    // stray tap doesn't lose it (one of Claude's stays where it was).
     $x('x-done-btn').addEventListener('click', () => {
-      if (shownPost && !sentThisPost) {
-        ownInstead = true;
-        linkPost(null);
-        refresh();
-        $x('x-text').focus();
-        return;
-      }
-      if ($x('x-text').value.trim() && !sentThisPost && !confirmByTap($x('x-done-btn'), fromDraft ? 'Not sent yet: tap again to leave it' : 'Not sent yet: tap again to clear it')) return;
+      if (!composerItem && $x('x-text').value.trim() && !sentThisPost && !confirmByTap($x('x-done-btn'), 'Not sent yet: tap again to clear it')) return;
+      ownInstead = true;
+      startNewPost();
+      $x('x-preview').focus({ preventScroll: true });
+    });
+    $x('x-reject-btn').addEventListener('click', async () => {
+      if (!composerDraft || !confirmByTap($x('x-reject-btn'), 'Tap again to delete it')) return;
+      const id = composerDraft;
+      const tile = tiles().find((t) => t.item === composerItem);
+      if (tile) tile.remove();
+      await markDraft(id, { status: 'rejected' });
+      loadDrafts();
       startNewPost();
     });
     $x('x-another-btn').addEventListener('click', startNewPost);
@@ -1919,7 +2180,7 @@
     $x('x-edit-btn').addEventListener('click', () => {
       $x('x-after').hidden = true;
       unlockFields();
-      $x('x-text').focus();
+      $x('x-preview').focus();
     });
     $x('x-copy-btn').addEventListener('click', () => {
       const text = postText();
@@ -1930,8 +2191,24 @@
       }).catch(() => window.prompt('Copy this:', text));
     });
     $x('x-card-btn').addEventListener('click', async () => {
-      if (!cardUrl) return;
       const link = document.createElement('a');
+      if (picMode === 'made') {
+        if (!made) return;
+        const btn = $x('x-card-btn');
+        btn.disabled = true;
+        try {
+          const file = await madeFile((done) => { btn.textContent = 'Making the video\u2026 ' + Math.round(done * 100) + '%'; });
+          link.href = URL.createObjectURL(file);
+          link.download = file.name;
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+        } catch (err) { makeNote('Not downloaded: ' + err.message, true); }
+        btn.disabled = false;
+        paintPic();
+        return;
+      }
+      const cardUrl = $x('x-card').getAttribute('src');
+      if (!cardUrl) return;
       // (Claude's picture is kept elsewhere, and only a copy can be saved.)
       if (/^https:/.test(cardUrl)) {
         try { link.href = URL.createObjectURL(await (await fetch(cardUrl)).blob()); } catch (err) { window.open(cardUrl, '_blank', 'noopener'); return; }
@@ -2055,21 +2332,14 @@
         photosChanged();
       });
       const n = xPhotos.length;
-      const alone = n > 0 && !photoCard();
-      photoGrid($x('x-photo-preview'), alone ? xPhotos : []);
-      $x('x-photos-btn').textContent = morePhotosText(n, newsCard ? 'Use my own photos instead' : 'Add photos to the card');
+      $x('x-photos-btn').textContent = morePhotosText(n, 'Add photos');
       $x('x-photos-btn').disabled = n >= MAX_X_PHOTOS;
-      $x('x-photos-hint').textContent = !n ? (newsCard ? 'Up to ' + MAX_X_PHOTOS + '. They go out in place of the card.' : 'Up to ' + MAX_X_PHOTOS + ' of your own, laid out for you.')
-        : alone ? (n === 1 ? 'This goes' : 'These go') + ' out in place of the card.' : '';
       $x('x-photos-how').hidden = !n || newsCard;
       $x('x-photos-how').querySelectorAll('[data-how]').forEach((b) => {
         const on = (b.getAttribute('data-how') === 'card') === photosOnCard;
         b.classList.toggle('is-on', on);
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
-      // The card's own switch means nothing while there are photos.
-      $x('x-card-on').closest('.x-card-toggle').hidden = n > 0;
-      $x('x-photos-send-note').hidden = !alone;
     }
     $x('x-photos-how').addEventListener('click', (e) => {
       const b = e.target.closest('[data-how]');
@@ -2093,8 +2363,6 @@
     async function addPhotos(files) {
       const picked = Array.from(files || []);
       if (!picked.length) return;
-      // The first ones go on the card, unless the card was switched off.
-      if (!xPhotos.length) photosOnCard = $x('x-card-on').checked;
       const btn = $x('x-photos-btn');
       btn.disabled = true;
       btn.textContent = 'Adding\u2026';
@@ -2158,7 +2426,7 @@
       const res = await fetch('/.netlify/functions/buffer', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'send', text: post.text, imageUrl: post.imageUrl || '', imageUrls: post.imageUrls || [], reply: post.reply || '', mode, dueAt: dueAt || null, hints: bufferHints() }),
+        body: JSON.stringify({ action: 'send', text: post.text, imageUrl: post.imageUrl || '', imageUrls: post.imageUrls || [], videoUrl: post.videoUrl || '', reply: post.reply || '', mode, dueAt: dueAt || null, hints: bufferHints() }),
       });
       const body = await res.json().catch(() => ({}));
       keepBufferHints(body);
@@ -2229,10 +2497,10 @@
     // The composer's draft went straight to X (Post to X, or the phone's
     // share sheet) rather than through Buffer: it is done all the same,
     // so it leaves the drafts.
-    // The same post under Start from, once sent from the composer.
+    // The same post among Claude's above, once sent from the composer.
     function askSent(id) {
-      const it = askItems[id] && askItems[id].item;
-      if (it && it.post) it.post.finish();
+      const tile = tiles().find((t) => t.item.post.draft().id === id);
+      if (tile) { tile.classList.add('is-done'); tile.disabled = true; }
     }
     async function draftPosted() {
       if (!composerDraft) return;
@@ -2247,65 +2515,76 @@
     // the card attached as an image (so the post carries the plain link,
     // not the card link that X would otherwise preview).
     let bufferSending = false;
+    // Sent: a green Done button says when it goes out, and the note under
+    // the buttons says what happened to the reply.
+    function showSent(what, note) {
+      $x('x-sent-what').textContent = what;
+      $x('x-sent-done').hidden = false;
+      $x('x-done-row').hidden = true;
+      $x('x-buffer-note').textContent = note;
+      $x('x-buffer-note').hidden = !note;
+      paintNext();
+      $x('x-sent-done').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    // The picture showing, saved where Buffer can fetch it.
+    async function pictureForBuffer(say) {
+      if (picMode === 'claude' && claudePic) return { imageUrl: claudePic };
+      if (picMode === 'made' && made) {
+        const url = await madeUrl((done) => say('Making the video\u2026 ' + Math.round(done * 100) + '%'));
+        return made.moving ? { videoUrl: url } : { imageUrl: url };
+      }
+      if (picMode === 'photos' && xPhotos.length && !photoCard()) return { imageUrls: await photoUrls(xPhotos) };
+      if (wantsCard()) return { imageUrl: await cardImageUrl($x('x-text').value.trim(), $x('x-card-label').value.trim() || 'Did you know?', cardFields()) };
+      return {};
+    }
     async function sendComposer(mode, dueAt) {
       const note = $x('x-buffer-note');
-      note.hidden = false;
+      const say = (words) => { note.hidden = !words; note.textContent = words; };
       note.classList.remove('x-card-note');
-      const body = shownPost ? postText() : $x('x-text').value.trim();
-      if (!body) { note.textContent = 'Write a post first.'; return; }
+      const text = postText();
+      if (!text) { say('Write a post first.'); return; }
+      if (bufferSending) return;
       bufferSending = true;
-      const link = linkInPost();
-      const text = previewOwn ? postText() : window.FactsKit.xPostText(body, { hashtags: $x('x-tags').checked, products: cachedProducts, link });
+      const sendButtons = ['x-share-btn', 'x-buffer-now-btn', 'x-buffer-queue-btn', 'x-buffer-schedule-btn'];
+      sendButtons.forEach((id) => { $x(id).disabled = true; });
+      const body = $x('x-text').value.trim();
       const reply = replyText();
-      note.textContent = 'Sending to Buffer\u2026';
+      say('Sending to Buffer\u2026');
       try {
-        const label = $x('x-card-label').value.trim() || 'Did you know?';
-        let sent;
-        if (shownPost) {
-          // Claude's post sends itself, with whichever picture it shows.
-          sent = await shownPost.post.send(mode, dueAt);
-        } else {
-          // The writer's own photos when they go by themselves, else the card.
-          const imageUrls = xPhotos.length && !photoCard() ? await photoUrls(xPhotos) : [];
-          const imageUrl = !imageUrls.length && wantsCard() ? await cardImageUrl(body, label, cardFields()) : '';
-          sent = await sendToBuffer({ text, imageUrl, imageUrls, reply }, mode, dueAt);
-        }
+        const picture = await pictureForBuffer(say);
+        say('Sending to Buffer\u2026');
+        const sent = await sendToBuffer(Object.assign({ text, reply }, picture), mode, dueAt);
         sentThisPost = true;
-        // Sent: a green Done button says when it goes out, and the note
-        // under the buttons says what happened to the reply.
         const goesOut = sent.dueAt || dueAt;
-        $x('x-sent-what').textContent = '\u2713 ' + (mode === 'schedule' ? 'Scheduled for ' + whenText(goesOut)
-          : goesOut ? 'In your Buffer queue, going out ' + whenText(goesOut) : 'Added to your Buffer queue');
-        $x('x-sent-done').hidden = false;
-        $x('x-done-row').hidden = true;
-        note.textContent = replyNote(sent).trim();
-        note.hidden = !note.textContent;
+        const id = composerDraft;
+        if (id) askSent(id);
+        showSent('\u2713 ' + (mode === 'schedule' ? 'Scheduled for ' + whenText(goesOut)
+          : goesOut ? 'In your Buffer queue, going out ' + whenText(goesOut) : 'Added to your Buffer queue'), replyNote(sent).trim());
         if (sent.replyDropped) note.classList.add('x-card-note');
-        $x('x-sent-done').scrollIntoView({ behavior: 'smooth', block: 'center' });
         setTimeout(reloadScheduled, 1500);
         if (composerDraft) {
-          await markDraft(composerDraft, { status: mode === 'schedule' ? 'scheduled' : 'queued', buffer_post_id: sent.id || null, scheduled_for: sent.dueAt || dueAt || null, text: body });
-          askSent(composerDraft);
           composerDraft = null;
+          await markDraft(id, { status: mode === 'schedule' ? 'scheduled' : 'queued', buffer_post_id: sent.id || null, scheduled_for: sent.dueAt || dueAt || null, text: body });
           loadDrafts();
         }
       } catch (err) {
         note.classList.add('x-card-note');
-        note.textContent = 'Not sent: ' + err.message;
+        say('Not sent: ' + err.message);
       }
       bufferSending = false;
+      updateCount();
     }
     // A Buffer message ("Not sent: ...", "Added to your queue") is about the
     // post as it was when sent: once the post or its options change, it
     // goes, so it never looks like a verdict on the new wording.
     function forgetBufferNote(e) {
-      if (bufferSending || e.target.closest('#x-buffer-when, #x-drafts')) return;
+      if (bufferSending || e.target.closest('#x-buffer-when, #x-drafts, #x-step-start')) return;
       $x('x-buffer-note').hidden = true;
       $x('x-sent-done').hidden = true;
       $x('x-done-row').hidden = false;
     }
     ['input', 'change'].forEach((type) => $x('tab-x').addEventListener(type, forgetBufferNote));
-    ['x-card-icon-picker', 'x-emoji-row', 'x-over-tags', 'x-preview-reset'].forEach((id) => $x(id).addEventListener('click', forgetBufferNote));
+    ['x-card-icon-picker', 'x-emoji-row', 'x-over-tags', 'x-pic-kinds'].forEach((id) => $x(id).addEventListener('click', forgetBufferNote));
     $x('x-buffer-queue-btn').addEventListener('click', () => sendComposer('queue'));
     const composerWhen = whenRow($x('x-buffer-when'), (at) => sendComposer('schedule', at));
     $x('x-buffer-now-btn').addEventListener('click', () => composerWhen.soon());
@@ -2912,7 +3191,6 @@
         $x('x-card-style').value = fields.style || 'auto';
         if (photo) { cardPhoto = { key: photo.key, src: photo.src }; $x('x-card-photo-on').checked = true; paintCardPhoto(); }
         cardFieldsOwn = true;
-        $x('x-card-on').checked = true;
         composerDraft = d.id;
         setEditing(true);
         refresh();
@@ -3001,8 +3279,8 @@
       let usePicture = !!picture;
       const main = document.createElement('div');
       main.className = 'x-draft-main';
-      // Tells Check and send, when it is showing this post.
-      const changed = () => { if (shownPost === item) paintLinked(); };
+      // Tells its tile above the composer, when it has one.
+      const changed = () => { if (item.post && item.post.onChange) item.post.onChange(); };
       const text = document.createElement('textarea');
       text.className = 'x-draft-text';
       text.rows = 4;
@@ -3174,9 +3452,6 @@
         picToggle.textContent = usePicture ? 'Use the standard card instead' : 'Use Claude\u2019s picture';
         picNote.hidden = !(card.image_pending && !picture) || !!own.show;
         picNote.textContent = 'Claude is designing a picture for this one\u2026 The standard card is shown until it arrives.';
-        // The composer makes standard cards only, so a draft going out
-        // with Claude's picture is edited here, in its own box.
-        editBtn.hidden = showsPicture();
         changed();
       }
       picToggle.addEventListener('click', () => { usePicture = !usePicture; showPicture(); });
@@ -3191,33 +3466,15 @@
       item.pictureDone = () => { card.image_pending = false; picNote.hidden = true; };
       showPicture();
 
-      // This post as Check and send shows it (see linkPost).
+      // This post for the composer (see openDraft) and its tile.
       item.post = {
-        id: d.id,
+        onChange: null,
         text: () => text.value,
         setText: (t) => { text.value = t; showCount(); drawTags(); },
-        words: () => wordsOnly(),
-        reply: () => draftReply(),
-        picture: () => (own.show === 'alone' ? { photos: own.photos } : { src: img.hidden ? '' : img.getAttribute('src') || '' }),
-        send: async (mode, dueAt) => {
-          const sent = await send(mode, dueAt);
-          if (!sent) throw new Error(note.textContent.replace(/^Not sent: /, ''));
-          return sent;
-        },
-        finish: () => { busy(true); item.classList.add('is-done', 'is-sent'); if (!note.textContent) { note.classList.add('x-sent-note'); note.textContent = '\u2713 Sent.'; } },
+        claudePic: () => picture,
+        picture: () => (img.hidden ? '' : img.getAttribute('src') || ''),
+        draft: () => ({ id: d.id, text: text.value, label, fields, link, reply: !!draftReply(), sources: Array.isArray(d.sources) ? d.sources : [], picture, usePicture: showsPicture(), photos: own.show ? own.photos : [], show: own.show }),
       };
-      const pick = document.createElement('button');
-      pick.type = 'button';
-      pick.className = 'admin-btn admin-btn--primary x-draft-pick';
-      pick.textContent = 'Check and send this one';
-      pick.addEventListener('click', () => {
-        if ($x('x-text').value.trim() && !sentThisPost && !window.confirm('Replace the post you are writing with this one?')) return;
-        linkPost(null);
-        clearPost();
-        ownInstead = false;
-        linkPost(item);
-      });
-      actions.prepend(pick);
 
       const busy = (on) => { [queueBtn, nowBtn, schedBtn, editBtn, rejectBtn].forEach((b) => { b.disabled = on; }); };
       async function send(mode, dueAt) {
@@ -3260,37 +3517,16 @@
       // nine in the morning.
       schedBtn.addEventListener('click', () => draftWhen.pick(postOn && postOn > todayIso ? postOn + 'T09:00' : defaultPickTime()));
       editBtn.addEventListener('click', () => {
+        // (The post already being written is only replaced once agreed.)
+        if (!composerItem && $x('x-text').value.trim() && !sentThisPost && !window.confirm('Replace the post you are writing with this one?')) return;
         showXView('compose', true);
-        const ask = $x('x-ask-results').contains(item);
-        if (shownPost) linkPost(null);
-        // (Not taken if the post already being written was kept.)
-        if (!useIdea({ kind: label, text: wordsOnly(), link: d.link || '', sources: d.sources || [] })) return;
-        // Its card comes with it, to change there.
-        $x('x-card-headline').value = fields.headline;
-        $x('x-card-line').value = fields.line;
-        $x('x-card-title').value = fields.title;
-        $x('x-card-source').value = fields.source;
-        $x('x-card-style').value = fields.style || 'auto';
-        cardFieldsOwn = true;
-        $x('x-card-on').checked = true;
-        // And its photos (the composer's own from before don't join it).
-        dropPhotos();
-        if (own.show) {
-          xPhotos = own.photos.map((p) => copyPhoto(p));
-          photosOnCard = own.show === 'card';
-          renderPhotos();
-        }
-        composerDraft = d.id;
-        setEditing(true, ask);
-        refresh();
+        openDraft(item, true);
         $x('tab-x').scrollIntoView({ block: 'start' });
       });
       rejectBtn.addEventListener('click', async () => {
         busy(true);
         await markDraft(d.id, { status: 'rejected' });
-        if (shownPost === item) { linkPost(null); refresh(); }
         item.remove();
-        linkNext();
         loadDrafts();
       });
       return item;

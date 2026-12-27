@@ -56,44 +56,21 @@ async function draw(words, moving) {
     const text = msg.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
     const art = FilmKit.cleanArt(text, moving);
     if (FilmKit.countShapes(art) < 3) return { why: 'empty' };
-    return { art, usage: { input: msg.usage.input_tokens, output: msg.usage.output_tokens } };
+    return { art };
   } catch (e) {
     console.error('x-draw failed:', e && e.status, e && e.message);
     if (e instanceof Anthropic.APIConnectionTimeoutError) return { why: 'slow' };
     if (e instanceof Anthropic.RateLimitError || (e && (e.status === 529 || e.status === 503))) return { why: 'busy' };
-    return { why: 'failed', said: oneLine(e && e.message, 160) };
+    return { why: 'failed' };
   }
-}
-
-// A one-time check that drawing works on this site, taken out again once
-// it has been read. Each of the two fixed scenes can be drawn once only.
-const CHECKS = {
-  still: 'the original Bondi Blue iMac G3 on a beach at sunrise, with palm trees',
-  film: 'an orange sun setting behind the first iPod as it dances to music on a hill, with musical notes floating up',
-};
-async function selfCheck(kind) {
-  const id = 'x-draw-check-' + kind;
-  const had = await readRow(id);
-  if (had) return json(200, had);
-  await saveRow(id, { state: 'drawing' });
-  const started = Date.now();
-  const made = await draw(CHECKS[kind], kind === 'film');
-  const out = Object.assign({ on: !!process.env.ANTHROPIC_API_KEY, seconds: Math.round((Date.now() - started) / 100) / 10 }, made);
-  await saveRow(id, out);
-  return json(200, out);
 }
 
 export default async (req) => {
-  if (req.method === 'GET') {
-    const kind = new URL(req.url).searchParams.get('check');
-    if (kind === 'still' || kind === 'film') { try { return await selfCheck(kind); } catch (e) { return json(502, { error: e.message }); } }
-    return json(200, { on: !!process.env.ANTHROPIC_API_KEY });
-  }
   if (req.method !== 'POST') return json(405, { ok: false, error: 'Method not allowed' });
   const denied = await owner.ownerCheck({ headers: { authorization: req.headers.get('authorization') || '' } });
   if (denied) return json(denied.statusCode, { ok: false, error: denied.error });
   const body = await req.json().catch(() => ({}));
-  const words = oneLine(body.words, 400);
+  const words = oneLine(body.words, 600);
   if (words.length < 3) return json(400, { ok: false, error: 'Describe it first, in a few words or a sentence.' });
   try {
     const today = new Date().toISOString().slice(0, 10);

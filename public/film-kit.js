@@ -338,7 +338,8 @@
     let on = true;
     const started = performance.now();
     const draw = () => {
-      if (!on) return;
+      if (!on || !canvas.isConnected) return;
+      if (film.moving && !calm && canvas.offsetParent === null) { setTimeout(() => requestAnimationFrame(draw), 400); return; }
       const t = film.moving && !calm ? ((performance.now() - started) / 1000) % SECONDS : stillAt(film);
       frame(ctx, canvas.width, film, t, typeof title === 'function' ? title() : title);
       if (film.moving && !calm) requestAnimationFrame(draw);
