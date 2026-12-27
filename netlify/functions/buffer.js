@@ -80,11 +80,12 @@ const SHAPE_ERROR = /unknown|not defined|cannot query|expected|undefined field|f
 // Buffer takes that as a thread: metadata.twitter.thread lists every
 // post, the first included (it repeats the post's own text), and each
 // carries its own pictures.
-function mutations(text, channelId, imageUrls, mode, dueAt, reply) {
+// videoUrl: one video instead of pictures.
+function mutations(text, channelId, imageUrls, mode, dueAt, reply, videoUrl) {
   const base = 'text: ' + lit(text) + ', channelId: ' + lit(channelId) + ', schedulingType: automatic, ' +
     (mode === 'schedule' ? 'mode: customScheduled, dueAt: ' + lit(dueAt) : 'mode: addToQueue');
-  const list = '[' + imageUrls.map((u) => '{ image: { url: ' + lit(u) + ' } }').join(', ') + ']';
-  const assets = imageUrls.length
+  const list = videoUrl ? '[{ video: { url: ' + lit(videoUrl) + ' } }]' : '[' + imageUrls.map((u) => '{ image: { url: ' + lit(u) + ' } }').join(', ') + ']';
+  const assets = videoUrl ? ['assets: ' + list] : imageUrls.length
     ? ['assets: ' + list, 'assets: { images: [' + imageUrls.map((u) => '{ url: ' + lit(u) + ' }').join(', ') + '] }']
     : [''];
   const thread = (firstAssets) => 'metadata: { twitter: { thread: [{ text: ' + lit(text) + (firstAssets ? ', assets: ' + list : '') + ' }, { text: ' + lit(reply) + ' }] } }';
@@ -92,8 +93,8 @@ function mutations(text, channelId, imageUrls, mode, dueAt, reply) {
   // the same post); failing that shape, on one or the other.
   const inputs = !reply
     ? assets.map((a) => base + (a ? ', ' + a : ''))
-    : imageUrls.length
-      ? [base + ', ' + assets[0] + ', ' + thread(true), base + ', ' + thread(true), base + ', ' + assets[0] + ', ' + thread(false), base + ', ' + assets[1] + ', ' + thread(false)]
+    : videoUrl || imageUrls.length
+      ? [base + ', ' + assets[0] + ', ' + thread(true), base + ', ' + thread(true), base + ', ' + assets[0] + ', ' + thread(false)].concat(assets[1] ? [base + ', ' + assets[1] + ', ' + thread(false)] : [])
       : [base + ', ' + thread(false)];
   const results = [
     '... on PostActionSuccess { post { id dueAt } } ... on MutationError { message }',
@@ -363,12 +364,12 @@ async function movePost(id, dueAt, hint, mode, channel) {
 // Sends a new post one way: { ok, post } when Buffer took it, { refused }
 // when Buffer said no to the post, { shape } when no form was accepted.
 const createShape = {};
-async function createAttempt(channel, text, imageUrls, mode, dueAt, reply) {
+async function createAttempt(channel, text, imageUrls, mode, dueAt, reply, videoUrl) {
   let lastShapeError = '';
   // The form Buffer took last time for this kind of post (with or without
   // a reply, with or without pictures) is tried first.
-  const kind = (reply ? 'r' : 'p') + (imageUrls.length ? 'i' : 'n');
-  const all = mutations(text, channel.id, imageUrls, mode, dueAt, reply).map((m, i) => ({ m, i }));
+  const kind = (reply ? 'r' : 'p') + (videoUrl ? 'v' : imageUrls.length ? 'i' : 'n');
+  const all = mutations(text, channel.id, imageUrls, mode, dueAt, reply, videoUrl).map((m, i) => ({ m, i }));
   const known = createShape[kind];
   if (known > 0 && known < all.length) all.unshift(all.splice(known, 1)[0]);
   for (const { m, i } of all) {
@@ -395,7 +396,7 @@ function takeHints(h) {
   if (!listShape && typeof h.list === 'string' && /^[0-4]:[01]$/.test(h.list)) listShape = h.list;
   if (h.together === false) noTogether = true;
   const c = h.create && typeof h.create === 'object' ? h.create : {};
-  ['pn', 'pi', 'rn', 'ri'].forEach((k) => { if (createShape[k] == null && Number.isInteger(c[k]) && c[k] >= 0 && c[k] < 12) createShape[k] = c[k]; });
+  ['pn', 'pi', 'pv', 'rn', 'ri', 'rv'].forEach((k) => { if (createShape[k] == null && Number.isInteger(c[k]) && c[k] >= 0 && c[k] < 12) createShape[k] = c[k]; });
 }
 const withHints = (out) => {
   try {
@@ -467,11 +468,14 @@ async function handle(event) {
     const isHttps = (u) => typeof u === 'string' && /^https:\/\//i.test(u);
     const imageUrls = (Array.isArray(input.imageUrls) ? input.imageUrls : []).filter(isHttps).slice(0, 4);
     if (!imageUrls.length && isHttps(input.imageUrl)) imageUrls.push(input.imageUrl);
+    // Or a video (an MP4 made by film-kit.js), which goes by itself.
+    const videoUrl = isHttps(input.videoUrl) ? input.videoUrl : '';
+    if (videoUrl) imageUrls.length = 0;
 
     // The reply to go out under it (the post's link), if there is one.
     const reply = String(input.reply || '').trim().slice(0, 280);
 
-    const attempt = (withReply) => createAttempt(channel, text, imageUrls, mode, dueAt, withReply ? reply : '');
+    const attempt = (withReply) => createAttempt(channel, text, imageUrls, mode, dueAt, withReply ? reply : '', videoUrl);
     let sent = await attempt(!!reply);
     // With a reply it is a thread, which Buffer may not take (its free
     // plan allows one waiting at a time): the post still goes, by itself,

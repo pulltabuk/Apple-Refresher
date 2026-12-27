@@ -3325,8 +3325,8 @@
     return String(post || '').replace(/\n*(?:#[A-Za-z0-9_]+[ \t]*)+(?=\n|$)/, '');
   }
 
-  // Why Post to X is off when a post is too long, for the line under the
-  // buttons, and whether taking the hashtags out would fix it.
+  // Why the send buttons are off when a post is too long, for the line
+  // under it, and whether taking the hashtags out would fix it.
   function xOverNote(post) {
     const len = xPostLength(post);
     if (!post || len <= 280) return null;
@@ -3334,7 +3334,7 @@
     const without = xWithoutHashtags(post);
     const tagsFix = without !== post && xPostLength(without) <= 280;
     return {
-      text: 'Post to X is off: the post is ' + over + ' character' + (over === 1 ? '' : 's') + ' over X\u2019s 280.' + (tagsFix ? ' Without the hashtags it fits.' : ' Shorten the text to post it.'),
+      text: 'This is ' + over + ' character' + (over === 1 ? '' : 's') + ' over X\u2019s 280.' + (tagsFix ? ' Without the hashtags it fits.' : ' Shorten it to send it.'),
       tagsFix,
     };
   }

@@ -5021,40 +5021,42 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
     <div class="x-compose" id="x-compose" data-x-panel="compose" hidden>
       <div class="x-editing" id="x-editing" hidden>
         <button type="button" id="x-editing-back" class="x-editing-back">&lsaquo; Back to drafts</button>
-        <span class="x-editing-title">Editing a draft</span>
       </div>
-      <div class="x-compose-main">
-        <section class="x-step" id="x-step-start" aria-labelledby="x-step-1">
-          <h3 class="x-step-title" id="x-step-1"><span class="x-step-num">1</span>Start from</h3>
-          <div class="x-start">
-            <div class="x-start-row">
-              <span class="x-start-label">Your data</span>
-              <div class="x-start-field"><button type="button" id="x-ideas-btn" class="admin-btn admin-btn--primary">Ideas from my data</button></div>
-            </div>
-            <div id="x-ideas" class="fact-suggestions"></div>
-            <div class="x-start-row">
-              <span class="x-start-label">An article</span>
-              <div class="x-start-field">
-                <input type="url" id="x-article" placeholder="Paste a link, e.g. from MacRumors" autocomplete="off" aria-label="Article link to share">
-                <button type="button" id="x-article-btn" class="admin-btn">Share</button>
+
+      <section class="x-box x-begin" id="x-step-start" aria-label="Start a post">
+        <div class="x-begin-bar">
+          <input type="text" id="x-topic" placeholder="Type an idea, or paste an article&rsquo;s link" autocomplete="off" aria-label="An idea for Claude, or an article&rsquo;s link">
+          <select id="x-ask-count" class="x-ask-count" aria-label="How many posts">
+            <option value="1">1 post</option>
+            <option value="3" selected>3 posts</option>
+            <option value="5">5 posts</option>
+          </select>
+          <button type="button" id="x-ask-btn" class="admin-btn admin-btn--primary">Write it</button>
+        </div>
+        <p class="x-begin-more">
+          <button type="button" class="x-link-btn" id="x-ideas-btn">Ideas from my data</button>
+          <button type="button" class="x-link-btn" id="x-begin-more-btn" aria-expanded="false" aria-controls="x-begin-extra">More</button>
+        </p>
+        <div class="x-begin-extra" id="x-begin-extra" hidden>
+          <p class="admin-hint x-bookmarklet-row">Drag <a id="x-bookmarklet" class="x-bookmarklet" href="#">&#8599; Tweet this</a> to your bookmarks bar, then click it on any article to make its post here.</p>
+          <p class="admin-hint x-ask-other"><button type="button" class="x-link-btn x-ask-app" id="x-claude-btn">Write it in the Claude app instead</button> <span id="x-ask-connected" hidden><button type="button" class="x-link-btn" id="x-ask-reconnect">Change Claude&rsquo;s token</button></span> <span id="x-claude-note"></span></p>
+          <textarea id="x-claude-request" class="x-chat-request" rows="5" readonly hidden aria-label="The request for Claude"></textarea>
+            <div class="x-chat" id="x-chat" hidden>
+              <p class="admin-hint x-chat-line"><span id="x-chat-status">Opens a new Claude chat each time.</span> <button type="button" class="x-chat-toggle" id="x-chat-edit" aria-expanded="false" aria-controls="x-chat-form">Use one chat</button></p>
+              <div class="x-chat-form" id="x-chat-form" hidden>
+                <label class="x-chat-label" for="x-chat-link">Link to your &ldquo;Social Media Posts&rdquo; chat in Claude</label>
+                <div class="x-start-field">
+                  <input type="url" id="x-chat-link" placeholder="https://claude.ai/chat/&hellip;" autocomplete="off" spellcheck="false">
+                  <button type="button" class="admin-btn" id="x-chat-save">Save</button>
+                  <button type="button" class="admin-btn admin-btn--ghost" id="x-chat-clear" hidden>Clear</button>
+                </div>
+                <p class="admin-hint">In Claude, start a chat and rename it &ldquo;Social Media Posts&rdquo;, then copy its address from the top of the browser and paste it here. From then on the Write button opens that chat with the request copied: paste it in and press Enter. The phone app uses the same chat.</p>
+                <p class="form-error" id="x-chat-error"></p>
               </div>
             </div>
-            <p class="admin-hint x-start-note" id="x-article-note">Writes the post and its card: the headline, your own figure for the product, credit to the site, and the article&rsquo;s photo on the card.</p>
-            <p class="admin-hint x-start-note x-bookmarklet-row">A button for your browser: drag <a id="x-bookmarklet" class="x-bookmarklet" href="#">&#8599; Tweet this</a> to your bookmarks bar (in Chrome, show the bar with Ctrl+Shift+B, or Cmd+Shift+B on a Mac). Click it while reading any article and the post and card are made for you.</p>
-            <div class="x-start-row">
-              <span class="x-start-label">Claude</span>
-              <div class="x-start-field x-ask-field">
-                <input type="text" id="x-topic" placeholder="An idea, e.g. Christmas, or the first iPod" autocomplete="off" aria-label="Idea for Claude">
-                <select id="x-ask-count" class="x-ask-count" aria-label="How many posts">
-                  <option value="1">1 post</option>
-                  <option value="3" selected>3 posts</option>
-                  <option value="5">5 posts</option>
-                </select>
-                <button type="button" id="x-ask-btn" class="admin-btn admin-btn--primary">Write</button>
-              </div>
-            </div>
-            <p class="admin-hint x-start-note" id="x-ask-note">Claude researches the idea, writes the posts and designs a picture for each, all on this page, usually in 2 to 5 minutes. Then check the one you like and send it.</p>
-            <div class="x-ask-connect x-start-note" id="x-ask-connect" hidden>
+        </div>
+        <p class="x-begin-note" id="x-article-note" aria-live="polite"></p>
+            <div class="x-ask-connect" id="x-ask-connect" hidden>
               <p class="x-ask-connect-title">Connect Claude (once)</p>
               <p class="admin-hint x-ask-where">The token is a long code that Claude makes for you. It isn&rsquo;t on this page yet: you get it from Claude in steps 1 and 2.</p>
               <ol class="x-ask-steps">
@@ -5069,64 +5071,80 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
               <p class="admin-hint">It is kept encrypted on the site, never shown again, and can only start that one task. It runs on your own Claude plan: there is nothing extra to pay.</p>
               <p class="form-error" id="x-ask-connect-error"></p>
             </div>
-            <div class="x-ask-status x-start-note" id="x-ask-status" hidden>
-              <span class="x-ask-status-text" id="x-ask-status-text" aria-live="polite"></span>
-              <a class="x-ask-watch" id="x-ask-watch" href="#" target="_blank" rel="noopener" hidden>Watch Claude work</a>
-            </div>
-            <div class="x-drafts-list x-ask-results" id="x-ask-results"></div>
-            <p class="admin-hint x-start-note x-ask-other"><span id="x-ask-connected" hidden>Claude is connected. <button type="button" class="x-chat-toggle" id="x-ask-reconnect">Change the token</button> &middot; </span>Or <button type="button" class="x-chat-toggle x-ask-app" id="x-claude-btn">open it in the Claude app instead</button> <span id="x-claude-note"></span></p>
-            <textarea id="x-claude-request" class="x-chat-request" rows="5" readonly hidden aria-label="The request for Claude"></textarea>
-            <div class="x-chat x-start-note" id="x-chat" hidden>
-              <p class="admin-hint x-chat-line"><span id="x-chat-status">Opens a new Claude chat each time.</span> <button type="button" class="x-chat-toggle" id="x-chat-edit" aria-expanded="false" aria-controls="x-chat-form">Use one chat</button></p>
-              <div class="x-chat-form" id="x-chat-form" hidden>
-                <label class="x-chat-label" for="x-chat-link">Link to your &ldquo;Social Media Posts&rdquo; chat in Claude</label>
-                <div class="x-start-field">
-                  <input type="url" id="x-chat-link" placeholder="https://claude.ai/chat/&hellip;" autocomplete="off" spellcheck="false">
-                  <button type="button" class="admin-btn" id="x-chat-save">Save</button>
-                  <button type="button" class="admin-btn admin-btn--ghost" id="x-chat-clear" hidden>Clear</button>
-                </div>
-                <p class="admin-hint">In Claude, start a chat and rename it &ldquo;Social Media Posts&rdquo;, then copy its address from the top of the browser and paste it here. From then on the Write button opens that chat with the request copied: paste it in and press Enter. The phone app uses the same chat.</p>
-                <p class="form-error" id="x-chat-error"></p>
-              </div>
-            </div>
-          </div>
-        </section>
+        <div class="x-ask-status" id="x-ask-status" hidden>
+          <span class="x-ask-status-text" id="x-ask-status-text" aria-live="polite"></span>
+          <a class="x-ask-watch" id="x-ask-watch" href="#" target="_blank" rel="noopener" hidden>Watch Claude work</a>
+        </div>
+        <div id="x-ideas" class="fact-suggestions"></div>
+        <div class="x-ask-results" id="x-ask-results"></div>
+      </section>
 
-        <section class="x-step" aria-labelledby="x-step-2">
-          <h3 class="x-step-title" id="x-step-2"><span class="x-step-num">2</span>Write the post</h3>
-          <textarea id="x-text" class="x-text" rows="4" placeholder="Write or paste your post here"></textarea>
-          <div class="x-options">
-            <label class="x-link-label" for="x-link">Link</label>
-            <input type="text" id="x-link" placeholder="https://applesunset.com/" autocomplete="off">
+      <section class="x-box x-post" aria-label="Your post">
+        <div class="x-post-words">
+          <h3 class="x-post-title"><label for="x-preview">Your post</label></h3>
+          <textarea id="x-preview" class="x-preview" rows="8" placeholder="Write your post here"></textarea>
+          <textarea id="x-text" hidden aria-hidden="true" tabindex="-1"></textarea>
+          <div class="x-post-tools">
+            <button type="button" class="x-tool" data-x-tool="x-emoji-row" aria-expanded="false" aria-controls="x-emoji-row">Emoji</button>
+            <button type="button" class="x-tool" data-x-tool="x-tag-box" aria-expanded="false" aria-controls="x-tag-box">Tag</button>
+            <button type="button" class="x-tool" data-x-tool="x-link-row" aria-expanded="false" aria-controls="x-link-row">Link</button>
+            <span id="x-count" class="x-count"></span>
+          </div>
+          <div class="x-emoji-row" id="x-emoji-row" hidden><button type="button" class="x-emoji" data-emoji="🍎" aria-label="Add 🍎">🍎</button><button type="button" class="x-emoji" data-emoji="🍏" aria-label="Add 🍏">🍏</button><button type="button" class="x-emoji" data-emoji="📱" aria-label="Add 📱">📱</button><button type="button" class="x-emoji" data-emoji="💻" aria-label="Add 💻">💻</button><button type="button" class="x-emoji" data-emoji="🖥️" aria-label="Add 🖥️">🖥️</button><button type="button" class="x-emoji" data-emoji="⌚" aria-label="Add ⌚">⌚</button><button type="button" class="x-emoji" data-emoji="🎧" aria-label="Add 🎧">🎧</button><button type="button" class="x-emoji" data-emoji="📺" aria-label="Add 📺">📺</button><button type="button" class="x-emoji" data-emoji="⌨️" aria-label="Add ⌨️">⌨️</button><button type="button" class="x-emoji" data-emoji="🖱️" aria-label="Add 🖱️">🖱️</button><button type="button" class="x-emoji" data-emoji="🔋" aria-label="Add 🔋">🔋</button><button type="button" class="x-emoji" data-emoji="🔌" aria-label="Add 🔌">🔌</button><button type="button" class="x-emoji" data-emoji="📸" aria-label="Add 📸">📸</button><button type="button" class="x-emoji" data-emoji="🎮" aria-label="Add 🎮">🎮</button><button type="button" class="x-emoji" data-emoji="🎵" aria-label="Add 🎵">🎵</button><button type="button" class="x-emoji" data-emoji="💡" aria-label="Add 💡">💡</button><button type="button" class="x-emoji" data-emoji="📅" aria-label="Add 📅">📅</button><button type="button" class="x-emoji" data-emoji="🗓️" aria-label="Add 🗓️">🗓️</button><button type="button" class="x-emoji" data-emoji="⏳" aria-label="Add ⏳">⏳</button><button type="button" class="x-emoji" data-emoji="⏰" aria-label="Add ⏰">⏰</button><button type="button" class="x-emoji" data-emoji="🆕" aria-label="Add 🆕">🆕</button><button type="button" class="x-emoji" data-emoji="🔜" aria-label="Add 🔜">🔜</button><button type="button" class="x-emoji" data-emoji="💰" aria-label="Add 💰">💰</button><button type="button" class="x-emoji" data-emoji="💷" aria-label="Add 💷">💷</button><button type="button" class="x-emoji" data-emoji="💵" aria-label="Add 💵">💵</button><button type="button" class="x-emoji" data-emoji="📈" aria-label="Add 📈">📈</button><button type="button" class="x-emoji" data-emoji="📉" aria-label="Add 📉">📉</button><button type="button" class="x-emoji" data-emoji="🛒" aria-label="Add 🛒">🛒</button><button type="button" class="x-emoji" data-emoji="📦" aria-label="Add 📦">📦</button><button type="button" class="x-emoji" data-emoji="🎉" aria-label="Add 🎉">🎉</button><button type="button" class="x-emoji" data-emoji="🥳" aria-label="Add 🥳">🥳</button><button type="button" class="x-emoji" data-emoji="🔥" aria-label="Add 🔥">🔥</button><button type="button" class="x-emoji" data-emoji="👀" aria-label="Add 👀">👀</button><button type="button" class="x-emoji" data-emoji="🤔" aria-label="Add 🤔">🤔</button><button type="button" class="x-emoji" data-emoji="🤯" aria-label="Add 🤯">🤯</button><button type="button" class="x-emoji" data-emoji="😮" aria-label="Add 😮">😮</button><button type="button" class="x-emoji" data-emoji="😍" aria-label="Add 😍">😍</button><button type="button" class="x-emoji" data-emoji="😂" aria-label="Add 😂">😂</button><button type="button" class="x-emoji" data-emoji="👏" aria-label="Add 👏">👏</button><button type="button" class="x-emoji" data-emoji="🙌" aria-label="Add 🙌">🙌</button><button type="button" class="x-emoji" data-emoji="👍" aria-label="Add 👍">👍</button><button type="button" class="x-emoji" data-emoji="❤️" aria-label="Add ❤️">❤️</button><button type="button" class="x-emoji" data-emoji="💯" aria-label="Add 💯">💯</button><button type="button" class="x-emoji" data-emoji="⭐" aria-label="Add ⭐">⭐</button><button type="button" class="x-emoji" data-emoji="🏆" aria-label="Add 🏆">🏆</button><button type="button" class="x-emoji" data-emoji="🚀" aria-label="Add 🚀">🚀</button><button type="button" class="x-emoji" data-emoji="✨" aria-label="Add ✨">✨</button><button type="button" class="x-emoji" data-emoji="⚡" aria-label="Add ⚡">⚡</button><button type="button" class="x-emoji" data-emoji="👇" aria-label="Add 👇">👇</button><button type="button" class="x-emoji" data-emoji="👉" aria-label="Add 👉">👉</button><button type="button" class="x-emoji" data-emoji="➡️" aria-label="Add ➡️">➡️</button><button type="button" class="x-emoji" data-emoji="✅" aria-label="Add ✅">✅</button><button type="button" class="x-emoji" data-emoji="❌" aria-label="Add ❌">❌</button><button type="button" class="x-emoji" data-emoji="⚠️" aria-label="Add ⚠️">⚠️</button><button type="button" class="x-emoji" data-emoji="📣" aria-label="Add 📣">📣</button><button type="button" class="x-emoji" data-emoji="🔔" aria-label="Add 🔔">🔔</button><button type="button" class="x-emoji" data-emoji="📰" aria-label="Add 📰">📰</button><button type="button" class="x-emoji" data-emoji="🧵" aria-label="Add 🧵">🧵</button><button type="button" class="x-emoji" data-emoji="🔗" aria-label="Add 🔗">🔗</button><button type="button" class="x-emoji" data-emoji="🇬🇧" aria-label="Add 🇬🇧">🇬🇧</button><button type="button" class="x-emoji" data-emoji="🇺🇸" aria-label="Add 🇺🇸">🇺🇸</button></div>
+          <div class="x-tag-box" id="x-tag-box" hidden>
+            <label class="checkbox-label"><input type="checkbox" id="x-tags" checked> #Apple and the product as hashtags</label>
+            <div class="x-tag-row" id="x-tag-row"></div>
+          </div>
+          <div class="x-link-row" id="x-link-row" hidden>
+            <input type="text" id="x-link" placeholder="https://applesunset.com/" autocomplete="off" aria-label="Link">
             <select id="x-link-where" aria-label="Where the link goes">
               <option value="reply">as a reply under the post</option>
               <option value="post">in the post</option>
               <option value="none">left out</option>
             </select>
-            <label class="checkbox-label"><input type="checkbox" id="x-tags" checked> #Apple and the product as hashtags</label>
           </div>
-          <p class="admin-hint x-options-hint">The post goes out as the words and the card, with Apple and the product it names turned into hashtags where they stand. The link follows as a reply under it, unless you choose otherwise here.</p>
-          <div class="x-tag-row" id="x-tag-row" hidden></div>
-        </section>
+          <p id="x-over" class="x-over" hidden><span id="x-over-text"></span> <button type="button" id="x-over-tags" class="admin-btn admin-btn--small">Remove the hashtags</button></p>
+          <p id="x-reply-note" class="x-reply-note" hidden><span class="x-reply-lead">Then, as a reply under it:</span> <span id="x-reply-text"></span></p>
+          <p id="x-link-note" class="admin-hint x-card-note" hidden></p>
+        </div>
 
-        <section class="x-step" aria-labelledby="x-step-3">
-          <h3 class="x-step-title" id="x-step-3"><span class="x-step-num">3</span>The picture</h3>
-          <div class="x-options x-card-toggle">
-            <label class="checkbox-label"><input type="checkbox" id="x-card-on" checked> Add a card image</label>
+        <div class="x-post-pic">
+          <div class="x-pic-stage" id="x-pic-stage">
+            <img id="x-card" class="x-card" alt="The picture on this post" hidden>
+            <canvas id="x-made" class="x-made" width="960" height="540" role="img" aria-label="The picture Claude made" hidden></canvas>
+            <div id="x-photo-preview" class="x-photo-preview" hidden></div>
+            <p class="x-pic-empty" id="x-pic-empty"></p>
           </div>
-          <div class="x-photos" id="x-photos">
-            <div class="x-photos-row">
-              <button type="button" class="admin-btn admin-btn--small" id="x-photos-btn">Add photos to the card</button>
-              <span class="admin-hint" id="x-photos-hint">Up to 4 of your own, laid out for you.</span>
-              <input type="file" id="x-photos-input" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif" multiple hidden>
+          <div class="x-pic-choices x-pic-kinds" id="x-pic-kinds" role="group" aria-label="The picture on this post">
+            <button type="button" class="x-pic-choice" data-pic="claude" hidden>Claude&rsquo;s picture</button>
+            <button type="button" class="x-pic-choice" data-pic="card">Card</button>
+            <button type="button" class="x-pic-choice" data-pic="made">Describe one</button>
+            <button type="button" class="x-pic-choice" data-pic="photos">My photos</button>
+            <button type="button" class="x-pic-choice" data-pic="none">None</button>
+          </div>
+
+          <div class="x-make" id="x-make" hidden>
+            <textarea id="x-make-words" rows="2" maxlength="400" placeholder="e.g. an iMac G3 on a beach at sunrise. Leave it empty and Claude picks something for your post." aria-label="Describe the picture or video"></textarea>
+            <div class="x-make-row">
+              <button type="button" class="admin-btn admin-btn--primary" id="x-make-still">Make a picture</button>
+              <button type="button" class="admin-btn admin-btn--primary" id="x-make-film">Make a video</button>
             </div>
+            <p class="x-make-note" id="x-make-note" aria-live="polite" hidden></p>
+            <input type="text" id="x-make-title" maxlength="60" placeholder="Words across the top (optional)" autocomplete="off" aria-label="Words across the top" hidden>
+            <div class="x-make-before" id="x-make-before" hidden></div>
+          </div>
+
+          <div class="x-photos" id="x-photos" hidden>
             <div class="x-pic-choices" id="x-photos-how" role="group" aria-label="How the photos go out" hidden>
-              <button type="button" class="x-pic-choice" data-how="card">On the card</button>
-              <button type="button" class="x-pic-choice" data-how="alone">On their own, no card</button>
+              <button type="button" class="x-pic-choice" data-how="card">On a card</button>
+              <button type="button" class="x-pic-choice" data-how="alone">On their own</button>
             </div>
             <ul class="x-photos-list" id="x-photos-list" hidden></ul>
+            <button type="button" class="admin-btn admin-btn--small" id="x-photos-btn">Add photos</button>
+            <input type="file" id="x-photos-input" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif" multiple hidden>
             <p class="form-error" id="x-photos-error"></p>
           </div>
+
           <div class="x-card-photo" id="x-card-photo" hidden>
             <img id="x-card-photo-thumb" class="x-card-photo-thumb" alt="" hidden>
             <label class="checkbox-label" id="x-card-photo-on-label" hidden><input type="checkbox" id="x-card-photo-on" checked> Use this photo on the card</label>
@@ -5134,8 +5152,11 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
             <input type="file" id="x-card-photo-file" accept="image/*" hidden>
             <span class="admin-hint" id="x-card-photo-note"></span>
           </div>
-          <div class="x-card-fields" id="x-card-fields">
-            <p class="admin-hint x-card-news-hint" id="x-card-news-hint" hidden>A news card: Main text is the story&rsquo;s headline, and Headline is your own figure for the product (leave it empty for none).</p>
+          <p id="x-card-note" class="admin-hint x-card-note" hidden></p>
+          <details class="x-card-edit" id="x-card-edit">
+            <summary>Change the card</summary>
+            <div class="x-card-fields" id="x-card-fields">
+            <p class="admin-hint x-card-news-hint" id="x-card-news-hint" hidden>Main text is the story&rsquo;s headline. Headline is your own figure for the product: leave it empty for none.</p>
             <label for="x-card-label">Heading <span class="admin-hint">the small line at the top, e.g. Did you know?</span></label>
             <input type="text" id="x-card-label" value="Did you know?" autocomplete="off">
             <label for="x-card-title">Title <span class="admin-hint">optional, e.g. iPhone 16</span></label>
@@ -5170,66 +5191,44 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
               <p class="admin-hint icon-picker-auto" id="x-card-icon-auto"></p>
               <input type="text" id="x-card-emoji" autocomplete="off" maxlength="16" placeholder="Or type or paste any emoji" aria-label="Any other emoji for the card">
             </details>
-            <p id="x-card-note" class="admin-hint x-card-note" hidden></p>
-          </div>
-        </section>
-      </div>
+            </div>
+          </details>
+        </div>
 
-      <aside class="x-compose-side">
-        <section class="x-step x-step--send" aria-labelledby="x-step-4">
-          <h3 class="x-step-title" id="x-step-4"><span class="x-step-num">4</span>Check and send</h3>
-          <img id="x-card" class="x-card" alt="The card image" hidden>
-          <div id="x-photo-preview" class="x-photo-preview" hidden></div>
-          <div class="x-preview-head">
-            <p class="admin-hint">The post on X (you can edit it here)</p>
-            <button type="button" id="x-preview-reset" class="admin-btn admin-btn--small" hidden>Reset</button>
-          </div>
-          <textarea id="x-preview" class="x-preview" rows="5" placeholder="Your post will appear here." aria-label="The post as it will look on X"></textarea>
-          <p id="x-count" class="admin-hint x-count"></p>
-          <p id="x-reply-note" class="x-reply-note" hidden><span class="x-reply-lead">Then, as a reply under it:</span> <span id="x-reply-text"></span></p>
-          <p id="x-preview-note" class="admin-hint" hidden>Edited by hand, so steps 2 and 3 no longer change it. Reset rebuilds it.</p>
-          <p id="x-link-note" class="admin-hint" hidden></p>
-          <p id="x-over" class="x-over" hidden><span id="x-over-text"></span> <button type="button" id="x-over-tags" class="admin-btn admin-btn--small">Remove the hashtags</button></p>
-          <div class="x-actions x-actions--send">
-            <button type="button" id="x-share-btn" class="admin-btn admin-btn--primary" hidden>Share to X with card</button>
-            <button type="button" id="x-post-btn" class="admin-btn admin-btn--primary">Post to X</button>
-            <button type="button" id="x-buffer-now-btn" class="admin-btn">Post now on Buffer</button>
-            <button type="button" id="x-buffer-queue-btn" class="admin-btn">Add to Buffer queue</button>
-            <button type="button" id="x-buffer-schedule-btn" class="admin-btn">Schedule in Buffer&hellip;</button>
+        <div class="x-post-send">
+          <div class="x-send-row">
+            <button type="button" id="x-share-btn" class="admin-btn admin-btn--primary" hidden>Share to X</button>
+            <button type="button" id="x-buffer-now-btn" class="admin-btn admin-btn--primary">Post now</button>
+            <button type="button" id="x-buffer-queue-btn" class="admin-btn">Add to queue</button>
+            <button type="button" id="x-buffer-schedule-btn" class="admin-btn">Schedule&hellip;</button>
           </div>
           <div id="x-buffer-when" class="x-buffer-when" hidden>
             <input type="datetime-local" id="x-buffer-at" aria-label="When to post">
             <button type="button" id="x-buffer-at-btn" class="admin-btn admin-btn--primary">Schedule</button>
             <span class="admin-hint x-buffer-when-note" aria-live="polite"></span>
           </div>
-          <p id="x-buffer-note" class="admin-hint" hidden></p>
+          <p id="x-buffer-note" class="x-send-note" aria-live="polite" hidden></p>
           <button type="button" id="x-sent-done" class="x-sent-done" hidden>
             <span class="x-sent-done-what" id="x-sent-what"></span>
             <span class="x-sent-done-next" id="x-sent-next">Done: start a new post</span>
           </button>
-          <p id="x-card-send-note" class="admin-hint" hidden>The card and the reply go out with the Buffer buttons. &ldquo;Post to X&rdquo; sends the words alone: add the card in X (Download card), then reply with the link.</p>
-          <p id="x-photos-send-note" class="admin-hint" hidden>Your photos go out with the two Buffer buttons. &ldquo;Post to X&rdquo; can&rsquo;t carry pictures: add them in X once it opens.</p>
-          <div class="x-actions x-actions--more">
-            <button type="button" id="x-copy-btn" class="admin-btn admin-btn--small">Copy text</button>
-            <button type="button" id="x-card-btn" class="admin-btn admin-btn--small" hidden>Download card</button>
+          <div class="x-send-more" id="x-done-row">
+            <button type="button" id="x-post-btn" class="x-link-btn" title="Takes the words only: add the picture in X">Open in X (words only)</button>
+            <button type="button" id="x-copy-btn" class="x-link-btn">Copy text</button>
+            <button type="button" id="x-card-btn" class="x-link-btn" hidden>Download picture</button>
+            <button type="button" id="x-reject-btn" class="x-link-btn" hidden>Delete this draft</button>
+            <button type="button" id="x-done-btn" class="x-link-btn x-send-clear">Start again</button>
           </div>
-          <details class="x-emoji-box">
-            <summary>Emoji <span class="admin-hint">added where you were last typing</span></summary>
-            <div class="x-emoji-row" id="x-emoji-row"><button type="button" class="x-emoji" data-emoji="🍎" aria-label="Add 🍎">🍎</button><button type="button" class="x-emoji" data-emoji="🍏" aria-label="Add 🍏">🍏</button><button type="button" class="x-emoji" data-emoji="📱" aria-label="Add 📱">📱</button><button type="button" class="x-emoji" data-emoji="💻" aria-label="Add 💻">💻</button><button type="button" class="x-emoji" data-emoji="🖥️" aria-label="Add 🖥️">🖥️</button><button type="button" class="x-emoji" data-emoji="⌚" aria-label="Add ⌚">⌚</button><button type="button" class="x-emoji" data-emoji="🎧" aria-label="Add 🎧">🎧</button><button type="button" class="x-emoji" data-emoji="📺" aria-label="Add 📺">📺</button><button type="button" class="x-emoji" data-emoji="⌨️" aria-label="Add ⌨️">⌨️</button><button type="button" class="x-emoji" data-emoji="🖱️" aria-label="Add 🖱️">🖱️</button><button type="button" class="x-emoji" data-emoji="🔋" aria-label="Add 🔋">🔋</button><button type="button" class="x-emoji" data-emoji="🔌" aria-label="Add 🔌">🔌</button><button type="button" class="x-emoji" data-emoji="📸" aria-label="Add 📸">📸</button><button type="button" class="x-emoji" data-emoji="🎮" aria-label="Add 🎮">🎮</button><button type="button" class="x-emoji" data-emoji="🎵" aria-label="Add 🎵">🎵</button><button type="button" class="x-emoji" data-emoji="💡" aria-label="Add 💡">💡</button><button type="button" class="x-emoji" data-emoji="📅" aria-label="Add 📅">📅</button><button type="button" class="x-emoji" data-emoji="🗓️" aria-label="Add 🗓️">🗓️</button><button type="button" class="x-emoji" data-emoji="⏳" aria-label="Add ⏳">⏳</button><button type="button" class="x-emoji" data-emoji="⏰" aria-label="Add ⏰">⏰</button><button type="button" class="x-emoji" data-emoji="🆕" aria-label="Add 🆕">🆕</button><button type="button" class="x-emoji" data-emoji="🔜" aria-label="Add 🔜">🔜</button><button type="button" class="x-emoji" data-emoji="💰" aria-label="Add 💰">💰</button><button type="button" class="x-emoji" data-emoji="💷" aria-label="Add 💷">💷</button><button type="button" class="x-emoji" data-emoji="💵" aria-label="Add 💵">💵</button><button type="button" class="x-emoji" data-emoji="📈" aria-label="Add 📈">📈</button><button type="button" class="x-emoji" data-emoji="📉" aria-label="Add 📉">📉</button><button type="button" class="x-emoji" data-emoji="🛒" aria-label="Add 🛒">🛒</button><button type="button" class="x-emoji" data-emoji="📦" aria-label="Add 📦">📦</button><button type="button" class="x-emoji" data-emoji="🎉" aria-label="Add 🎉">🎉</button><button type="button" class="x-emoji" data-emoji="🥳" aria-label="Add 🥳">🥳</button><button type="button" class="x-emoji" data-emoji="🔥" aria-label="Add 🔥">🔥</button><button type="button" class="x-emoji" data-emoji="👀" aria-label="Add 👀">👀</button><button type="button" class="x-emoji" data-emoji="🤔" aria-label="Add 🤔">🤔</button><button type="button" class="x-emoji" data-emoji="🤯" aria-label="Add 🤯">🤯</button><button type="button" class="x-emoji" data-emoji="😮" aria-label="Add 😮">😮</button><button type="button" class="x-emoji" data-emoji="😍" aria-label="Add 😍">😍</button><button type="button" class="x-emoji" data-emoji="😂" aria-label="Add 😂">😂</button><button type="button" class="x-emoji" data-emoji="👏" aria-label="Add 👏">👏</button><button type="button" class="x-emoji" data-emoji="🙌" aria-label="Add 🙌">🙌</button><button type="button" class="x-emoji" data-emoji="👍" aria-label="Add 👍">👍</button><button type="button" class="x-emoji" data-emoji="❤️" aria-label="Add ❤️">❤️</button><button type="button" class="x-emoji" data-emoji="💯" aria-label="Add 💯">💯</button><button type="button" class="x-emoji" data-emoji="⭐" aria-label="Add ⭐">⭐</button><button type="button" class="x-emoji" data-emoji="🏆" aria-label="Add 🏆">🏆</button><button type="button" class="x-emoji" data-emoji="🚀" aria-label="Add 🚀">🚀</button><button type="button" class="x-emoji" data-emoji="✨" aria-label="Add ✨">✨</button><button type="button" class="x-emoji" data-emoji="⚡" aria-label="Add ⚡">⚡</button><button type="button" class="x-emoji" data-emoji="👇" aria-label="Add 👇">👇</button><button type="button" class="x-emoji" data-emoji="👉" aria-label="Add 👉">👉</button><button type="button" class="x-emoji" data-emoji="➡️" aria-label="Add ➡️">➡️</button><button type="button" class="x-emoji" data-emoji="✅" aria-label="Add ✅">✅</button><button type="button" class="x-emoji" data-emoji="❌" aria-label="Add ❌">❌</button><button type="button" class="x-emoji" data-emoji="⚠️" aria-label="Add ⚠️">⚠️</button><button type="button" class="x-emoji" data-emoji="📣" aria-label="Add 📣">📣</button><button type="button" class="x-emoji" data-emoji="🔔" aria-label="Add 🔔">🔔</button><button type="button" class="x-emoji" data-emoji="📰" aria-label="Add 📰">📰</button><button type="button" class="x-emoji" data-emoji="🧵" aria-label="Add 🧵">🧵</button><button type="button" class="x-emoji" data-emoji="🔗" aria-label="Add 🔗">🔗</button><button type="button" class="x-emoji" data-emoji="🇬🇧" aria-label="Add 🇬🇧">🇬🇧</button><button type="button" class="x-emoji" data-emoji="🇺🇸" aria-label="Add 🇺🇸">🇺🇸</button></div>
-          </details>
           <div id="x-after" class="x-after" hidden>
-            <p><strong>Your post is open in X.</strong> Once it&rsquo;s posted:</p>
-            <p id="x-after-reply" class="x-after-reply" hidden>Reply to it with the link: <button type="button" id="x-reply-copy" class="admin-btn admin-btn--small">Copy the reply</button></p>
+            <p><strong>Your post is open in X.</strong> <span id="x-after-pic">Add the picture there: use Download picture.</span></p>
+            <p id="x-after-reply" class="x-after-reply" hidden>Once it&rsquo;s posted, reply to it with the link: <button type="button" id="x-reply-copy" class="admin-btn admin-btn--small">Copy the reply</button></p>
             <div class="x-actions">
               <button type="button" id="x-another-btn" class="admin-btn admin-btn--primary">Start a new post</button>
               <button type="button" id="x-edit-btn" class="admin-btn">Keep editing this one</button>
             </div>
           </div>
-          <div class="x-done-row" id="x-done-row">
-            <button type="button" id="x-done-btn" class="admin-btn">Done: start a new post</button>
-          </div>
-        </section>
-      </aside>
+        </div>
+      </section>
     </div>
   </div>
 
@@ -5369,6 +5368,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
       '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>',
       `<script src="${assetUrl('facts-kit.js')}" defer></script>`,
       `<script src="${assetUrl('banner-lines.js')}" defer></script>`,
+      `<script src="${assetUrl('film-kit.js')}" defer></script>`,
       `<script src="${assetUrl('admin.js')}" defer></script>`,
     ],
   });
