@@ -248,24 +248,48 @@
     });
     const step = (n, title, done, ...body) => el('li', { class: done ? 'is-done' : '' }, el('span', { class: 'rs-n', 'aria-hidden': 'true' }, done ? '\u2713' : String(n)), el('div', {}, el('strong', {}, title, done ? el('span', { class: 'rs-sr' }, ' (done)') : null), ...body));
     const hasKey = data.connected && code !== 'key';
-    const copy = el('button', { type: 'button', class: 'admin-btn', onclick: async () => { try { await navigator.clipboard.writeText(data.email); copy.textContent = 'Copied'; } catch (e) { window.getSelection().selectAllChildren(address); copy.textContent = 'Selected: now copy it'; } } }, 'Copy address');
-    const address = el('code', { class: 'rs-address' }, data.email);
+    const apis = el('p', {}, 'Open ', out('https://console.cloud.google.com/apis/library/searchconsole.googleapis.com', 'Search Console API'), ' and press Enable, then do the same for the ', out('https://console.cloud.google.com/apis/library/siteverification.googleapis.com', 'Site Verification API'), '. Check your own project, such as Apple Sunset, is named at the top of both.');
+    const first = step(1, 'Switch on two things', hasKey && code !== 'api', hasKey && code !== 'api' ? null : apis, code === 'api' ? again('Try again') : null);
+    const third = hasKey && code !== 'api' ? proofStep(step, note, first, apis) : step(3, 'Prove the site is yours', false, el('p', {}, 'This page gives you a line to add to your domain\u2019s settings once the key is in.'));
     return el('section', { class: 'rs-card' }, el('h3', {}, 'Connect Google'),
-      el('p', { class: 'rs-hint' }, 'Once only, about 10 minutes, and free. It gives this page a login that can look at your Search Console figures and change nothing. Easiest on a computer.'),
-      el('ol', { class: 'rs-steps' },
-        step(1, 'Switch on the figures', hasKey && code !== 'api',
-          hasKey && code !== 'api' ? null : el('p', {}, 'Open the ', out('https://console.cloud.google.com/apis/library/searchconsole.googleapis.com', 'Search Console API'), ' in Google Cloud, signed in with the Google account you use for Search Console. If it asks for a project, create one called Apple Sunset. Then press Enable.'),
-          code === 'api' ? again('Try again') : null),
+      el('p', { class: 'rs-hint' }, 'Once only, and free. It gives this page a login of its own for your Search Console figures. Easiest on a computer.'),
+      el('ol', { class: 'rs-steps' }, first,
         step(2, 'Make the login and its key', hasKey,
-          hasKey ? null : el('p', {}, 'Open ', out('https://console.cloud.google.com/iam-admin/serviceaccounts', 'Service accounts'), ' and press Create service account. Name it apple sunset results, press Create and continue, then Done: it needs no roles.'),
-          hasKey ? null : el('p', {}, 'Click its address in the list, then Keys, Add key, Create new key, JSON. A file downloads. Choose it here; it is stored encrypted, so you can delete the file afterwards.'),
+          hasKey ? null : el('p', {}, 'Open ', out('https://console.cloud.google.com/iam-admin/serviceaccounts', 'Service accounts'), ' in the same project. If the list is empty, press Create service account, name it apple sunset results, press Create and continue, then Done: it needs no roles.'),
+          hasKey ? null : el('p', {}, 'Click its address in the list, then Keys, Add key, Create new key, JSON, Create. A file downloads. Choose it here; it is stored encrypted, so you can delete the file afterwards.'),
           hasKey ? null : el('label', { for: 'rs-key', class: 'admin-btn admin-btn--primary' }, 'Choose the key file'), hasKey ? null : file),
-        step(3, 'Let it into Search Console', false,
-          hasKey ? el('p', {}, 'Open ', out('https://search.google.com/search-console/users', 'Users and permissions'), ', press Add user, paste this address, choose Restricted, and press Add.') : el('p', {}, 'This page gives you an address to add once the key is in.'),
-          hasKey ? el('p', {}, address) : null,
-          hasKey ? el('div', { class: 'rs-row' }, copy, code === 'api' ? null : again('Check now')) : null)),
+        third),
       note,
       hasKey ? el('p', { class: 'rs-foot' }, el('button', { type: 'button', class: 'rs-link', onclick: disconnect }, 'Start again with another key')) : null);
+  }
+
+  // Step 3: the line Google wants to see in the domain's settings.
+  function proofStep(step, note, first, apis) {
+    const body = el('div', {}, el('p', {}, 'Getting your line from Google\u2026'));
+    const button = (label, does, main) => { const b = el('button', { type: 'button', class: 'admin-btn' + (main ? ' admin-btn--primary' : ''), onclick: () => does(b) }, label); return b; };
+    const fetchIt = async () => {
+      try {
+        const got = await call({ action: 'proof' });
+        const value = el('code', { class: 'rs-address' }, got.record);
+        const copy = button('Copy value', async (b) => { try { await navigator.clipboard.writeText(got.record); b.textContent = 'Copied'; } catch (e) { window.getSelection().selectAllChildren(value); b.textContent = 'Selected: now copy it'; } });
+        const check = button('Check now', async (b) => {
+          b.disabled = true; note.textContent = 'Asking Google to look\u2026';
+          try { await call({ action: 'prove' }); note.textContent = 'Found. Getting your figures\u2026'; load(week, true); } catch (err) { note.textContent = err.message; b.disabled = false; }
+        }, true);
+        const row = (k, v) => el('tr', {}, el('th', { scope: 'row' }, k), el('td', {}, v));
+        body.replaceChildren(
+          el('p', {}, 'Go to where your domain\u2019s DNS settings are' + (got.host ? ': yours look to be at ' + got.host : '') + '. Add a new record with these details. Leave every record already there as it is.'),
+          el('table', { class: 'rs-record' }, el('tbody', {}, row('Type', 'TXT'), row('Name or host', '@ (or leave it empty)'), row('Value', value))),
+          el('div', { class: 'rs-row' }, copy, check),
+          el('p', { class: 'rs-small' }, 'Google counts a login that proves a site this way as an owner in Search Console. This page only ever reads figures with it. Keep the record in place, or the figures stop.'));
+      } catch (err) {
+        note.textContent = err.message;
+        if (/switched off/.test(err.message)) { first.classList.remove('is-done'); first.querySelector('.rs-n').textContent = '1'; if (!apis.isConnected) first.lastChild.append(apis); }
+        body.replaceChildren(button('Try again', () => { note.textContent = ''; body.replaceChildren(el('p', {}, 'Getting your line from Google\u2026')); fetchIt(); }, true));
+      }
+    };
+    fetchIt();
+    return step(3, 'Prove the site is yours', false, body);
   }
   async function disconnect() {
     if (!window.confirm('Forget the Google key? This page stops showing Google figures until you connect again.')) return;

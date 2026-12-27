@@ -7662,6 +7662,12 @@ details.banner-slot.is-pinned { border-color: #e0a52e; }
 .rs-n { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #16446d; color: #fff; font-weight: 800; }
 .rs-steps li.is-done .rs-n { background: #1a6a45; }
 .rs-address { padding: 7px 10px; border-radius: 8px; background: #e6f0f7; font-size: 14px; overflow-wrap: anywhere; }
+.rs-record { margin: 0 0 12px; border-collapse: collapse; }
+.rs-record th, .rs-record td { padding: 7px 0; text-align: left; vertical-align: top; }
+.rs-record th { padding-right: 18px; font-weight: 600; white-space: nowrap; color: var(--text-secondary); }
+.rs-record td { font-weight: 600; }
+.rs-record .rs-address { display: inline-block; font-weight: 500; }
+.rs-steps .rs-small { margin: 12px 0 0; font-size: 14px; color: var(--text-secondary); }
 .rs-row { display: flex; flex-wrap: wrap; gap: 10px; }
 .rs-status { margin: 14px 0 0; font-weight: 600; }
 .rs-status:empty { display: none; }

@@ -6,18 +6,25 @@
 //   { action: "report", week: "2026-12-14" }  the page; week is its Monday,
 //                                             left out for the last full one
 //   { action: "connect", key: {...} }         save the Google key file
+//   { action: "proof" }                       the DNS record that lets it in
+//   { action: "prove" }                       the record is there: ask Google
 //   { action: "disconnect" }                  forget it
 //
 // Google's figures come from Search Console, read afresh each time (it
 // keeps 16 months, so nothing is stored here). They are read as a Google
-// "service account": a login of its own that can only view the figures,
-// added by the owner under Search Console > Settings > Users. Its key is
-// kept encrypted in x_secrets and never goes back to the browser.
+// "service account", a login of its own. Search Console refuses to add new
+// ones as users ("email not found", a fault of Google's since April 2026),
+// so this one proves the domain is its own instead: Google gives it a line
+// to put in the domain's DNS (a TXT record), and then lets it in as an
+// owner. That proof is the only thing done with more than view-only
+// permission. If adding a user works again, that lets it in just as well.
+// The key is kept encrypted in x_secrets and never goes back to the browser.
 // GOOGLE_SERVICE_ACCOUNT in Netlify (the file's text) is used instead if
 // set; it is long, though, and Netlify allows a function's settings 4 KB
 // in all.
 
 const crypto = require('crypto');
+const dns = require('dns').promises;
 const { ownerCheck } = require('../lib/owner');
 const { seal, unseal } = require('../lib/vault')('results-secret');
 
@@ -27,7 +34,10 @@ const DOMAIN = 'applesunset.com';
 const SECRET_ID = 'google-search-console';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const API = 'https://searchconsole.googleapis.com/webmasters/v3/sites';
+const VERIFY_API = 'https://www.googleapis.com/siteVerification/v1';
 const SCOPE = 'https://www.googleapis.com/auth/webmasters.readonly';
+// Only for proving the domain (prove below).
+const PROOF_SCOPE = 'https://www.googleapis.com/auth/siteverification.verify_only https://www.googleapis.com/auth/webmasters';
 const WEEKS = 13;
 
 const reply = (statusCode, body) => ({ statusCode, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, body: JSON.stringify(body) });
@@ -90,17 +100,17 @@ async function savedKey() {
 }
 
 const b64 = (v) => Buffer.from(typeof v === 'string' ? v : JSON.stringify(v)).toString('base64url');
-function signedClaim(k, now) {
+function signedClaim(k, now, scope) {
   const t = Math.floor(now / 1000);
-  const head = b64({ alg: 'RS256', typ: 'JWT' }) + '.' + b64({ iss: k.email, scope: SCOPE, aud: TOKEN_URL, iat: t - 30, exp: t + 3000 });
+  const head = b64({ alg: 'RS256', typ: 'JWT' }) + '.' + b64({ iss: k.email, scope: scope || SCOPE, aud: TOKEN_URL, iat: t - 30, exp: t + 3000 });
   return head + '.' + crypto.sign('RSA-SHA256', Buffer.from(head), k.key).toString('base64url');
 }
 
-async function accessToken(k) {
+async function accessToken(k, scope) {
   const res = await fetch(TOKEN_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: signedClaim(k, Date.now()) }).toString(),
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: signedClaim(k, Date.now(), scope) }).toString(),
   });
   const body = await res.json().catch(() => ({}));
   if (res.ok && body.access_token) return body.access_token;
@@ -108,18 +118,18 @@ async function accessToken(k) {
   throw googleError('Google\u2019s sign-in answered ' + res.status + '. Try again in a minute.');
 }
 
-async function google(token, path, body) {
-  const res = await fetch(API + path, {
-    method: body ? 'POST' : 'GET',
+async function google(token, path, body, method) {
+  const res = await fetch(/^https:/.test(path) ? path : API + path, {
+    method: method || (body ? 'POST' : 'GET'),
     headers: Object.assign({ Authorization: 'Bearer ' + token }, body ? { 'Content-Type': 'application/json' } : {}),
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
   if (res.ok) return data;
   const said = oneLine(data && data.error && data.error.message, 220);
-  if (res.status === 403 && /has not been used|is disabled|not enabled/i.test(said)) throw googleError('The Search Console API is switched off in your Google project. Switch it on (step 1), wait a minute and try again.', 'api');
+  if (res.status === 403 && /has not been used|is disabled|not enabled/i.test(said)) throw googleError('The ' + (/site.?verification/i.test(said) ? 'Site Verification' : 'Search Console') + ' API is switched off in your Google project. Switch it on (step 1), wait a minute and try again.', 'api');
   if (res.status === 429) throw googleError('Google\u2019s limit is used up for the moment. Try again in a few minutes.');
-  throw googleError('Search Console answered ' + res.status + (said ? ': ' + said : '') + '.');
+  throw googleError('Google answered ' + res.status + (said ? ': ' + said : '') + '.');
 }
 
 // The site as Search Console names it: the whole domain if it has that,
@@ -269,7 +279,7 @@ function shape({ week, days, queries, queriesBefore, pages, pagesBefore, month, 
 async function googleReport(k, week, products) {
   const token = await accessToken(k);
   const site = pickSite((await google(token, '')).siteEntry);
-  if (!site) throw googleError('The key works, but Search Console hasn\u2019t let it in yet. Add the address in step 3 as a user, then check again.', 'user');
+  if (!site) throw googleError('The key works. One step left: step 3.', 'user');
   const ask = (startDate, endDate, dimensions, rowLimit) => google(token, '/' + encodeURIComponent(site) + '/searchAnalytics/query', { startDate, endDate, dimensions, rowLimit, type: 'web', dataState: 'all' });
   const end = addDays(week, 6); const before = addDays(week, -7); const beforeEnd = addDays(week, -1);
   const [days, queries, queriesBefore, pages, pagesBefore, month] = await Promise.all([
@@ -326,6 +336,51 @@ async function connect(body) {
   return reply(200, { ok: true, email: k.email });
 }
 
+// --- Letting the login in, by proving the domain. ---------------------------
+
+const DOMAIN_SITE = { type: 'INET_DOMAIN', identifier: DOMAIN };
+
+// Who looks after the domain's DNS, from its name servers, so the page can
+// say where the record goes.
+const DNS_HOSTS = [[/nsone\.net|netlify/, 'Netlify'], [/cloudflare/, 'Cloudflare'], [/domaincontrol/, 'GoDaddy'], [/registrar-servers|namecheap/, 'Namecheap'], [/ui-dns|ionos|1and1/, 'IONOS'], [/123-reg/, '123 Reg'], [/googledomains|squarespace/, 'Squarespace'], [/awsdns/, 'Amazon Route 53'], [/hover/, 'Hover'], [/gandi/, 'Gandi'], [/ovh/, 'OVH'], [/dnsimple/, 'DNSimple'], [/fasthosts|livedns/, 'Fasthosts'], [/wixdns/, 'Wix'], [/porkbun/, 'Porkbun'], [/hostinger|dns-parking/, 'Hostinger'], [/name\.com/, 'Name.com'], [/tsohost/, 'tsoHost'], [/heartinternet/, 'Heart Internet']];
+function dnsHost(names) {
+  const all = (names || []).join(' ').toLowerCase();
+  const known = DNS_HOSTS.find(([re]) => re.test(all));
+  return known ? known[1] : '';
+}
+
+async function connectedKey() {
+  const k = await savedKey();
+  if (!k) throw googleError('Choose the key file first (step 2).', 'key');
+  return k;
+}
+
+async function proof() {
+  const k = await connectedKey();
+  const token = await accessToken(k, PROOF_SCOPE);
+  const [given, names] = await Promise.all([
+    google(token, VERIFY_API + '/token', { site: DOMAIN_SITE, verificationMethod: 'DNS_TXT' }),
+    dns.resolveNs(DOMAIN).catch(() => []),
+  ]);
+  if (!given.token) throw googleError('Google didn\u2019t give a record to add. Try again in a minute.');
+  return reply(200, { ok: true, record: String(given.token), host: dnsHost(names), servers: names });
+}
+
+async function prove() {
+  const k = await connectedKey();
+  const token = await accessToken(k, PROOF_SCOPE);
+  // Already let in (added as a user, or proved before)? Then nothing to do.
+  if (pickSite((await google(token, '')).siteEntry)) return reply(200, { ok: true });
+  try {
+    await google(token, VERIFY_API + '/webResource?verificationMethod=DNS_TXT', { site: DOMAIN_SITE });
+  } catch (err) {
+    if (/could not be found|unable to find|not found/i.test(err.message) && err.google === 'error') throw googleError('Google can\u2019t see the record yet. New records usually take a few minutes, sometimes an hour or more. Leave it in place and check again.', 'wait');
+    throw err;
+  }
+  await google(token, '/' + encodeURIComponent('sc-domain:' + DOMAIN), null, 'PUT');
+  return reply(200, { ok: true });
+}
+
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') return reply(405, { ok: false, error: 'POST only.' });
   if (!SUPABASE_URL || !SERVICE_KEY) return reply(500, { ok: false, error: 'Not configured.' });
@@ -337,14 +392,16 @@ exports.handler = async (event) => {
   try {
     if (body.action === 'report') return await report(body);
     if (body.action === 'connect') return await connect(body);
+    if (body.action === 'proof') return await proof();
+    if (body.action === 'prove') return await prove();
     if (body.action === 'disconnect') { await rest('x_secrets?id=eq.' + SECRET_ID, { method: 'DELETE' }); return reply(200, { ok: true }); }
     return reply(400, { ok: false, error: 'Unknown action.' });
   } catch (err) {
-    if (err.google) return reply(400, { ok: false, error: err.message });
+    if (err.google) return reply(400, { ok: false, error: err.message, code: err.google });
     console.error('results failed:', err);
     return reply(502, { ok: false, error: 'Something went wrong on the site\u2019s side: ' + oneLine(err && err.message, 160) });
   }
 };
 
 // For the tests.
-exports._test = { keyOf, signedClaim, weekAsked, lastWeek, mondayOf, addDays, pathOf, shape, pickSite, easyWins };
+exports._test = { dnsHost, keyOf, signedClaim, weekAsked, lastWeek, mondayOf, addDays, pathOf, shape, pickSite, easyWins };
