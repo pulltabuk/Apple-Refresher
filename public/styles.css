@@ -5660,7 +5660,7 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
 .intro-cta.intro-cta--ghost:hover { background: #e9f4fa; color: #184b76; border-color: #3b8bbb; }
 
 /* The live tracker: the fourth tile in the Featured products row, in the
-   logo's sunset colours (burnt orange sinking into plum, a striped sun
+   logo's sunset colours (burnt orange sinking into plum, a sun
    low in the corner). What the site tracks in big figures, each a link,
    a line showing how much of it is still on sale, and the time since
    Apple's last release on a glass panel at the foot. */
@@ -5686,8 +5686,6 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
 .live-tile-sun {
   position: absolute; z-index: -1; right: -46px; bottom: -64px; width: 210px; aspect-ratio: 1; border-radius: 50%; opacity: 0.6;
   background: linear-gradient(180deg, #ffe08a 0%, #ffab45 34%, #f4683a 62%, #c9416f 100%);
-  -webkit-mask-image: linear-gradient(180deg, #000 0 40%, transparent 40% 43%, #000 43% 51%, transparent 51% 55%, #000 55% 62%, transparent 62% 67%, #000 67% 73%, transparent 73% 79%, #000 79% 84%, transparent 84% 100%);
-  mask-image: linear-gradient(180deg, #000 0 40%, transparent 40% 43%, #000 43% 51%, transparent 51% 55%, #000 55% 62%, transparent 62% 67%, #000 67% 73%, transparent 73% 79%, #000 79% 84%, transparent 84% 100%);
   animation: live-sun-rise 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 @keyframes live-sun-rise { from { transform: translateY(46px); opacity: 0; } to { transform: none; opacity: 0.6; } }
@@ -5773,13 +5771,11 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
    colour (set on the plate by bannerHtml in facts-kit.js). */
 .promo-art--whole { box-sizing: border-box; padding: 5px; }
 .promo-art--whole img { object-fit: contain; }
-/* No picture: the logo's striped sun on a dusk plate. */
+/* No picture: the logo's sun on a dusk plate. */
 .promo-art--blank { position: relative; background: linear-gradient(160deg, #1d3656 0%, #122135 100%); }
 .promo-art--blank::before {
   content: ""; position: absolute; left: 50%; top: 56%; width: 58%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%);
   background: linear-gradient(180deg, #9dd8ec 0%, #3da6da 34%, #2d87d7 62%, #3355b2 100%);
-  -webkit-mask-image: linear-gradient(180deg, #000 0 44%, transparent 44% 48%, #000 48% 58%, transparent 58% 63%, #000 63% 72%, transparent 72% 78%, #000 78% 86%, transparent 86% 100%);
-  mask-image: linear-gradient(180deg, #000 0 44%, transparent 44% 48%, #000 48% 58%, transparent 58% 63%, #000 63% 72%, transparent 72% 78%, #000 78% 86%, transparent 86% 100%);
 }
 .promo-body { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .promo-eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 11px; font-weight: 800; line-height: 1.2; letter-spacing: 0.09em; text-transform: uppercase; }
@@ -5938,7 +5934,7 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
   .qa-item--sky:last-child:nth-child(odd) .qa-body { flex: 1 1 0; justify-content: center; }
 }
 /* The sun's place on its arc is a turn about the arc's centre (the
-   sun itself turned back the same amount, so its stripes stay level). */
+   sun itself turned back the same amount, so its colours stay level). */
 .qs-orbit { transform: rotate(var(--a, 0deg)); }
 .qs-upright { transform: rotate(calc(var(--a, 0deg) * -1)); }
 .qs-glow, .qs-wheel, .qs-roll { transform-box: fill-box; transform-origin: center; }
@@ -6263,7 +6259,7 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
 
 /* ---------- "Did you know?" everywhere: the dusk card ----------
    One look for a fact wherever it appears: a dark panel in the sunset's
-   own colours (navy into plum, a striped sun going down in the corner),
+   own colours (navy into plum, a sun going down in the corner),
    a glowing lightbulb, the fact in large white type and its links as
    buttons. The homepage's fact of the day, the fact on a product page,
    today's fact on the Facts page and a fact's own page all wear it; the
@@ -6277,9 +6273,9 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
     radial-gradient(60% 120% at 0% 0%, rgba(92, 108, 190, 0.3) 0%, rgba(92, 108, 190, 0) 60%),
     linear-gradient(125deg, #14213d 0%, #172b45 52%, #182c47 100%);
   --dusk-amber: #85c7e8;
-  /* The sun: bands cut from its lower half, as on the site's emblem */
+  /* The sun: its top half, as in the site's logo */
   --sun-fill: linear-gradient(180deg, #f9cf62 0%, #f29a3b 30%, #e5603a 50%);
-  --sun-bands: linear-gradient(180deg, #000 0 27%, transparent 27% 29%, #000 29% 35.5%, transparent 35.5% 38.5%, #000 38.5% 43.5%, transparent 43.5% 47.5%, #000 47.5% 50%, transparent 50%);
+  --sun-half: linear-gradient(180deg, #000 0 50%, transparent 50%);
 }
 @keyframes bulb-glow {
   0%, 100% { box-shadow: 0 0 0 0 rgba(247, 198, 83, 0), 0 10px 24px -8px rgba(238, 129, 48, 0.7); }
@@ -6301,7 +6297,7 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
 }
 #fact-section .fact-box::after {
   content: ""; position: absolute; z-index: -1; right: 54px; bottom: -126px; width: 220px; height: 220px; border-radius: 50%; pointer-events: none;
-  background: var(--sun-fill); -webkit-mask: var(--sun-bands); mask: var(--sun-bands); opacity: 0.92;
+  background: var(--sun-fill); -webkit-mask: var(--sun-half); mask: var(--sun-half); opacity: 0.92;
 }
 #fact-section .fact-box > * { max-width: none; margin-left: 0; margin-right: 0; }
 #fact-section .fact-kicker { grid-area: kicker; display: inline-flex; align-items: center; gap: 10px; margin: 0; font-size: 12.5px; font-weight: 800; line-height: 1.2; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dusk-amber); }
@@ -6356,7 +6352,7 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
 }
 .product-info .did-you-know::after {
   content: ""; position: absolute; z-index: -1; right: 30px; bottom: -84px; width: 150px; height: 150px; border-radius: 50%; pointer-events: none;
-  background: var(--sun-fill); -webkit-mask: var(--sun-bands); mask: var(--sun-bands); opacity: 0.85;
+  background: var(--sun-fill); -webkit-mask: var(--sun-half); mask: var(--sun-half); opacity: 0.85;
 }
 .product-info .did-you-know > * { grid-column: 2; }
 .product-info .did-you-know .did-you-know-label { margin: 2px 0 6px; font-size: 12.5px; font-weight: 800; line-height: 1.2; letter-spacing: 0.16em; color: var(--dusk-amber); }
@@ -6401,7 +6397,7 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
 .facts-list .fact-card--statistic::before { background: var(--chart-icon) center / 21px no-repeat, linear-gradient(135deg, #3a4f8f 0%, #14213d 100%); box-shadow: 0 8px 16px -8px rgba(20, 33, 61, 0.6); }
 .facts-list .fact-card::after {
   content: ""; position: absolute; z-index: -1; right: 22px; bottom: -66px; width: 116px; height: 116px; border-radius: 50%; pointer-events: none;
-  background: var(--sun-fill); -webkit-mask: var(--sun-bands); mask: var(--sun-bands); opacity: 0.15; transition: opacity 0.18s ease;
+  background: var(--sun-fill); -webkit-mask: var(--sun-half); mask: var(--sun-half); opacity: 0.15; transition: opacity 0.18s ease;
 }
 .facts-list .fact-card:hover { transform: translateY(-3px); border-color: #8cc5e8; box-shadow: 0 18px 30px -20px rgba(28, 100, 149, 0.55); }
 .facts-list .fact-card:hover::after { opacity: 0.3; }
@@ -6426,7 +6422,7 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
 }
 .facts-list .fact-card--today:hover { transform: none; box-shadow: 0 24px 46px -26px rgba(20, 33, 61, 0.85); }
 .facts-list .fact-card--today::before { left: 30px; top: 28px; width: 58px; height: 58px; border-radius: 18px; background: var(--bulb-icon) center / 31px no-repeat, var(--bulb-fill); box-shadow: 0 10px 24px -8px rgba(39, 142, 207, 0.7); }
-.facts-list .fact-card--today::after, .facts-list .fact-card--today:hover::after { right: 44px; bottom: -100px; width: 190px; height: 190px; opacity: 0.9; }
+.facts-list .fact-card--today::after, .facts-list .fact-card--today:hover::after { right: 44px; bottom: -118px; width: 190px; height: 190px; opacity: 0.9; }
 .facts-list .fact-card--today .fact-card-subject, .facts-list .fact-card--today .fact-card-kind { min-height: 58px; margin-bottom: 18px; padding: 0 230px 0 78px; }
 .facts-list .fact-card--today .fact-card-about, .facts-list .fact-card--today .fact-card-kind { color: rgba(255, 255, 255, 0.74); }
 .facts-list .fact-card--today .fact-card-subject { font-size: 30px; }
@@ -6460,7 +6456,7 @@ a.pill.pill--location:not(.pill--muted):not(.pill--count):hover,
 .fact-page { position: relative; isolation: isolate; overflow: hidden; box-sizing: border-box; max-width: 780px; margin: 2rem auto 0; padding: 36px 38px 34px; border-radius: 26px; background: var(--dusk-fill); color: #fff; box-shadow: 0 28px 54px -28px rgba(20, 33, 61, 0.85); }
 .fact-page::after {
   content: ""; position: absolute; z-index: -1; right: 44px; bottom: -110px; width: 220px; height: 220px; border-radius: 50%; pointer-events: none;
-  background: var(--sun-fill); -webkit-mask: var(--sun-bands); mask: var(--sun-bands); opacity: 0.9;
+  background: var(--sun-fill); -webkit-mask: var(--sun-half); mask: var(--sun-half); opacity: 0.9;
 }
 .fact-page .fact-label { display: inline-flex; align-items: center; gap: 12px; max-width: none; margin: 0; font-size: 13px; font-weight: 800; line-height: 1.2; letter-spacing: 0.16em; color: var(--dusk-amber); }
 .fact-page .fact-label::before { content: ""; flex: none; width: 46px; height: 46px; border-radius: 15px; background: var(--bulb-icon) center / 25px no-repeat, var(--bulb-fill); box-shadow: 0 10px 24px -8px rgba(39, 142, 207, 0.7); }

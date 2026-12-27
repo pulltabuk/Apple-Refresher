@@ -972,7 +972,7 @@ function onDateLong(str) {
 // from the first product to a sun setting where the last one went. It
 // echoes the black half of a last product's Discontinued box (the same
 // sun and colours) without repeating it.
-const FAMILY_END_SUN = '<svg class="family-end-sun" viewBox="0 0 120 72" width="120" height="72" focusable="false"><defs><linearGradient id="fam-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7c653"/><stop offset="0.55" stop-color="#ee8130"/><stop offset="1" stop-color="#de4f3a"/></linearGradient><mask id="fam-sun-cut"><rect x="0" y="0" width="120" height="46" fill="#fff"/><rect x="0" y="22" width="120" height="1.6" fill="#000"/><rect x="0" y="28.5" width="120" height="2.4" fill="#000"/><rect x="0" y="35.5" width="120" height="3.4" fill="#000"/><rect x="0" y="43" width="120" height="3" fill="#000"/></mask></defs><circle cx="60" cy="46" r="36" fill="url(#fam-sun)" mask="url(#fam-sun-cut)"/><g fill="none" stroke-linecap="round" stroke-width="2.6"><path d="M32 54.3h56" stroke="#ee8130" opacity="0.9"/><path d="M43 61h34" stroke="#de4f3a" opacity="0.7"/><path d="M52 67.7h16" stroke="#de4f3a" opacity="0.45"/></g></svg>';
+const FAMILY_END_SUN = '<svg class="family-end-sun" viewBox="0 0 120 72" width="120" height="72" focusable="false"><defs><linearGradient id="fam-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7c653"/><stop offset="0.55" stop-color="#ee8130"/><stop offset="1" stop-color="#de4f3a"/></linearGradient><clipPath id="fam-sun-cut"><rect width="120" height="46"/></clipPath></defs><circle cx="60" cy="46" r="36" fill="url(#fam-sun)" clip-path="url(#fam-sun-cut)"/><g fill="none" stroke-linecap="round" stroke-width="2.6"><path d="M32 54.3h56" stroke="#ee8130" opacity="0.9"/><path d="M43 61h34" stroke="#de4f3a" opacity="0.7"/><path d="M52 67.7h16" stroke="#de4f3a" opacity="0.45"/></g></svg>';
 function familyEndBannerHtml(category, items) {
   const ending = familyEnding(items);
   if (!ending) return '';
@@ -3294,7 +3294,6 @@ function comingControlsHtml(groups) {
 // trimmed (preserveAspectRatio "slice"), so the sun is never squashed.
 function comingEmptyArtHtml() {
   const HORIZON = 222;
-  const stripes = [[150, 4], [165, 5], [181, 6], [198, 8], [213, 10]];
   const glints = [[234, 168], [249, 128], [265, 92], [282, 60], [300, 34]];
   const stars = [[46, 44, 1.5], [128, 92, 1.1], [205, 30, 1.6], [286, 74, 1.2], [352, 38, 1.4], [418, 96, 1.1], [476, 26, 1.6], [545, 58, 1.2], [662, 34, 1.4], [731, 84, 1.1], [790, 22, 1.6], [858, 66, 1.2], [934, 40, 1.5], [1012, 96, 1.1], [1088, 30, 1.6], [1160, 72, 1.2]];
   // Thin clouds catching the light, out to the sides.
@@ -3307,7 +3306,6 @@ function comingEmptyArtHtml() {
     <linearGradient id="ce-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#173a5a"/><stop offset="1" stop-color="#0b1a2c"/></linearGradient>
     <radialGradient id="ce-glow"><stop offset="0" stop-color="#ffc46b" stop-opacity="0.55"/><stop offset="1" stop-color="#ffc46b" stop-opacity="0"/></radialGradient>
     <clipPath id="ce-above"><rect width="1200" height="${HORIZON}"/></clipPath>
-    <clipPath id="ce-disc"><circle cx="600" cy="190" r="96"/></clipPath>
   </defs>
   <rect width="1200" height="${HORIZON}" fill="url(#ce-sky)"/>
   <g fill="#fff">${stars.map(([x, y, r]) => `<circle class="ce-star" cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g>
@@ -3316,7 +3314,6 @@ function comingEmptyArtHtml() {
     <g fill="#cfe6f3" opacity="0.26">${clouds.map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}"/>`).join('')}</g>
     <g class="ce-sun">
       <circle cx="600" cy="190" r="96" fill="url(#ce-sun)"/>
-      <g clip-path="url(#ce-disc)" fill="url(#ce-sky)">${stripes.map(([y, h]) => `<rect x="490" y="${y}" width="220" height="${h}"/>`).join('')}</g>
     </g>
     <g class="ce-birds">${birds(118)}</g>
     <g class="ce-birds ce-birds--two">${birds(88)}</g>
