@@ -1858,13 +1858,40 @@ function galleryPhotoDescription(displayName, photo, count) {
   return text;
 }
 
-function galleryPhotoPage({ photo, prevPhoto, nextPhoto, siteUrl, supabaseUrl, supabaseAnonKey }) {
+// An album's title for Google: what it shows, the word "photos" people
+// search with, and when. The caption without its country or date, which
+// the title gives in its own way. Must match albumTitleJS() in app.js.
+const LOCAL_NAMES = { Brussels: 'Bruxelles' };
+function albumTitle(photo, many) {
+  const date = String(photo.date_taken || '');
+  const [year, month] = date.split('-');
+  let name = String(photo.caption || (photo.tags && photo.tags[0]) || 'Untitled').trim();
+  name = name.replace(/ [-\u2013] \d{1,2} [A-Z][a-z]+ \d{4}$/, '').replace(/^Apple Store, /, 'Apple Store ');
+  [year, photo.country, 'UK'].forEach((end) => { if (end && name.endsWith(', ' + end)) name = name.slice(0, -end.length - 2); });
+  const local = LOCAL_NAMES[photo.location];
+  if (local && name.includes(photo.location) && !name.includes(local)) name = name.replace(photo.location, `${photo.location} (${local})`);
+  const words = `${name} ${many ? 'Photos' : 'Photo'}`;
+  const when = month ? factsMonthName(date) : year;
+  const full = when ? `${words}, ${when}` : words;
+  return full.length <= 65 ? full : words;
+}
+
+// Other albums taken in the same town, newest first. Must match
+// albumsNearJS() in app.js.
+function albumsNear(photo, photos) {
+  if (!photo.location) return [];
+  return (photos || []).filter((g) => g.id !== photo.id && g.location === photo.location && g.country === photo.country)
+    .sort((a, b) => String(b.date_taken || '').localeCompare(String(a.date_taken || ''))).slice(0, 3);
+}
+
+function galleryPhotoPage({ photo, prevPhoto, nextPhoto, photos, siteUrl, supabaseUrl, supabaseAnonKey }) {
   const displayName = photo.caption || (photo.tags && photo.tags[0]) || 'Untitled photo';
   const images = galleryPhotoImages(photo);
   const imagesHtml = images.map((url, i) => galleryCarouselImgHtml(url, galleryImageAlt(displayName, photo, i, images.length), i)).join('\n');
   const place = galleryPlace(photo);
   const description = galleryPhotoDescription(displayName, photo, images.length);
   const pageUrl = `${siteUrl}/gallery/${galleryPhotoSlug(photo)}/`;
+  const near = albumsNear(photo, photos);
   const mailtoHref = `mailto:infoswiper@yahoo.com?subject=${encodeURIComponent(`Can I use this photo? — ${displayName}`)}&body=${encodeURIComponent(`Hi, I'd like to ask about using this photo:\n${pageUrl}`)}`;
   const body = `
 <article class="gallery-photo-page">
@@ -1878,6 +1905,7 @@ function galleryPhotoPage({ photo, prevPhoto, nextPhoto, siteUrl, supabaseUrl, s
     ${galleryTagsHtml(photo, true)}
   </div>
   <div class="gallery-photo-images">${imagesHtml}</div>
+  ${near.length ? `<section class="albums-near"><h2 class="tone-h">${twoTone(`More photos from ${escapeHtml(photo.location)}`)}</h2><div class="gallery-strip">${near.map(galleryStripItemHtml).join('\n')}</div></section>` : ''}
   <div class="gallery-photo-copyright">
     <p>These photos are my own property. <a href="/photo-licence/">Photo licence</a></p>
     <a class="intro-cta" href="${mailtoHref}">Request to use photo</a>
@@ -1889,7 +1917,7 @@ function galleryPhotoPage({ photo, prevPhoto, nextPhoto, siteUrl, supabaseUrl, s
   </div>
 </article>`;
   return shell({
-    title: `Apple Sunset Gallery: ${displayName}`,
+    title: albumTitle(photo, images.length > 1 || near.length > 0),
     description,
     siteUrl,
     path: `/gallery/${galleryPhotoSlug(photo)}/`,
@@ -3709,6 +3737,7 @@ ${endBanner ? statsSentence : ''}
 ${pageStandardLine(pageContent, countPills)}
 ${pageIntroHtml(pageContent, siteUrl, 'intro')}
 ${endBanner ? '' : statsSentence}
+${SeoKit.nextModelHtml(category, items.map((i) => i.product), new Date().toISOString().slice(0, 10))}
 <div class="controls-row">
   <input type="search" id="search-input" class="search-input" placeholder="Search ${escapeHtml(category)} or any product…" aria-label="Search">
   ${sortSelect(PRODUCT_SORT_OPTIONS)}
@@ -4369,6 +4398,7 @@ function productSeoFacts(product, status, productsBySlug, known) {
     support: product.discontinued ? appleSupportStatus(product) || '' : '',
     video: known.video && link(known.video.url) ? { label: known.video.label, url: link(known.video.url) } : null,
     more: link(product.external_link) ? { label: externalLinkLabel(product), url: link(product.external_link) } : null,
+    names: productsBySlug ? Object.values(productsBySlug).map((p) => p.name) : [],
   };
 }
 

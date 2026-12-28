@@ -1758,7 +1758,8 @@
       pressLabel: known.pressLabel || '',
       support: product.discontinued ? appleSupportStatusJS(product) || '' : '',
       video: known.video && link(known.video.url) ? { label: known.video.label, url: link(known.video.url) } : null,
-      more: link(product.external_link) ? { label: externalLinkLabelJS(product), url: link(product.external_link) } : null
+      more: link(product.external_link) ? { label: externalLinkLabelJS(product), url: link(product.external_link) } : null,
+      names: productsBySlug ? Object.keys(productsBySlug).map(function (k) { return productsBySlug[k].name; }) : []
     };
   }
   // What the page says to a search engine (seo-kit.js, loaded before
@@ -3812,6 +3813,28 @@
     return photo.image_url ? [photo.image_url] : [];
   }
 
+  // Must match albumTitle() and albumsNear() in src/templates.js.
+  var LOCAL_NAMES_JS = { Brussels: 'Bruxelles' };
+  function albumTitleJS(photo, many) {
+    var parts = String(photo.date_taken || '').split('-');
+    var year = parts[0];
+    var name = String(photo.caption || (photo.tags && photo.tags[0]) || 'Untitled').trim();
+    name = name.replace(/ [-\u2013] \d{1,2} [A-Z][a-z]+ \d{4}$/, '').replace(/^Apple Store, /, 'Apple Store ');
+    [year, photo.country, 'UK'].forEach(function (end) { if (end && name.slice(-end.length - 2) === ', ' + end) name = name.slice(0, -end.length - 2); });
+    var local = LOCAL_NAMES_JS[photo.location];
+    if (local && name.indexOf(photo.location) !== -1 && name.indexOf(local) === -1) name = name.replace(photo.location, photo.location + ' (' + local + ')');
+    var words = name + (many ? ' Photos' : ' Photo');
+    var months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    var when = parts[1] ? months[Number(parts[1]) - 1] + ' ' + year : year;
+    var full = when ? words + ', ' + when : words;
+    return full.length <= 65 ? full : words;
+  }
+  function albumsNearJS(photo, photos) {
+    if (!photo.location) return [];
+    return (photos || []).filter(function (g) { return g.id !== photo.id && g.location === photo.location && g.country === photo.country; })
+      .sort(function (a, b) { return String(b.date_taken || '').localeCompare(String(a.date_taken || '')); }).slice(0, 3);
+  }
+
   function galleryStripItemHtmlJS(photo) {
     var displayName = photo.caption || (photo.tags && photo.tags[0]) || 'Untitled photo';
     var images = galleryPhotoImagesJS(photo);
@@ -4155,6 +4178,7 @@
         var sameImages = oldImages && oldFulls.join('\n') === images.join('\n');
         var keptIndex = window.GalleryViewer ? window.GalleryViewer.currentIndex(galleryPhotoPageEl) : 0;
         var imagesHtml = images.map(function (url, i) { return galleryCarouselImgHtmlJS(url, galleryImageAltJS(displayName, photo, i, images.length), i); }).join('');
+        var near = albumsNearJS(photo, photos);
         var mailtoHref = 'mailto:infoswiper@yahoo.com?subject=' + encodeURIComponent('Can I use this photo? \u2014 ' + displayName) + '&body=' + encodeURIComponent('Hi, I\'d like to ask about using this photo:\n' + window.location.href);
         galleryPhotoPageEl.innerHTML =
           '<div class="gallery-photo-header">' +
@@ -4167,6 +4191,7 @@
             galleryTagsHtmlJS(photo, true) +
           '</div>' +
           '<div class="gallery-photo-images"></div>' +
+          (near.length ? '<section class="albums-near"><h2 class="tone-h">' + twoToneJS('More photos from ' + escapeHtmlJS(photo.location)) + '</h2><div class="gallery-strip">' + near.map(galleryStripItemHtmlJS).join('') + '</div></section>' : '') +
           '<div class="gallery-photo-copyright">' +
             '<p>These photos are my own property. <a href="/photo-licence/">Photo licence</a></p>' +
             '<a class="intro-cta" href="' + mailtoHref + '">Request to use photo</a>' +
@@ -4186,7 +4211,7 @@
             window.GalleryViewer.goTo(galleryPhotoPageEl, Math.min(keptIndex, images.length - 1));
           }
         }
-        document.title = 'Apple Sunset Gallery: ' + displayName;
+        document.title = albumTitleJS(photo, images.length > 1 || near.length > 0);
         revealAdminEditLinks(galleryPhotoPageEl.querySelectorAll('.admin-edit-link'));
       })
       .catch(function () {});

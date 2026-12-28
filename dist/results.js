@@ -81,7 +81,7 @@
       g && g.settling && el('p', { class: 'rs-note' }, 'Google is still adding figures from ' + say(g.settling, { weekday: 'long' }) + ' onwards, so this week will rise a little.'),
       !g && setup(data),
       g && tiles(g.weeks),
-      g && todo(g.todo),
+      g && todo(g.todo, g.waiting || []),
       g && chart(g.weeks),
       g && el('div', { class: 'rs-pair' },
         table('Top searches', 'What people typed', g.searches, (r) => r.key, true),
@@ -122,13 +122,16 @@
       tile('Average place', place(now.place), change(placeDiff, Math.abs(placeDiff).toFixed(1) + (placeDiff > 0 ? ' better' : ' worse')), '1 is the top result'));
   }
 
-  function todo(list) {
-    if (!list.length) return null;
+  function todo(list, waiting) {
+    if (!list.length && !waiting.length) return null;
     const button = (t) => (t.act.kind === 'edit' ? el('button', { type: 'button', class: 'admin-btn', onclick: () => actions.editProduct(t.act.slug) }, 'Edit product')
       : t.act.kind === 'post' ? el('button', { type: 'button', class: 'admin-btn', onclick: () => actions.writePost(t.act.topic) }, 'Write a post')
         : el('a', { class: 'admin-btn', href: t.path, target: '_blank', rel: 'noopener' }, 'Open the page'));
     return el('section', { class: 'rs-card' }, el('h3', {}, 'Do next'),
-      el('ol', { class: 'rs-todo' }, list.map((t) => el('li', {}, el('div', {}, el('strong', {}, t.title), el('p', {}, t.text)), button(t)))));
+      list.length ? el('ol', { class: 'rs-todo' }, list.map((t) => el('li', {}, el('div', {}, el('strong', {}, t.title), el('p', {}, t.text)), button(t)))) : el('p', { class: 'rs-none' }, 'Nothing new this week.'),
+      // Searches whose page already says the words.
+      waiting.length ? el('div', { class: 'rs-waiting' }, el('h4', {}, 'Done, waiting for Google'),
+        el('ul', {}, waiting.map((w) => el('li', {}, el('span', {}, '\u201c' + w.query + '\u201d is answered on '), el('a', { href: w.path, target: '_blank', rel: 'noopener' }, w.name), el('span', {}, ', around place ' + Math.round(w.place) + '.'))))) : null);
   }
 
   // --- Week by week: one column each, the week on show in navy. ---
