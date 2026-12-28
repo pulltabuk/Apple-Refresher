@@ -7695,3 +7695,16 @@ details.banner-slot.is-pinned { border-color: #e0a52e; }
 .album-back { display: flex; align-items: center; justify-content: center; gap: 10px; box-sizing: border-box; max-width: 640px; min-height: 56px; margin: 1.5rem auto 0; padding: 12px 22px; border-radius: 999px; background: var(--sunshine); color: #0f2c48; font-size: 18px; font-weight: 800; line-height: 1.25; text-align: center; text-decoration: none; transition: filter 0.15s ease; }
 .album-back:hover { color: #0f2c48; filter: brightness(0.95); }
 .album-back:focus-visible { outline: 3px solid #1c6495; outline-offset: 3px; }
+
+/* A family's next model by its number: the question people search for. */
+.next-model { margin: 1.25rem 0; padding: 18px 20px; border-radius: 14px; background: #eef5fa; }
+.next-model h2 { margin: 0 0 6px; font-size: 18px; line-height: 1.3; color: #0f2c48; }
+.next-model p { margin: 0; line-height: 1.55; }
+
+/* Other albums from the same town, under an album's photos. */
+.albums-near { margin-top: 2rem; }
+
+/* Results: searches whose page already answers them. */
+.rs-waiting { margin-top: 18px; padding: 14px 16px; border-radius: 12px; background: #e6f3ea; }
+.rs-waiting h4 { margin: 0 0 6px; font-size: 15px; color: #0f2c48; }
+.rs-waiting ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; line-height: 1.45; }

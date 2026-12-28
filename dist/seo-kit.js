@@ -566,6 +566,33 @@
     return kept;
   }
 
+  // Families where people search for the next model by its number ("airpods
+  // max 3 release date"), so the page answers by that name. Being tried on
+  // one family first.
+  const NUMBERED_NEXT = ['AirPods Max'];
+  // "AirPods Max 3" for the AirPods Max 2, unless it is already in the list.
+  function nextByNumber(product, names) {
+    const m = /^(.*\S) (\d{1,2})$/.exec(product.name || '');
+    if (!m || product.discontinued || NUMBERED_NEXT.indexOf(product.category) === -1) return '';
+    const next = m[1] + ' ' + (Number(m[2]) + 1);
+    return (names || []).some((name) => String(name).toLowerCase() === next.toLowerCase()) ? '' : next;
+  }
+  const withArticle = (name) => (/^[aeiou]/i.test(name) ? 'an ' : 'a ') + name;
+  // The same question on the family's page, answered from its release dates.
+  function nextModelHtml(category, products, today) {
+    const list = (products || []).filter((p) => p.category === category);
+    const newest = list.filter((p) => !p.discontinued && (p.refresh_history || []).some((d) => d <= today))
+      .sort((a, b) => (b.refresh_history.slice().sort().pop() || '').localeCompare(a.refresh_history.slice().sort().pop() || ''))[0];
+    const next = newest ? nextByNumber(newest, list.map((p) => p.name)) : '';
+    if (!next) return '';
+    const dates = [];
+    list.forEach((p) => (p.refresh_history || []).forEach((d) => { if (d <= today && dates.indexOf(d) === -1) dates.push(d); }));
+    dates.sort();
+    const gaps = dates.slice(1).map((d, i) => spanText(dates[i], d)).slice(-2);
+    return '<section class="next-model"><h2>When is the ' + esc(next) + ' coming out?</h2><p>Apple has not announced ' + esc(withArticle(next)) + ', so there is no release date yet.' +
+      (gaps.length === 2 ? ' The last two gaps between models were ' + esc(gaps[0]) + ' and ' + esc(gaps[1]) + '.' : '') + '</p></section>';
+  }
+
   function productQa(c) {
     return settle(productAnswers(c));
   }
@@ -685,6 +712,8 @@
     let nextLook = null;
     let nextNote = '';
     const pct = cyclePercent(c);
+    const follow = s ? '' : nextByNumber(p, c.names);
+    const one = follow ? withArticle(follow) : 'one';
     // (How long the cycle is stands in the card beside this one.)
     const cycleEnds = { left: 'Released', right: c.status.hasCycle ? 'Usual refresh' : '' };
     if (s && (s.out || s.due)) {
@@ -702,26 +731,26 @@
         ? 'The ' + productLink(s) + ' has replaced it. The ' + esc(n) + ' is still on sale alongside it.'
         : 'Its successor is the ' + productLink(s) + '.';
     } else if (c.status.hasCycle && !c.status.canForecast) {
-      next = 'Apple has not announced one, and with only two releases on record, ' + days(c.status.avgCycleDays) + ' apart, it is too early to tell.';
+      next = 'Apple has not announced ' + one + ', and with only two releases on record, ' + days(c.status.avgCycleDays) + ' apart, it is too early to ' + (follow ? 'forecast a release date.' : 'tell.');
       nextLook = { scene: Object.assign({ type: 'arc', t: c.status.ratio, seed, chip: pct !== null ? num(pct) + '% of the last gap' : '' }, cycleEnds, { right: 'Last gap' }), big: 'Too early to tell', small: 'two releases on record', says: { small: 'count:2' } };
-      nextNote = 'Apple has not announced one.';
+      nextNote = 'Apple has not announced ' + one + (follow ? ', so there is no release date yet.' : '.');
     } else if (c.status.hasCycle && c.status.avgCycleDays > 0) {
       const due = new Date(new Date(c.status.lastRefresh).getTime() + c.status.avgCycleDays * DAY);
       const when = MONTHS[due.getUTCMonth()] + ' ' + due.getUTCFullYear();
       const over = c.status.daysSince - c.status.avgCycleDays;
-      next = 'Apple has not announced one. Going by its usual refresh cycle of about ' + days(c.status.avgCycleDays) +
+      next = 'Apple has not announced ' + one + '. Going by its usual refresh cycle of about ' + days(c.status.avgCycleDays) +
         (over > 0 ? ', an update was due around ' + when + ', so it is now ' + days(over) + ' overdue.' : ', the next update would be due around ' + when + '.');
       const shortWhen = SHORT_MONTHS[due.getUTCMonth()] + ' ' + due.getUTCFullYear();
       nextLook = over > 0
         ? { scene: Object.assign({ type: 'arc', t: c.status.ratio, seed, chip: 'Past its usual cycle' }, cycleEnds), big: days(over) + ' overdue', small: 'an update was due around ' + shortWhen, tone: 'over' }
         : { scene: Object.assign({ type: 'arc', t: c.status.ratio, seed, chip: pct !== null ? num(pct) + '% of its usual cycle' : '' }, cycleEnds), big: 'Around ' + shortWhen, small: 'in about ' + days(Math.max(1, c.status.avgCycleDays - c.status.daysSince)) };
-      nextNote = over > 0 ? 'Apple has not announced one. This goes by its usual refresh cycle.' : 'Apple has not announced one, so this goes by its usual refresh cycle.';
+      nextNote = over > 0 ? 'Apple has not announced ' + one + '. This goes by its usual refresh cycle.' : 'Apple has not announced ' + one + (follow ? ' or a release date' : '') + ', so this goes by its usual refresh cycle.';
     } else {
-      next = 'Apple has not announced one, and with a single release so far there is no refresh cycle to forecast from.';
+      next = 'Apple has not announced ' + one + ', and with a single release so far there is no refresh cycle to forecast from.';
       nextLook = { scene: { type: 'arc', t: 0.12, open: true, seed, left: 'Released', right: 'Next: unknown' }, big: 'No cycle yet', small: 'one release so far', says: { big: 'no-cycle', small: 'count:1' } };
-      nextNote = 'Apple has not announced one.';
+      nextNote = 'Apple has not announced ' + one + (follow ? ', so there is no release date yet.' : '.');
     }
-    add('When is the next ' + n + ' coming out?', next, nextHtml, true, Object.assign({ tile: 'when', note: nextNote }, nextLook));
+    add('When is the ' + (follow || 'next ' + n) + ' coming out?', next, nextHtml, true, Object.assign({ tile: 'when', note: nextNote }, nextLook));
     const count = Number(c.lineCount) || 0;
     const history = count >= 2 && c.status.hasCycle
       ? num(count) + ' releases are on record for this line, ' + (c.status.canForecast ? 'about ' + days(c.status.avgCycleDays) + ' apart on average.' : days(c.status.avgCycleDays) + ' apart.')
@@ -905,7 +934,7 @@
     }).sort((a, b) => String(b.date_taken || '').localeCompare(String(a.date_taken || '')) || String(b.created_at || '').localeCompare(String(a.created_at || '')))[0] || null;
   }
 
-  const SeoKit = { albumFor, stopDate, product, category, qaHtml, verdictPanel, videoCard, dateText, onDate, priceText, spanText, detailIcon, lineageHtml };
+  const SeoKit = { albumFor, nextModelHtml, stopDate, product, category, qaHtml, verdictPanel, videoCard, dateText, onDate, priceText, spanText, detailIcon, lineageHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = SeoKit;
   if (typeof window !== 'undefined') window.SeoKit = SeoKit;
 })();

@@ -213,6 +213,31 @@ function easyWins(rows, min) {
 
 const plural = (n, one, many) => n.toLocaleString('en-GB') + ' ' + (n === 1 ? one : (many || one + 's'));
 
+// Is the search already answered on its page? The words are compared as
+// plain ones: no capitals, accents or brackets, and "gen" is "generation".
+const plainWords = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\bgen\b/g, 'generation').split(/[^a-z0-9]+/).filter(Boolean);
+// True when one title, heading or sentence of the page holds every word.
+function saysIt(html, query) {
+  const title = (/<title>([\s\S]*?)<\/title>/i.exec(html) || [])[1] || '';
+  const main = (/<main\b[\s\S]*?<\/main>/i.exec(html) || [])[0] || '';
+  const text = main.replace(/<(script|style|svg)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<\/?(p|h[1-6]|li|td|th|tr|div|section|article|dt|dd|br|ul|ol|table|nav|a class="gallery-strip-item")\b[^>]*>/gi, '\n').replace(/<[^>]*>/g, '')
+    .replace(/&(nbsp|#160);/g, ' ').replace(/&#?\w+;/g, ' ');
+  const wanted = [...new Set(plainWords(query))];
+  return wanted.length > 0 && [title].concat(text.split(/\n|[.!?](?=\s)/)).some((bit) => { const has = new Set(plainWords(bit)); return wanted.every((w) => has.has(w)); });
+}
+// Which of these searches their pages already answer, read from the live
+// site. A page that can't be read counts as not done.
+async function answered(wins) {
+  const pages = new Map();
+  await Promise.all([...new Set(wins.map((w) => w.path))].map(async (path) => {
+    try {
+      const res = await fetch('https://' + DOMAIN + path, { signal: AbortSignal.timeout(4000) });
+      if (res.ok) pages.set(path, await res.text());
+    } catch (e) { /* not read: still suggested */ }
+  }));
+  return new Set(wins.filter((w) => pages.has(w.path) && saysIt(pages.get(w.path), w.query)).map((w) => w.query));
+}
+
 // Two or three things to do, the likeliest to help first, each about a
 // different page. "act" is the button: edit the product, or write a post.
 function suggestions({ wins, pages, monthPages, nameOf, settling }) {
@@ -250,8 +275,14 @@ function nameFinder(products) {
   };
 }
 
+// A busier site needs more showings before a search is worth a line.
+function winsOf(rows) {
+  const shown = (rows || []).reduce((n, r) => n + (pathOf((r.keys || [])[1]) ? r.impressions || 0 : 0), 0);
+  return easyWins(rows, Math.max(10, Math.min(100, Math.round(shown / 1000))));
+}
+
 // Everything Google's part of the page shows, from its raw answers.
-function shape({ week, days, queries, queriesBefore, pages, pagesBefore, month, products }) {
+function shape({ week, days, queries, queriesBefore, pages, pagesBefore, month, products, done }) {
   const nameOf = nameFinder(products);
   const round = (r) => ({ clicks: r.clicks, shown: r.shown, place: placeOf(r) });
   const perWeek = gather(days.rows, ([day]) => mondayOf(day));
@@ -264,9 +295,8 @@ function shape({ week, days, queries, queriesBefore, pages, pagesBefore, month, 
   const p = compared(gather(pages.rows, byPath), gather(pagesBefore.rows, byPath));
   const most = (a, b) => b.clicks - a.clicks || b.shown - a.shown;
   const monthPages = [...gather(month.rows, ([, url]) => pathOf(url)).values()].map((r) => ({ key: r.key, clicks: r.clicks, shown: r.shown, place: placeOf(r) }));
-  const shownInMonth = monthPages.reduce((n, r) => n + r.shown, 0);
-  // A busier site needs more showings before a search is worth a line.
-  const wins = easyWins(month.rows, Math.max(10, Math.min(100, Math.round(shownInMonth / 1000))));
+  const wins = winsOf(month.rows);
+  const isDone = (w) => !!done && done.has(w.query);
   const named = (r) => Object.assign({}, r, { name: nameOf(r.key) });
   const moved = p.filter((r) => Math.abs(r.clicks - r.was) >= 2);
   const incomplete = days.metadata && (days.metadata.firstIncompleteDate || days.metadata.first_incomplete_date);
@@ -279,7 +309,9 @@ function shape({ week, days, queries, queriesBefore, pages, pagesBefore, month, 
     up: moved.filter((r) => r.clicks > r.was).sort((a, b) => (b.clicks - b.was) - (a.clicks - a.was)).slice(0, 5).map(named),
     down: moved.filter((r) => r.clicks < r.was).sort((a, b) => (a.clicks - a.was) - (b.clicks - b.was)).slice(0, 5).map(named),
     wins: wins.slice(0, 8).map((w) => ({ query: w.query, path: w.path, name: nameOf(w.path), shown: w.shown, clicks: w.clicks, place: w.place })),
-    todo: suggestions({ wins, pages: p, monthPages, nameOf, settling }),
+    todo: suggestions({ wins: wins.filter((w) => !isDone(w)), pages: p, monthPages, nameOf, settling }),
+    // Their pages say it already: nothing to do but wait.
+    waiting: wins.filter(isDone).slice(0, 3).map((w) => ({ query: w.query, path: w.path, name: nameOf(w.path), place: w.place })),
   };
 }
 
@@ -310,8 +342,9 @@ async function googleReport(k, week, products, finishedOnly) {
     ask(week, end, ['page'], 5000), ask(before, beforeEnd, ['page'], 5000),
     ask(addDays(week, -21), end, ['query', 'page'], 10000),
   ]);
+  const done = await answered(winsOf(month.rows).slice(0, 12));
   // With only finished days in the lists, nothing in them is still settling.
-  return Object.assign(shape({ week, days: total ? { rows: days.rows } : days, queries, queriesBefore, pages, pagesBefore, month, products }), { total });
+  return Object.assign(shape({ week, days: total ? { rows: days.rows } : days, queries, queriesBefore, pages, pagesBefore, month, products, done }), { total });
 }
 
 // --- What went on the site that week. ---------------------------------------
@@ -437,4 +470,4 @@ exports.handler = async (event) => {
 };
 
 // For the tests.
-exports._test = { dnsHost, keyOf, signedClaim, weekAsked, lastWeek, mondayOf, addDays, pathOf, shape, pickSite, easyWins };
+exports._test = { dnsHost, keyOf, signedClaim, weekAsked, lastWeek, mondayOf, addDays, pathOf, shape, pickSite, easyWins, saysIt };
