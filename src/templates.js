@@ -1112,6 +1112,18 @@ function categoryStatsSentence(category, items) {
   const cadence = roughCadence;
   const cat = escapeHtml(category);
 
+  // The release date in the words people search for ("apple watch ultra
+  // release date"), with what came out on it. Not named when it is only the
+  // family's own name again.
+  const outOn = (date) => {
+    const names = items.filter((i) => (i.product.refresh_history || []).indexOf(date) !== -1).map((i) => i.product.name).sort((a, b) => a.localeCompare(b));
+    if (!names.length || (names.length === 1 && names[0].toLowerCase() === category.toLowerCase())) return '';
+    return escapeHtml(names.length > 2 ? `the ${names[0]} and others` : `the ${names.join(' and the ')}`);
+  };
+  const days = (n) => `${n.toLocaleString('en-GB')} ${n === 1 ? 'day' : 'days'}`;
+  const lastDate = past[past.length - 1];
+  const cameOut = lastDate && outOn(lastDate) ? `, when ${outOn(lastDate)} came out` : '';
+
   // Nothing in the family on sale: no "next is due" talk. Marked as the
   // last of the line in the admin, it says the line has ended.
   const ending = familyEnding(items);
@@ -1130,37 +1142,39 @@ function categoryStatsSentence(category, items) {
       parts.push(`No ${cat} is on sale now.`);
     }
     if (past.length) {
-      const end = ending.date && ending.date >= past[past.length - 1] ? ending.date : past[past.length - 1];
+      const one = past.length === 1;
+      // The sentence before has just named the last product.
+      const named = outOn(lastDate) === `the ${name}` ? '' : cameOut;
+      parts.push(`The ${one ? '' : 'last '}${cat} release date was ${formatDateLong(lastDate)}${named}.`);
+      const end = ending.date && ending.date >= lastDate ? ending.date : lastDate;
       const ran = ending.ended ? 'The line ran' : 'The family ran';
-      const span = past[0] < end ? `${ran} for ${spanText(toDays(past[0], end))}, from ${formatDateLong(past[0])}` : `${ran} from ${formatDateLong(past[0])}`;
-      parts.push(avg != null
-        ? `${span}, and across the ${past.length} release dates recorded here, Apple updated it ${cadence(avg)}.`
-        : `${span}.`);
+      const from = one ? '' : ` from ${formatDateLong(past[0])}`;
+      const span = past[0] < end ? `${ran} for ${spanText(toDays(past[0], end))}${from ? `,${from}` : ''}` : from ? `${ran}${from}` : '';
+      if (span) {
+        parts.push(avg != null
+          ? `${span}, and across the ${past.length} release dates recorded here, Apple updated it ${cadence(avg)}.`
+          : `${span}.`);
+      }
     }
     return `<p class="page-stats">${parts.join(' ')}</p>`;
   }
 
-  if (past.length < 2) return '';
-  const sinceLast = toDays(past[past.length - 1], today);
-  const early = past.length < 3;
-  const parts = [early
-    ? `Two ${cat} release dates are recorded here, ${plural(avg, 'day', 'days')} apart.`
-    : `Across the ${past.length} release dates recorded here (several products often launch on the same day), Apple has updated ${cat} ${cadence(avg)}.`];
-  // Name the release this counts from, so the number reads as the
-  // family's, not one product's.
-  const lastDate = past[past.length - 1];
-  const lastNames = items.filter((i) => (i.product.refresh_history || []).indexOf(lastDate) !== -1).map((i) => i.product.name).sort((a, b) => a.localeCompare(b));
-  const who = lastNames.length > 2 ? `the ${lastNames[0]} and others` : lastNames.length ? `the ${lastNames.join(' and the ')}` : '';
-  const latest = `The latest ${cat} release${who ? `, ${escapeHtml(who)},` : ''} was ${plural(sinceLast, 'day', 'days')} ago`;
-  if (early) {
-    parts.push(`${latest}. It is too early to tell when the next is due.`);
-  } else if (sinceLast > avg * 1.25) {
-    parts.push(`${latest}, well past the usual gap.`);
-  } else if (sinceLast > avg) {
-    parts.push(`${latest}, a little beyond the usual gap.`);
-  } else {
-    parts.push(`${latest}, so the next is not due yet.`);
+  const coming = dates.find((d) => d > today);
+  const parts = [];
+  if (past.length) {
+    const sinceLast = toDays(lastDate, today);
+    parts.push(`The ${past.length > 1 ? 'latest ' : ''}${cat} release date was ${formatDateLong(lastDate)}${cameOut}. That was ${sinceLast ? `${days(sinceLast)} ago` : 'today'}.`);
+    if (past.length === 1) {
+      if (!coming) parts.push('It is the only one so far, so there is no usual gap to go by.');
+    } else if (past.length === 2) {
+      parts.push(`The one before was ${days(avg)} earlier${coming ? '.' : ', and with only two recorded here it is too early to tell when the next is due.'}`);
+    } else {
+      const due = coming ? '' : sinceLast > avg * 1.25 ? ', so it is now well past the usual gap' : sinceLast > avg ? ', so it is now a little beyond the usual gap' : ', so the next is not due yet';
+      parts.push(`Across the ${past.length} release dates recorded here (several products often launch on the same day), Apple has updated ${cat} ${cadence(avg)}${due}.`);
+    }
   }
+  if (coming) parts.push(`The ${past.length ? 'next ' : ''}${cat} release date is ${formatDateLong(coming)}${outOn(coming) ? `, for ${outOn(coming)}` : ''}.`);
+  if (!parts.length) return '';
   return `<p class="page-stats">${parts.join(' ')}</p>`;
 }
 
