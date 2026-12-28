@@ -227,6 +227,7 @@ function saysIt(html, query) {
 }
 // Which of these searches their pages already answer, read from the live
 // site. A page that can't be read counts as not done.
+const CHECKED = 40;
 async function answered(wins) {
   const pages = new Map();
   await Promise.all([...new Set(wins.map((w) => w.path))].map(async (path) => {
@@ -278,7 +279,8 @@ function nameFinder(products) {
 // A busier site needs more showings before a search is worth a line.
 function winsOf(rows) {
   const shown = (rows || []).reduce((n, r) => n + (pathOf((r.keys || [])[1]) ? r.impressions || 0 : 0), 0);
-  return easyWins(rows, Math.max(10, Math.min(100, Math.round(shown / 1000))));
+  // Only as many as have their pages read, so none is suggested unread.
+  return easyWins(rows, Math.max(10, Math.min(100, Math.round(shown / 1000)))).slice(0, CHECKED);
 }
 
 // Everything Google's part of the page shows, from its raw answers.
@@ -342,7 +344,7 @@ async function googleReport(k, week, products, finishedOnly) {
     ask(week, end, ['page'], 5000), ask(before, beforeEnd, ['page'], 5000),
     ask(addDays(week, -21), end, ['query', 'page'], 10000),
   ]);
-  const done = await answered(winsOf(month.rows).slice(0, 12));
+  const done = await answered(winsOf(month.rows));
   // With only finished days in the lists, nothing in them is still settling.
   return Object.assign(shape({ week, days: total ? { rows: days.rows } : days, queries, queriesBefore, pages, pagesBefore, month, products, done }), { total });
 }
