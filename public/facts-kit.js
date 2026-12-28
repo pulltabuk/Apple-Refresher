@@ -4476,14 +4476,14 @@
   //    take turns here, a different one on each visit (the tile carries
   //    them all as `turns`; the page shows one). With none marked, it is
   //    a random pick from any product (on sale or discontinued, nothing
-  //    still to come), a new one at 6am UK each day (daily-build).
+  //    still to come), a new one each day at midnight UTC (daily-build).
   // featuredOrder: the ids of the marked products in their slot order.
   // current: [{ product, status }] on sale now, nothing still to come.
   // everyone: the same plus discontinued products ({ product, status: null }).
   function heroRotationDay(now) {
-    const t = (now == null ? Date.now() : now) - 6 * 3600000;
-    const ukDate = new Date(t + tzOffsetMs('Europe/London', t)).toISOString().slice(0, 10);
-    return Math.round(Date.parse(ukDate) / 86400000);
+    // The day by UTC, like the rest of the site, so it turns over with the
+    // nightly rebuild.
+    return Math.floor((now == null ? Date.now() : now) / 86400000);
   }
   function pickHeroTiles(current, everyone, now, featuredOrder) {
     const day = heroRotationDay(now);

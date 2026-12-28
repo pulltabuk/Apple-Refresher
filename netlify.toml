@@ -6,13 +6,12 @@
 [build.environment]
   NODE_VERSION = "22"
 
-# Rebuild just after midnight UTC so day counters are right for the whole
-# day (pages also refresh them live) and a finished countdown clears
-# itself; and again at 6am UK, when the homepage's three tiles turn over
-# (05:05 and 06:05 UTC: the function only builds at the one that is 6am in
-# the UK, summer or winter).
+# Rebuild once a day, just after midnight UTC, so day counters are right
+# for the whole day (pages also refresh them live), a finished countdown
+# clears itself and the homepage's three tiles turn over. Once only: every
+# build that goes live uses Netlify credits.
 [functions."daily-build"]
-  schedule = "5 0,5,6 * * *"
+  schedule = "5 0 * * *"
 
 # The day's X post drafts, ready for review in the admin by the morning
 # (06:00 UTC: 7am in summer, 6am in winter, UK time).
