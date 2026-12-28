@@ -593,6 +593,33 @@
       (gaps.length === 2 ? ' The last two gaps between models were ' + esc(gaps[0]) + ' and ' + esc(gaps[1]) + '.' : '') + '</p></section>';
   }
 
+  // Families where people search for the generations ("ipod nano
+  // generations"), so the page says how many there were. Being tried on one
+  // family first. Counted from the product names ("7th generation").
+  const COUNT_GENERATIONS = ['iPod nano'];
+  function generationsHtml(category, products) {
+    if (COUNT_GENERATIONS.indexOf(category) === -1) return '';
+    const list = (products || []).filter((p) => p.category === category).map((p) => {
+      const m = /\b(\d{1,2})(st|nd|rd|th) generation/i.exec(p.name || '');
+      return { n: m ? Number(m[1]) : 0, nth: m ? m[1] + m[2] : '', date: (p.refresh_history || []).slice().sort()[0] || '' };
+    }).sort((a, b) => a.n - b.n || a.date.localeCompare(b.date));
+    // One product without a generation or a date and the count can't be trusted.
+    if (list.length < 2 || list.some((g) => !g.n || !g.date)) return '';
+    const gens = list.filter((g, i) => !i || g.n !== list[i - 1].n);
+    const last = gens[gens.length - 1];
+    if (gens.length < 2 || last.n !== gens.length) return '';
+    const again = list.filter((g) => g.n === last.n).slice(1);
+    const when = (d) => dateText(d.slice(0, 7));
+    const gone = (products || []).every((p) => p.category !== category || p.discontinued);
+    return '<section class="next-model"><h2>How many ' + esc(category) + ' generations ' + (gone ? 'were' : 'are') + ' there?</h2><p>' +
+      'There ' + (gone ? 'were ' : 'are ') + gens.length + ' ' + esc(category) + ' generations, from the ' + gens[0].nth + ' in ' + esc(when(gens[0].date)) + ' to the ' + last.nth + ' in ' + esc(when(last.date)) + '.' +
+      (again.length === 1 ? ' Apple updated the ' + last.nth + ' in ' + esc(when(again[0].date)) + ', so it is listed twice.' : '') + '</p></section>';
+  }
+
+  // Products people ask "is it discontinued?" about: the answer card asks
+  // that and says yes, in place of "When was it released and discontinued?".
+  const ASKED_IF_GONE = ['iphone-16e'];
+
   function productQa(c) {
     return settle(productAnswers(c));
   }
@@ -653,12 +680,13 @@
         const span = spanText(from, to);
         const count = exact ? days(Math.round((asTime(to) - asTime(from)) / DAY)) : '';
         const length = exact ? count + ' (' + span + ')' : span ? 'about ' + span : '';
-        add('When was the ' + n + ' released and discontinued?',
-          'The ' + n + ' was released ' + onDate(from) + ' and discontinued ' + onDate(to) + (length ? ', after ' + length + ' on sale' : '') + '.' +
+        const asked = ASKED_IF_GONE.indexOf(p.slug) !== -1;
+        add(asked ? 'Is the ' + n + ' discontinued?' : 'When was the ' + n + ' released and discontinued?',
+          (asked ? 'Yes. ' : '') + 'The ' + n + ' was released ' + onDate(from) + ' and discontinued ' + onDate(to) + (length ? ', after ' + length + ' on sale' : '') + '.' +
           (c.announced && c.announced !== from ? ' Apple announced it ' + onDate(c.announced) + '.' : ''), '', true,
           { tile: 'when', note: announcedNote, scene: { type: 'arc', t: 1.2, seed, moon: !!c.endOfLine && !c.successor, left: yearOf(from), right: yearOf(to) },
-            big: exact ? count : span ? 'About ' + span : monthYear(from) + ' \u2013 ' + monthYear(to),
-            small: exact ? span + ' on sale' : span ? 'on sale' : 'from release to the end',
+            big: asked ? 'Yes' : exact ? count : span ? 'About ' + span : monthYear(from) + ' \u2013 ' + monthYear(to),
+            small: asked && length ? 'after ' + (exact ? count : length) + ' on sale' : exact ? span + ' on sale' : span ? 'on sale' : 'from release to the end',
             dates: [['Released', shortDate(from)], ['Discontinued', shortDate(to)]] });
       } else if (from || to) {
         add('When was the ' + n + ' released and discontinued?',
@@ -934,7 +962,7 @@
     }).sort((a, b) => String(b.date_taken || '').localeCompare(String(a.date_taken || '')) || String(b.created_at || '').localeCompare(String(a.created_at || '')))[0] || null;
   }
 
-  const SeoKit = { albumFor, nextModelHtml, stopDate, product, category, qaHtml, verdictPanel, videoCard, dateText, onDate, priceText, spanText, detailIcon, lineageHtml };
+  const SeoKit = { albumFor, nextModelHtml, generationsHtml, stopDate, product, category, qaHtml, verdictPanel, videoCard, dateText, onDate, priceText, spanText, detailIcon, lineageHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = SeoKit;
   if (typeof window !== 'undefined') window.SeoKit = SeoKit;
 })();

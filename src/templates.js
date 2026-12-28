@@ -3748,6 +3748,7 @@ ${breadcrumbsHtml([
 <div class="category-page-heading" data-category="${escapeHtml(category)}">${categoryIcon(category, 36)}${pageContent && pageContent.heading && pageContent.heading.trim() ? `<h1 class="tone-plain">${pageHeading(pageContent, category)}</h1>` : seo.h1Html}</div>
 ${endBanner}
 ${endBanner ? statsSentence : ''}
+${SeoKit.generationsHtml(category, items.map((i) => i.product))}
 ${pageStandardLine(pageContent, countPills)}
 ${pageIntroHtml(pageContent, siteUrl, 'intro')}
 ${endBanner ? '' : statsSentence}
