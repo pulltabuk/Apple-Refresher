@@ -4137,6 +4137,9 @@
     back.href = from.pathname + '#photo-album';
     back.innerHTML = '<span aria-hidden="true">\u2190</span> <span>Back to ' + escapeHtmlJS(name) + '</span>';
     galleryPhotoPageEl.parentNode.insertBefore(back, galleryPhotoPageEl);
+    // The banner to the same product further down would only repeat it.
+    var banner = galleryPhotoPageEl.querySelector('.album-product');
+    if (banner && banner.getAttribute('href') === from.pathname) banner.hidden = true;
   })();
   if (galleryPhotoPageEl && window.SUPABASE_URL && window.SUPABASE_ANON_KEY) {
     var galleryPathParts = window.location.pathname.split('/').filter(Boolean);
@@ -4161,6 +4164,8 @@
         var keptIndex = window.GalleryViewer ? window.GalleryViewer.currentIndex(galleryPhotoPageEl) : 0;
         var imagesHtml = images.map(function (url, i) { return galleryCarouselImgHtmlJS(url, galleryImageAltJS(displayName, photo, i, images.length), i); }).join('');
         var near = albumsNearJS(photo, photos);
+        // Its product's banner stays as the build wrote it.
+        var productBanner = galleryPhotoPageEl.querySelector('.album-product');
         var mailtoHref = 'mailto:infoswiper@yahoo.com?subject=' + encodeURIComponent('Can I use this photo? \u2014 ' + displayName) + '&body=' + encodeURIComponent('Hi, I\'d like to ask about using this photo:\n' + window.location.href);
         galleryPhotoPageEl.innerHTML =
           '<div class="gallery-photo-header">' +
@@ -4173,6 +4178,7 @@
             galleryTagsHtmlJS(photo, true) +
           '</div>' +
           '<div class="gallery-photo-images"></div>' +
+          (productBanner ? productBanner.outerHTML : '') +
           (near.length ? '<section class="albums-near"><h2 class="tone-h">' + twoToneJS('More photos from ' + escapeHtmlJS(photo.location)) + '</h2><div class="gallery-strip">' + near.map(galleryStripItemHtmlJS).join('') + '</div></section>' : '') +
           '<div class="gallery-photo-copyright">' +
             '<p>These photos are my own property. <a href="/photo-licence/">Photo licence</a></p>' +

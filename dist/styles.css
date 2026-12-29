@@ -7758,3 +7758,39 @@ details.banner-slot.is-pinned { border-color: #e0a52e; }
   .publish-bar { flex-direction: column; align-items: stretch; padding: 16px; }
   .publish-bar-btn { width: 100%; }
 }
+
+/* On an album about one product: a banner to its page, the product's icon
+   in front of a sun going down (white line = the logo's horizon). */
+.album-product { display: grid; grid-template-columns: 184px minmax(0, 1fr); margin: 1.5rem 0 0; border-radius: 20px; overflow: hidden; background: linear-gradient(90deg, #0f2c48, #1c6399); color: #fff; text-decoration: none; box-shadow: 0 10px 28px rgba(15, 44, 72, 0.18); }
+.album-product[hidden] { display: none; }
+.album-product-sky { position: relative; display: block; min-height: 176px; overflow: hidden; }
+.album-product-sun { position: absolute; left: 50%; bottom: 34px; width: 136px; height: 116px; margin-left: -68px; overflow: hidden; }
+.album-product-sky::after { content: ""; position: absolute; left: 50%; bottom: 30px; width: 164px; height: 4px; margin-left: -82px; border-radius: 2px; background: #fff; }
+.album-product-sun::before { content: ""; position: absolute; left: 0; top: 0; width: 136px; height: 136px; border-radius: 50%; background: linear-gradient(180deg, #ffdc85, #ffd166 45%, #f5a53a); transition: transform 0.35s ease; }
+.album-product:hover .album-product-sun::before { transform: translateY(6px); }
+.album-product-icon { position: absolute; left: 50%; bottom: 58px; display: flex; align-items: center; justify-content: center; width: 68px; height: 68px; margin-left: -34px; color: #0f2c48; }
+.album-product-icon .placeholder-icon { max-width: 100%; max-height: 100%; }
+.album-product-text { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-width: 0; padding: 22px 24px 22px 8px; }
+.album-product-name { font-size: 24px; font-weight: 800; line-height: 1.2; color: #fff; overflow-wrap: anywhere; }
+.album-product-meta { margin-top: 8px; font-size: 14px; font-weight: 600; line-height: 1.4; color: #dcebf6; }
+.album-product-meta span { white-space: nowrap; }
+.album-product-go { margin-top: 16px; padding: 11px 20px; border-radius: 999px; background: var(--sunshine); color: #0f2c48; font-size: 15px; font-weight: 800; white-space: nowrap; }
+.album-product:hover .album-product-go { filter: brightness(1.05); }
+.album-product:focus-visible { outline: 3px solid #1c6495; outline-offset: 3px; }
+@media (max-width: 480px) {
+  .album-product { grid-template-columns: 124px minmax(0, 1fr); border-radius: 16px; }
+  .album-product-sky::after { width: 112px; margin-left: -56px; }
+  .album-product-sun { width: 104px; height: 90px; margin-left: -52px; }
+  .album-product-sun::before { width: 104px; height: 104px; }
+  .album-product-icon { bottom: 52px; width: 54px; height: 54px; margin-left: -27px; }
+  .album-product-text { padding: 18px 14px 18px 4px; }
+  .album-product-name { font-size: 19px; }
+  .album-product-meta { font-size: 13px; }
+  .album-product-meta span { display: block; }
+  .album-product-dot { display: none; }
+  .album-product-go { margin-top: 12px; padding: 10px 15px; font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .album-product-sun::before { transition: none; }
+  .album-product:hover .album-product-sun::before { transform: none; }
+}
