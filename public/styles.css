@@ -5386,8 +5386,8 @@ html.admin-embed main { max-width: none; margin: 0; padding: 14px 14px calc(24px
 .x-after-reply { margin: 6px 0 10px; }
 
 /* X posts: four views now (Reply ideas is the fourth). */
-.x-views { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-@media (max-width: 980px) { .x-views { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.x-views { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .x-views { grid-template-columns: repeat(2, minmax(0, 1fr)); } .x-view-btn:last-child { grid-column: 1 / -1; } }
 @media (max-width: 640px) { .x-views { grid-template-columns: minmax(0, 1fr); } }
 /* Reply ideas: the story being replied to, above the reply. */
 .x-reply-story { margin: 0 0 8px; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
@@ -7715,3 +7715,25 @@ details.banner-slot.is-pinned { border-color: #e0a52e; }
 .rs-missing .rs-status:empty { display: none; }
 .rs-missing ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.6; overflow-wrap: anywhere; }
 .rs-missing li a { color: #16446d; font-weight: 600; text-decoration: underline; text-decoration-color: #9cc3dd; text-underline-offset: 3px; }
+
+/* X posts, People: the accounts a post can tag */
+.x-people-find { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin: 14px 0 0; }
+.x-people-find .admin-btn { align-self: stretch; }
+@media (max-width: 640px) { .x-people-find #x-people-input { flex-basis: 100%; } .x-people-find .admin-btn { flex: 1 1 0; min-height: 44px; } }
+.x-people-find input { flex: 1 1 220px; min-width: 0; font: inherit; font-size: 16px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+.x-people-note { margin: 10px 0 0; font-size: 14px; }
+.x-people-note:empty { display: none; }
+.x-people-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 10px; align-items: start; }
+.x-person { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px 10px 14px; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
+.x-person-who { min-width: 0; }
+.x-person-name { display: block; font-weight: 700; overflow-wrap: anywhere; }
+.x-person-handle { display: inline-block; padding: 2px 0; font-size: 14px; color: #16446d; text-decoration: none; overflow-wrap: anywhere; }
+.x-person-handle:hover { text-decoration: underline; }
+.x-person.is-editing { flex-direction: column; align-items: stretch; border-color: var(--accent); }
+.x-person-name-input { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+.x-person-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.x-person .admin-btn { flex-shrink: 0; align-self: center; }
+.x-person .x-person-edit, .x-person .x-person-remove { background: #fff; border: 1px solid #a9c8dc; color: #16446d; }
+.x-person .x-person-edit:hover { background: #e3eff8; }
+.x-person .x-person-remove { margin-left: auto; border-color: #e3b5b1; color: #b3261e; }
+.x-person .x-person-remove:hover { background: #fdf0ef; }

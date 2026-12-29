@@ -752,30 +752,64 @@
     // on the list behind "More accounts". openWhenEmpty(): true to show
     // them all straight away when nothing is suggested (the composer,
     // once there is a post to tag).
-    // Accounts the writer has added to the list (found with "Find someone
-    // on X"): [{ handle, name }], kept in site_content ('x-accounts') so
-    // the phone and the computer share them.
+    // The writer's changes to the list of accounts (X_ACCOUNTS), made
+    // under People or with "Find someone on X": [{ handle, name, off }],
+    // kept in site_content ('x-accounts') so the phone and the computer
+    // share them. An entry for an account of ours renames it, or with
+    // off takes it off the list; any other entry is someone added.
+    let accountChanges = [];
     let extraAccounts = [];
     let tagDrawers = [];
+    let drawPeople = () => {};
     const redrawTags = () => {
       tagDrawers = tagDrawers.filter((d) => d.box.isConnected);
       tagDrawers.forEach((d) => d.draw());
     };
-    const knownAccount = (handle) => (window.FactsKit.X_ACCOUNTS || []).concat(extraAccounts).find((a) => a.handle.toLowerCase() === String(handle).toLowerCase());
-    async function loadExtraAccounts() {
-      try {
-        const { data, error } = await client.from('site_content').select('body').eq('id', 'x-accounts').maybeSingle();
-        if (error) return;
-        const list = JSON.parse((data && data.body) || '[]');
-        extraAccounts = (Array.isArray(list) ? list : []).filter((a) => a && /^[A-Za-z0-9_]{1,15}$/.test(a.handle || '')).map((a) => ({ handle: a.handle, name: String(a.name || a.handle).slice(0, 60) }));
-        redrawTags();
-      } catch (err) { /* offline: the checked list alone */ }
+    const sameHandle = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+    const builtIn = (handle) => (window.FactsKit.X_ACCOUNTS || []).find((a) => sameHandle(a.handle, handle));
+    const changeTo = (handle) => accountChanges.find((a) => sameHandle(a.handle, handle));
+    // Everyone on the list now: [{ handle, name }], ours in their order.
+    const ourAccounts = () => (window.FactsKit.X_ACCOUNTS || []).filter((a) => !(changeTo(a.handle) || {}).off)
+      .map((a) => ({ handle: a.handle, name: (changeTo(a.handle) || a).name }));
+    const allAccounts = () => extraAccounts.concat(ourAccounts());
+    const knownAccount = (handle) => allAccounts().find((a) => sameHandle(a.handle, handle));
+    async function readAccounts() {
+      const { data, error } = await client.from('site_content').select('body').eq('id', 'x-accounts').maybeSingle();
+      if (error) throw new Error(error.message);
+      const list = JSON.parse((data && data.body) || '[]');
+      return (Array.isArray(list) ? list : []).filter((a) => a && /^[A-Za-z0-9_]{1,15}$/.test(a.handle || ''))
+        .map((a) => Object.assign({ handle: a.handle, name: String(a.name || a.handle).slice(0, 60) }, a.off ? { off: true } : {}));
     }
-    async function saveExtraAccounts(list) {
+    function useAccounts(list) {
+      accountChanges = list;
+      extraAccounts = list.filter((a) => !a.off && !builtIn(a.handle));
+      window.FactsKit.xHideAccounts(list.filter((a) => a.off).map((a) => a.handle));
+      redrawTags();
+      drawPeople();
+    }
+    async function loadExtraAccounts() {
+      try { useAccounts(await readAccounts()); } catch (err) { /* offline: the checked list alone */ }
+    }
+    // Change one account's entry: entry replaces it, null takes it out.
+    // Read afresh first, so a change made on the phone meanwhile (or a
+    // list that hadn't loaded) is never overwritten.
+    async function changeAccount(handle, entry) {
+      const list = (await readAccounts()).filter((a) => !sameHandle(a.handle, handle)).concat(entry ? [entry] : []);
       const result = await client.from('site_content').upsert({ id: 'x-accounts', body: JSON.stringify(list) });
       if (result.error) throw new Error(result.error.message);
-      extraAccounts = list;
+      useAccounts(list);
     }
+    // One of ours that was removed comes back as it was.
+    async function addAccount(handle, name) {
+      const ours = builtIn(handle);
+      await changeAccount(handle, ours ? null : { handle, name: name || handle });
+      return ours ? ours.handle : handle;
+    }
+    async function removeAccount(handle) {
+      const ours = builtIn(handle);
+      await changeAccount(handle, ours ? { handle: ours.handle, name: (knownAccount(handle) || ours).name, off: true } : null);
+    }
+    const searchOnX = (words) => window.open('https://x.com/search?q=' + encodeURIComponent(words) + '&f=user', '_blank', 'noopener');
     // What was typed, as a handle: "@name", "name", or the address of
     // their page on X. '' when it isn't one (a name with spaces, say).
     const typedHandle = (value) => {
@@ -799,13 +833,13 @@
         const suggested = window.FactsKit.xTagSuggestions(context());
         // The writer's own additions come first among the others.
         const rest = extraAccounts.map((a) => ({ handle: a.handle, name: a.name, why: 'added' }))
-          .concat((window.FactsKit.X_ACCOUNTS || []).map((a) => ({ handle: a.handle, name: a.name, why: 'other' })))
+          .concat(ourAccounts().map((a) => ({ handle: a.handle, name: a.name, why: 'other' })))
           .filter((a, i, all) => !suggested.some((f) => f.handle.toLowerCase() === a.handle.toLowerCase()) && all.findIndex((b) => b.handle.toLowerCase() === a.handle.toLowerCase()) === i);
         // One already in the post stays in view, to switch off again.
         const found = suggested.concat(rest.filter((a) => isOn(a.handle, tagged)));
         const others = rest.filter((a) => !isOn(a.handle, tagged));
         const showAll = open == null ? !!(openWhenEmpty && openWhenEmpty()) && !suggested.length : open;
-        const key = found.map((f) => f.handle).join(',') + '|' + tagged.join(',').toLowerCase() + '|' + showAll + '|' + extraAccounts.map((a) => a.handle).join(',') + '|' + finding + '|' + findNote;
+        const key = found.map((f) => f.handle).join(',') + '|' + tagged.join(',').toLowerCase() + '|' + showAll + '|' + allAccounts().map((a) => a.handle + a.name).join(',') + '|' + finding + '|' + findNote;
         if (key === lastKey) return;
         lastKey = key;
         box.innerHTML = '';
@@ -866,8 +900,7 @@
             drop.title = 'Take @' + f.handle + ' off your list';
             drop.setAttribute('aria-label', 'Take @' + f.handle + ' off your list');
             drop.addEventListener('click', async () => {
-              try { await saveExtraAccounts(extraAccounts.filter((a) => a.handle.toLowerCase() !== f.handle.toLowerCase())); } catch (err) { findNote = 'Not saved: ' + err.message; }
-              redrawTags();
+              try { await removeAccount(f.handle); } catch (err) { findNote = 'Not saved: ' + err.message; }
               draw();
             });
             chip.appendChild(drop);
@@ -912,7 +945,7 @@
           searchBtn.addEventListener('click', () => {
             const q = input.value.trim().replace(/^@/, '');
             if (!q) { input.focus(); return; }
-            window.open('https://x.com/search?q=' + encodeURIComponent(q) + '&f=user', '_blank', 'noopener');
+            searchOnX(q);
           });
           const add = async () => {
             const handle = typedHandle(input.value);
@@ -924,15 +957,13 @@
             const known = knownAccount(handle);
             addBtn.disabled = true;
             try {
-              if (!known) await saveExtraAccounts(extraAccounts.concat([{ handle, name: handle }]));
-              const h = known ? known.handle : handle;
+              const h = known ? known.handle : await addAccount(handle);
               setPost(window.FactsKit.xAddTag(post(), h));
               findValue = '';
               findNote = '@' + h + (known ? ' is tagged.' : ' is tagged and added to your list. Tap its arrow to check it is the right account.');
             } catch (err) {
               findNote = 'Not added: ' + err.message;
             }
-            redrawTags();
             lastKey = null;
             draw();
           };
@@ -953,7 +984,177 @@
       tagDrawers.push({ box, draw });
       return draw;
     }
-    loadExtraAccounts();
+    // --- People: everyone on the list, to search, add, rename or remove.
+    (function people() {
+      const input = $x('x-people-input');
+      const note = $x('x-people-note');
+      const list = $x('x-people-list');
+      const addBtn = $x('x-people-add');
+      let editing = '';
+      // The last name searched for on X, offered for whoever is added next.
+      let lookedFor = '';
+      const say = (words, action, run) => {
+        note.textContent = words;
+        if (!action) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'x-link-btn';
+        btn.textContent = action;
+        btn.addEventListener('click', run);
+        note.appendChild(document.createTextNode(' '));
+        note.appendChild(btn);
+      };
+      const button = (words, kind, run) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'admin-btn admin-btn--small' + (kind ? ' ' + kind : '');
+        btn.textContent = words;
+        btn.addEventListener('click', run);
+        return btn;
+      };
+      const rowOf = (handle) => Array.from(list.children).find((li) => sameHandle(li.getAttribute('data-handle'), handle));
+      const edit = (handle) => {
+        editing = handle;
+        drawPeople();
+        const field = list.querySelector('.x-person-name-input');
+        if (field) { field.focus(); field.select(); }
+      };
+      const done = (handle) => {
+        editing = '';
+        drawPeople();
+        const row = rowOf(handle);
+        if (row) row.querySelector('.x-person-edit').focus();
+      };
+      // Runs a save with the row's buttons off, and says what went wrong.
+      const saving = async (row, work) => {
+        row.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+        try { await work(); } catch (err) {
+          row.querySelectorAll('button').forEach((b) => { b.disabled = false; });
+          say('Not saved: ' + err.message);
+        }
+      };
+      function personRow(a) {
+        const li = document.createElement('li');
+        li.className = 'x-person';
+        li.setAttribute('data-handle', a.handle);
+        const see = document.createElement('a');
+        see.className = 'x-person-handle';
+        see.href = 'https://x.com/' + a.handle;
+        see.target = '_blank';
+        see.rel = 'noopener';
+        see.textContent = '@' + a.handle + ' \u2197';
+        see.setAttribute('aria-label', 'Open @' + a.handle + ' on X');
+        if (!sameHandle(editing, a.handle)) {
+          const who = document.createElement('div');
+          who.className = 'x-person-who';
+          const name = document.createElement('span');
+          name.className = 'x-person-name';
+          name.textContent = a.name;
+          who.appendChild(name);
+          who.appendChild(see);
+          li.appendChild(who);
+          const btn = button('Edit', 'x-person-edit', () => edit(a.handle));
+          btn.setAttribute('aria-label', 'Edit ' + a.name);
+          li.appendChild(btn);
+          return li;
+        }
+        li.classList.add('is-editing');
+        const field = document.createElement('input');
+        field.type = 'text';
+        field.className = 'x-person-name-input';
+        field.maxLength = 60;
+        field.value = a.name;
+        field.setAttribute('aria-label', 'Name for @' + a.handle);
+        const save = () => saving(li, async () => {
+          const name = field.value.trim() || a.handle;
+          const ours = builtIn(a.handle);
+          if (name !== a.name) await changeAccount(a.handle, ours && ours.name === name ? null : { handle: a.handle, name });
+          say(name !== a.name ? 'Saved.' : '');
+          done(a.handle);
+        });
+        field.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); save(); }
+          if (e.key === 'Escape') { e.preventDefault(); done(a.handle); }
+        });
+        const buttons = document.createElement('div');
+        buttons.className = 'x-person-buttons';
+        buttons.appendChild(button('Save', 'admin-btn--primary', save));
+        buttons.appendChild(button('Cancel', '', () => done(a.handle)));
+        buttons.appendChild(button('Remove', 'x-person-remove', () => saving(li, async () => {
+          const was = changeTo(a.handle) || null;
+          await removeAccount(a.handle);
+          editing = '';
+          drawPeople();
+          say('Removed @' + a.handle + '.', 'Undo', () => saving(note, async () => {
+            await changeAccount(a.handle, was);
+            say('@' + a.handle + ' is back on your list.');
+          }));
+          input.focus();
+        })));
+        li.appendChild(see);
+        li.appendChild(field);
+        li.appendChild(buttons);
+        return li;
+      }
+      drawPeople = () => {
+        const everyone = allAccounts().sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+        $x('x-view-people-sub').textContent = everyone.length + (everyone.length === 1 ? ' account' : ' accounts') + ' you can tag';
+        const typedIn = input.value.trim();
+        const words = (typedHandle(typedIn) || typedIn).toLowerCase();
+        const shown = everyone.filter((a) => !words || a.name.toLowerCase().indexOf(words) !== -1 || a.handle.toLowerCase().indexOf(words) !== -1 || sameHandle(a.handle, editing));
+        // A list redrawn behind the writer keeps what they were typing.
+        const field = list.querySelector('.x-person-name-input');
+        const kept = field && document.activeElement === field ? { of: field.closest('li').getAttribute('data-handle'), value: field.value } : null;
+        list.innerHTML = '';
+        shown.forEach((a) => list.appendChild(personRow(a)));
+        const now = kept && sameHandle(kept.of, editing) && list.querySelector('.x-person-name-input');
+        if (now) { now.value = kept.value; now.focus(); }
+        return shown.length;
+      };
+      const search = () => {
+        const typedIn = input.value.trim();
+        const shown = drawPeople();
+        if (!typedIn || shown) { say(''); return; }
+        const handle = typedHandle(typedIn);
+        say(handle ? '@' + handle + ' isn\u2019t on your list. If that\u2019s their handle, press Add. If it\u2019s a name, press Search X to find them.'
+          : 'Nobody called \u201c' + typedIn + '\u201d on your list. Press Search X to find their @handle, then type it here and press Add.');
+      };
+      const add = async () => {
+        const handle = typedHandle(input.value);
+        if (!handle) {
+          say(input.value.trim() ? 'That looks like a name. Press Search X to find their @handle, then type it here.' : 'Type their @handle first.');
+          input.focus();
+          return;
+        }
+        const known = knownAccount(handle);
+        if (known) { drawPeople(); say('@' + known.handle + ' is already on your list.'); return; }
+        addBtn.disabled = true;
+        try {
+          const h = await addAccount(handle, lookedFor);
+          lookedFor = '';
+          input.value = '';
+          edit(h);
+          say('@' + h + ' added. Check the name, and press the handle to see it\u2019s the right account.');
+          const row = rowOf(h);
+          if (row) row.scrollIntoView({ block: 'nearest' });
+        } catch (err) {
+          say('Not added: ' + err.message);
+        }
+        addBtn.disabled = false;
+      };
+      input.addEventListener('input', search);
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+      addBtn.addEventListener('click', add);
+      $x('x-people-search').addEventListener('click', () => {
+        const words = input.value.trim().replace(/^@/, '');
+        if (!words) { say('Type a name first.'); input.focus(); return; }
+        lookedFor = /^@|\/|_/.test(input.value.trim()) ? '' : words.slice(0, 60);
+        searchOnX(words);
+        say('Found them on X? Type their @handle here and press Add.');
+      });
+      drawPeople();
+    }());
+    const accountsLoaded = loadExtraAccounts();
     // Where the post's link goes: 'reply' (a second post under it, the
     // usual way: the post itself then carries no link), 'post', or
     // 'none'. With no link, always 'none'.
@@ -1457,6 +1658,7 @@
       // Back on the drafts: any sent or rejected since they were listed go.
       if (b.getAttribute('data-x-view') === 'drafts') checkDrafts();
       if (b.getAttribute('data-x-view') === 'replies') loadReplies();
+      if (b.getAttribute('data-x-view') === 'people') loadExtraAccounts();
     }));
 
     // Other tabs (Facts) hand a fact over to post: switch here and fill it in.
@@ -1502,6 +1704,8 @@
     // a card, the card opens the article (see outsideLink), and its source
     // line names the site.
     function useArticle(info) {
+      // Someone taken off the People list isn't credited by their own article.
+      if (info.via && (changeTo(info.via) || {}).off) info = Object.assign({}, info, { via: '' });
       // The headline and credit alone, then with this site's own figure
       // for the product the story is about, where it has one and it fits.
       const plain = window.FactsKit.articlePostText(info);
@@ -3043,6 +3247,7 @@
         return;
       }
       const note = await loadRunNote().catch(() => '');
+      await accountsLoaded;
       if (load !== draftsLoad) return;
       status.textContent = (data.length ? data.length + ' draft' + (data.length === 1 ? '' : 's') + ' waiting. ' : 'No drafts waiting. ') + note;
       $x('x-view-drafts-sub').textContent = data.length ? data.length + (data.length === 1 ? ' draft' : ' drafts') + ' waiting for you' : 'None waiting';

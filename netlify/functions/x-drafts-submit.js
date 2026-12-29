@@ -305,6 +305,10 @@ exports.handler = async (event) => {
     const fortnight = Date.now() - 14 * 86400000;
     const products = (await rest('products?select=*')).map((p) => Object.assign({}, p, { name: FactsKit.appleName(p.name), category: FactsKit.appleName(p.category) }));
     FactsKit.setCardProducts(products);
+    // Accounts taken off the list in the admin are left alone.
+    let people = [];
+    try { people = JSON.parse(((await rest('site_content?select=body&id=eq.x-accounts'))[0] || {}).body || '[]'); } catch (e) { /* the built-in list */ }
+    FactsKit.xHideAccounts((Array.isArray(people) ? people : []).filter((a) => a && a.off).map((a) => a.handle));
 
     const saved = [];
     const skipped = [];
