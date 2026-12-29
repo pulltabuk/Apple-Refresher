@@ -1923,7 +1923,7 @@
       // One generation means the table only repeats the tiles and the timeline.
       (productGenerationsJS(product).length < 2 ? '' : generationsSectionHtmlJS(product)) +
       (relatedPhotos.length ? '<h2 class="tone-h">' + twoToneJS('From the gallery') + '</h2><div class="gallery-strip">' + relatedPhotos.map(galleryStripItemHtmlJS).join('') + '</div>' : '') +
-      '<p class="report-line"><a class="report-link" href="/contact/?topic=Correction&page=' +
+      '<p class="report-line"><a class="report-link" href="/contact/#topic=Correction&page=' +
         encodeURIComponent(product.name) + '&url=' + encodeURIComponent('/products/' + product.slug + '/') +
         '">Something not right on this page? Tell us</a></p>'
     );
@@ -4488,10 +4488,12 @@
   }
 
   // Carries the page details across from a "Something not right" link.
+  // They come after a #, so search engines see one contact page and not one
+  // for each product; older links have them after a ?.
   (function contactPrefill() {
     var form = document.querySelector('.contact-form');
     if (!form) return;
-    var params = new URLSearchParams(window.location.search);
+    var params = new URLSearchParams(window.location.search.length > 1 ? window.location.search : window.location.hash.slice(1));
     var topic = params.get('topic');
     var page = params.get('page');
     var url = params.get('url');
