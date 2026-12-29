@@ -1912,7 +1912,28 @@ function albumsNear(photo, photos) {
     .sort((a, b) => String(b.date_taken || '').localeCompare(String(a.date_taken || ''))).slice(0, 3);
 }
 
-function galleryPhotoPage({ photo, prevPhoto, nextPhoto, photos, siteUrl, supabaseUrl, supabaseAnonKey }) {
+// On an album about one product: the way to that product's page, its icon
+// in front of a setting sun. app.js keeps this as built when it redraws
+// the page, so it has no copy there.
+function albumProductHtml(product) {
+  if (!product) return '';
+  const today = new Date().toISOString().slice(0, 10);
+  const released = launchDate(product);
+  const gone = product.discontinued && product.discontinued_date;
+  const meta = [
+    released ? `${released > today ? 'Coming' : 'Released'} ${formatDate(released)}` : '',
+    gone ? `Discontinued ${formatDate(product.discontinued_date)}` : '',
+  ].filter(Boolean).map((part) => `<span>${part}</span>`).join('<b class="album-product-dot"> &middot; </b>');
+  return `<a class="album-product" href="/products/${product.slug}/">` +
+    `<span class="album-product-sky" aria-hidden="true"><span class="album-product-sun"></span><span class="album-product-icon">${productIcon(product, 64)}</span></span>` +
+    '<span class="album-product-text">' +
+      `<span class="album-product-name">${escapeHtml(product.name)}</span>` +
+      (meta ? `<span class="album-product-meta">${meta}</span>` : '') +
+      '<span class="album-product-go">See its full history &rarr;</span>' +
+    '</span></a>';
+}
+
+function galleryPhotoPage({ photo, prevPhoto, nextPhoto, photos, products, siteUrl, supabaseUrl, supabaseAnonKey }) {
   const displayName = photo.caption || (photo.tags && photo.tags[0]) || 'Untitled photo';
   const images = galleryPhotoImages(photo);
   const imagesHtml = images.map((url, i) => galleryCarouselImgHtml(url, galleryImageAlt(displayName, photo, i, images.length), i)).join('\n');
@@ -1920,6 +1941,7 @@ function galleryPhotoPage({ photo, prevPhoto, nextPhoto, photos, siteUrl, supaba
   const description = galleryPhotoDescription(displayName, photo, images.length);
   const pageUrl = `${siteUrl}/gallery/${galleryPhotoSlug(photo)}/`;
   const near = albumsNear(photo, photos);
+  const product = SeoKit.productFor(photo, products);
   const mailtoHref = `mailto:infoswiper@yahoo.com?subject=${encodeURIComponent(`Can I use this photo? — ${displayName}`)}&body=${encodeURIComponent(`Hi, I'd like to ask about using this photo:\n${pageUrl}`)}`;
   const body = `
 <article class="gallery-photo-page">
@@ -1933,6 +1955,7 @@ function galleryPhotoPage({ photo, prevPhoto, nextPhoto, photos, siteUrl, supaba
     ${galleryTagsHtml(photo, true)}
   </div>
   <div class="gallery-photo-images">${imagesHtml}</div>
+  ${albumProductHtml(product)}
   ${near.length ? `<section class="albums-near"><h2 class="tone-h">${twoTone(`More photos from ${escapeHtml(photo.location)}`)}</h2><div class="gallery-strip">${near.map(galleryStripItemHtml).join('\n')}</div></section>` : ''}
   <div class="gallery-photo-copyright">
     <p>These photos are my own property. <a href="/photo-licence/">Photo licence</a></p>
@@ -1965,6 +1988,7 @@ function galleryPhotoPage({ photo, prevPhoto, nextPhoto, photos, siteUrl, supaba
           description,
           url: pageUrl,
           keywords: (photo.tags || []).join(', ') || undefined,
+          about: product ? { '@type': 'Thing', name: product.name, url: `${siteUrl}/products/${product.slug}/` } : undefined,
           image: images.map((url, i) => ({
             '@type': 'ImageObject',
             contentUrl: url,

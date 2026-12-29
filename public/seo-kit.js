@@ -968,7 +968,12 @@
     }).sort((a, b) => String(b.date_taken || '').localeCompare(String(a.date_taken || '')) || String(b.created_at || '').localeCompare(String(a.created_at || '')))[0] || null;
   }
 
-  const SeoKit = { albumFor, nextModelHtml, generationsHtml, stopDate, product, category, qaHtml, verdictPanel, videoCard, dateText, onDate, priceText, spanText, detailIcon, lineageHtml };
+  // The other way round: the product an album is about, or null.
+  function productFor(photo, products) {
+    return (products || []).find((product) => albumFor(product, [photo], products)) || null;
+  }
+
+  const SeoKit = { albumFor, productFor, nextModelHtml, generationsHtml, stopDate, product, category, qaHtml, verdictPanel, videoCard, dateText, onDate, priceText, spanText, detailIcon, lineageHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = SeoKit;
   if (typeof window !== 'undefined') window.SeoKit = SeoKit;
 })();

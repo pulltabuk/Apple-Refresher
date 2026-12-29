@@ -686,7 +686,7 @@ async function main() {
       slug = `${slug}-${n}`;
     }
     usedPhotoSlugs.add(slug);
-    write(`gallery/${slug}/index.html`, galleryPhotoPage({ photo, prevPhoto, nextPhoto, photos: galleryPhotos, ...opts }), changedOn('album', photo), galleryPhotoImages(photo));
+    write(`gallery/${slug}/index.html`, galleryPhotoPage({ photo, prevPhoto, nextPhoto, photos: galleryPhotos, products, ...opts }), changedOn('album', photo), galleryPhotoImages(photo));
     // Old UUID links keep working and pass their ranking value across.
     if (slug !== String(photo.id)) {
       gallerySlugRedirects.push(`/gallery/${photo.id}/* /gallery/${slug}/ 301!`);
