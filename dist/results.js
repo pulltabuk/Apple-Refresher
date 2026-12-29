@@ -82,6 +82,7 @@
       !g && setup(data),
       g && tiles(g.weeks),
       g && todo(g.todo, g.waiting || []),
+      g && missing(),
       g && chart(g.weeks),
       g && el('div', { class: 'rs-pair' },
         table('Top searches', 'What people typed', g.searches, (r) => r.key, true),
@@ -132,6 +133,64 @@
       // Searches whose page already says the words.
       waiting.length ? el('div', { class: 'rs-waiting' }, el('h4', {}, 'Done, waiting for Google'),
         el('ul', {}, waiting.map((w) => el('li', {}, el('span', {}, '\u201c' + w.query + '\u201d is answered on '), el('a', { href: w.path, target: '_blank', rel: 'noopener' }, w.name), el('span', {}, ', around place ' + Math.round(w.place) + '.'))))) : null);
+  }
+
+  // --- Pages Google doesn't list. Google is asked a few pages at a time, so
+  // a full check is many calls in a row; leaving stops it, and the next one
+  // carries on from there. ---
+  const REASONS = [
+    ['read', 'Read, but not listed', 'The ones to work on. Add a few sentences of your own to the page, and link to it from another.'],
+    ['copy', 'Taken for a copy of another page', 'Make the words on these more different from the page Google chose.'],
+    ['other', 'Something else', 'Google\u2019s own reason is beside each one.'],
+    ['known', 'Not read yet', 'Google knows about these and will get to them. Nothing to do.'],
+    ['unknown', 'Not found yet', 'Usually new pages. Nothing to do for a week or two.'],
+  ];
+  let index = null; let checking = null;
+  function missing() {
+    const box = el('section', { class: 'rs-card rs-missing' });
+    const draw = (note) => {
+      const d = index; const busy = !!checking;
+      const listed = d ? d.seen - d.missing.length : 0;
+      const label = busy ? 'Stop' : !d || !d.seen ? 'Check my pages' : d.seen < d.total || d.since && d.left ? 'Carry on' : 'Check again';
+      const button = el('button', { type: 'button', class: 'admin-btn', onclick: () => { if (checking) { checking.stop = true; checking = null; draw(); } else run(); } }, label);
+      const head = !d ? 'Which of your pages Google hasn\u2019t listed.'
+        : !d.seen ? 'Google can be asked about each of your ' + num(d.total) + ' pages. It takes a few minutes.'
+          : num(listed) + ' of ' + (d.seen < d.total ? 'the ' + num(d.seen) + ' pages checked so far' : 'your ' + num(d.total) + ' pages') + ' are on Google' + (d.missing.length ? '. ' + (d.missing.length === 1 ? 'One isn\u2019t.' : num(d.missing.length) + ' aren\u2019t.') : '.');
+      const groups = d ? REASONS.map(([why, title, advice]) => [d.missing.filter((m) => m.why === why), title, advice]).filter(([list]) => list.length) : [];
+      box.replaceChildren(...[
+        el('div', { class: 'rs-head' }, el('h3', {}, 'Missing from Google'), button),
+        el('p', { class: 'rs-missing-sum' }, head),
+        busy && d && el('progress', { max: checking.total || d.total, value: checking.total ? checking.total - d.left : 0, 'aria-label': 'Pages checked' }),
+        el('p', { class: 'rs-status', role: 'status' }, busy ? 'Asking Google\u2026 ' + (d && d.left ? num(d.left) + ' to go. Keep this page open.' : '') : note || (d && d.problem) || ''),
+        ...groups.map(([list, title, advice]) => el('details', { class: 'rs-more', open: list.length <= 12 }, el('summary', {}, title + ' (' + num(list.length) + ')'), el('p', { class: 'rs-small' }, advice),
+          el('ul', {}, list.map((m) => el('li', {}, pageLink(m), m.why === 'other' && m.state ? ': ' + m.state : '', m.copyOf ? el('span', {}, ', taken for ', el('a', { href: /^https:\/\//.test(m.copyOf) ? m.copyOf : '/', target: '_blank', rel: 'noopener' }, m.copyOf.replace(/^https:\/\/[^/]+/, '') || '/')) : ''))))),
+        d && d.checked && !busy && el('p', { class: 'rs-small' }, 'Checked ' + say(d.checked.slice(0, 10), { day: 'numeric', month: 'long' }) + '. Google can take a few days to catch up with a change.'),
+      ].filter(Boolean));
+    };
+    // The drawing of the page now on show, for a check already going.
+    missing.draw = draw;
+    async function run() {
+      const mine = { stop: false, total: index && index.left ? index.left : 0 }; checking = mine;
+      // A fresh check looks at every page again; one left part done goes on.
+      const since = index && index.seen && !index.left ? new Date().toISOString() : index && index.since;
+      let note = ''; let stuck = 0;
+      missing.draw();
+      try {
+        do {
+          const before = index ? index.left : Infinity;
+          index = Object.assign(await call({ action: 'index', since }), { since });
+          if (!mine.total) mine.total = Math.max(index.left, 1);
+          stuck = index.left < before || !Number.isFinite(before) || (since && before === 0) ? 0 : stuck + 1;
+          if (!mine.stop && checking === mine) missing.draw();
+        } while (!mine.stop && index.left && !index.problem && stuck < 3 && root.isConnected && root.clientWidth);
+        if (stuck >= 3) note = 'Google didn\u2019t answer for ' + plural(index.left, 'page') + '. Try again in a minute.';
+      } catch (err) { note = err.message; }
+      // Stopped: the answer that was on its way still counts.
+      if (checking === mine || !checking) { checking = null; missing.draw(note); }
+    }
+    draw();
+    if (!index) call({ action: 'index', peek: true }).then((d) => { if (!index) { index = d; missing.draw(); } }, (err) => { if (!index) missing.draw(err.message); });
+    return box;
   }
 
   // --- Week by week: one column each, the week on show in navy. ---
@@ -296,7 +355,7 @@
   }
   async function disconnect() {
     if (!window.confirm('Forget the Google key? This page stops showing Google figures until you connect again.')) return;
-    try { await call({ action: 'disconnect' }); seen.clear(); load(week, true); } catch (err) { window.alert(err.message); }
+    try { await call({ action: 'disconnect' }); seen.clear(); index = null; if (checking) checking.stop = true; checking = null; load(week, true); } catch (err) { window.alert(err.message); }
   }
 
   let resizing = 0; let lastWidth = 0;

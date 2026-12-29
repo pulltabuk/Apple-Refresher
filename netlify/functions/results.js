@@ -9,8 +9,13 @@
 //   { action: "proof" }                       the DNS record that lets it in
 //   { action: "prove" }                       the record is there: ask Google
 //   { action: "disconnect" }                  forget it
+//   { action: "index", since, peek }          the pages Google doesn't list.
+//                                             Asks Google about the next few not
+//                                             looked at since then (a week ago
+//                                             if left out); peek: asks nothing,
+//                                             only says what is known
 // The Monday email's scheduled task, with its own key in an x-results-token
-// header (only the key's SHA-256 is kept here), and nothing else:
+// header (only the key's SHA-256 is kept here), "index" and this, nothing else:
 //   { action: "email" }                       last week as a ready message, and
 //                                             the page for its PDF
 //
@@ -349,6 +354,73 @@ async function googleReport(k, week, products, finishedOnly) {
   return Object.assign(shape({ week, days: total ? { rows: days.rows } : days, queries, queriesBefore, pages, pagesBefore, month, products, done }), { total });
 }
 
+// --- Which pages Google lists. ----------------------------------------------
+//
+// Google has no list of these to read, but answers for one page at a time
+// (2,000 a day, 600 a minute). The answers are kept in google_index, so the
+// page can show them at once and a check can carry on where it stopped.
+
+const INSPECT_API = 'https://searchconsole.googleapis.com/v1/urlInspection/index:inspect';
+const AT_ONCE = 15; // as many as one request can ask about in good time
+
+function whyMissing(state, canonical, path) {
+  if (/duplicate|alternat/i.test(state) || (canonical && pathOf(canonical) !== path)) return 'copy';
+  if (/^crawled/i.test(state)) return 'read';
+  if (/^discovered/i.test(state)) return 'known';
+  if (/unknown/i.test(state)) return 'unknown';
+  return 'other';
+}
+
+async function sitemapPaths() {
+  const res = await fetch('https://' + DOMAIN + '/sitemap.xml', { signal: AbortSignal.timeout(4000) });
+  if (!res.ok) throw new Error('the sitemap answered ' + res.status);
+  return [...new Set([...(await res.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => pathOf(m[1].replace(/&amp;/g, '&'))).filter(Boolean))];
+}
+
+async function inspect(token, site, path) {
+  let timer;
+  const late = new Promise((yes, no) => { timer = setTimeout(() => no(new Error('no answer in time')), 7500); });
+  // In English whatever the account's language, as whyMissing reads it.
+  const ask = google(token, INSPECT_API, { inspectionUrl: 'https://' + DOMAIN + path, siteUrl: site, languageCode: 'en-US' });
+  const data = await Promise.race([ask, late]).finally(() => clearTimeout(timer));
+  const r = (data.inspectionResult || {}).indexStatusResult;
+  if (!r || !r.verdict) throw new Error('no answer for the page');
+  return { path, indexed: r.verdict === 'PASS', state: oneLine(r.coverageState, 200), google_canonical: r.googleCanonical || null, last_crawl: r.lastCrawlTime || null, checked_at: new Date().toISOString() };
+}
+
+async function indexCheck(body) {
+  const asked = Date.parse(body.since || '');
+  const since = Number.isNaN(asked) ? Date.now() - 7 * DAY : Math.min(asked, Date.now());
+  const [paths, saved, products, k] = await Promise.all([sitemapPaths(), rest('google_index?select=*&limit=5000'), rest('products?select=slug,name,category&limit=2000'), connectedKey()]);
+  const known = new Map((saved || []).map((r) => [r.path, r]));
+  const due = () => paths.filter((p) => !known.has(p) || Date.parse(known.get(p).checked_at) < since);
+  let problem = '';
+  const next = body.peek ? [] : due().slice(0, AT_ONCE);
+  if (next.length) {
+    const token = await accessToken(k);
+    const site = pickSite((await google(token, '')).siteEntry);
+    if (!site) throw googleError('The key works. One step left: step 3.', 'user');
+    const got = await Promise.allSettled(next.map((p) => inspect(token, site, p)));
+    const rows = got.filter((g) => g.status === 'fulfilled').map((g) => g.value);
+    if (rows.length) await rest('google_index?on_conflict=path', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: rows });
+    rows.forEach((r) => known.set(r.path, r));
+    // One slow page is asked about again next time. None at all is a problem.
+    const failed = got.filter((g) => g.status === 'rejected').map((g) => g.reason);
+    if (!rows.length) problem = (failed.find((e) => e.google) || { message: 'Google didn\u2019t answer just now. Try again in a minute.' }).message;
+  }
+  const nameOf = nameFinder(products);
+  const seen = paths.filter((p) => known.has(p)).map((p) => known.get(p));
+  return reply(200, {
+    ok: true, total: paths.length, seen: seen.length, left: due().length, problem,
+    // When the oldest of these answers came.
+    checked: seen.map((r) => r.checked_at).sort()[0] || null,
+    missing: seen.filter((r) => !r.indexed).map((r) => {
+      const why = whyMissing(r.state, r.google_canonical, r.path);
+      return { path: r.path, name: nameOf(r.path), why, state: r.state, copyOf: why === 'copy' && r.google_canonical ? r.google_canonical : '' };
+    }),
+  });
+}
+
 // --- What went on the site that week. ---------------------------------------
 
 async function added(week, now) {
@@ -457,6 +529,7 @@ exports.handler = async (event) => {
   try { body = JSON.parse(String(event.isBase64Encoded ? Buffer.from(event.body || '', 'base64').toString('utf8') : event.body || '')); } catch (e) { body = null; }
   if (!body || typeof body !== 'object') return reply(400, { ok: false, error: 'The body must be JSON.' });
   try {
+    if (body.action === 'index') return await indexCheck(body);
     if (forEmail) return body.action === 'email' ? await report({}, true) : reply(403, { ok: false, error: 'This key only reads the weekly email.' });
     if (body.action === 'report') return await report(body);
     if (body.action === 'connect') return await connect(body);
@@ -472,4 +545,4 @@ exports.handler = async (event) => {
 };
 
 // For the tests.
-exports._test = { dnsHost, keyOf, signedClaim, weekAsked, lastWeek, mondayOf, addDays, pathOf, shape, pickSite, easyWins, saysIt };
+exports._test = { dnsHost, keyOf, signedClaim, weekAsked, lastWeek, mondayOf, addDays, pathOf, shape, pickSite, easyWins, saysIt, whyMissing };
