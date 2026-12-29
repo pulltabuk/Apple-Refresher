@@ -5049,6 +5049,10 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
           <span class="x-view-name">Reply ideas</span>
           <span class="x-view-sub" id="x-view-replies-sub">Replies to today&rsquo;s news</span>
         </button>
+        <button type="button" class="x-view-btn" role="tab" aria-selected="false" aria-controls="x-people" data-x-view="people">
+          <span class="x-view-name">People</span>
+          <span class="x-view-sub" id="x-view-people-sub">Accounts you can tag</span>
+        </button>
       </div>
       <p class="admin-hint x-intro">Posts for the Apple Sunset X account only. Nothing here is saved or shown on the website.</p>
     </div>
@@ -5082,6 +5086,18 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
       </div>
       <p class="admin-hint" id="x-replies-status">Each morning: news stories about products on the site, each with a reply made from your own figures. Nothing is sent from here: you post each reply yourself on X.</p>
       <div id="x-replies-list" class="x-drafts-list"></div>
+    </section>
+
+    <section class="x-people" id="x-people" data-x-panel="people" aria-labelledby="x-people-title" hidden>
+      <h3 class="admin-form-section" id="x-people-title">People on X</h3>
+      <p class="admin-hint">Everyone offered when you tag a post. Add or remove someone here and every post&rsquo;s tag box follows.</p>
+      <div class="x-people-find">
+        <input type="text" id="x-people-input" placeholder="Name or @handle" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search your list, or type an @handle to add" aria-describedby="x-people-note">
+        <button type="button" class="admin-btn" id="x-people-search">Search X</button>
+        <button type="button" class="admin-btn admin-btn--primary" id="x-people-add">Add</button>
+      </div>
+      <p class="x-people-note" id="x-people-note" aria-live="polite"></p>
+      <ul class="x-people-list" id="x-people-list"></ul>
     </section>
 
     <div class="x-compose" id="x-compose" data-x-panel="compose" hidden>

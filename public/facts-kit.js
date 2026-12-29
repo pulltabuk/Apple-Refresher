@@ -3515,6 +3515,12 @@
     { handle: 'TheRegister', name: 'The Register', hosts: ['theregister.com', 'theregister.co.uk'], names: /\bThe Register\b/ },
   ];
   const xAccount = (handle) => X_ACCOUNTS.find((a) => a.handle.toLowerCase() === String(handle || '').replace(/^@/, '').toLowerCase()) || null;
+  // Accounts taken off the list in the admin (X posts, People): never
+  // suggested, credited or replied to. [handles], set by whoever loads
+  // the list.
+  let offList = [];
+  const xHideAccounts = (handles) => { offList = (handles || []).map((h) => String(h).toLowerCase()); };
+  const xListed = () => X_ACCOUNTS.filter((a) => offList.indexOf(a.handle.toLowerCase()) === -1);
   const hostOfUrl = (url) => { try { return new URL(String(url || '')).hostname.toLowerCase().replace(/^www\./, ''); } catch (e) { return ''; } };
   // Who a post could fairly tag: accounts it names, and accounts whose
   // pages are among its sources (or the link it shares). Best first, each
@@ -3525,7 +3531,7 @@
     const hosts = (o.sources || []).map((s) => hostOfUrl(s && s.url)).concat(hostOfUrl(o.link)).filter(Boolean);
     const titles = (o.sources || []).map((s) => String((s && s.title) || '')).join(' \n ');
     const onHost = (a) => a.hosts.some((h) => hosts.some((x) => x === h || x.slice(-h.length - 1) === '.' + h));
-    return X_ACCOUNTS.map((a) => {
+    return xListed().map((a) => {
       const named = a.names.test(words);
       // A person is "a source" when their outlet is and a source's title names them.
       const source = onHost(a) || (!a.hosts.length && a.names.test(titles));
@@ -3650,9 +3656,9 @@
   // checked ones (X_ACCOUNTS), else the one whose site the article is on.
   function xAccountFor(handle, url) {
     const given = xAccount(handle);
-    if (given) return given;
+    if (given && xListed().indexOf(given) !== -1) return given;
     const host = hostOfUrl(url);
-    return (host && X_ACCOUNTS.find((a) => a.hosts.some((h) => host === h || host.slice(-h.length - 1) === '.' + h))) || null;
+    return (host && xListed().find((a) => a.hosts.some((h) => host === h || host.slice(-h.length - 1) === '.' + h))) || null;
   }
 
   // The product line a story is about, from the name it was given ("iPad
@@ -4924,6 +4930,7 @@
     cardStyleFor,
     cardStyle,
     X_ACCOUNTS,
+    xHideAccounts,
     xTagSuggestions,
     xAccountFor,
     xReplyIdea,
