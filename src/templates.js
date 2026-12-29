@@ -4942,8 +4942,9 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
         </div>
 
         <label>Caption (optional)<input type="text" id="gallery-caption" placeholder="e.g. iPhone 17 Pro in Cosmic Orange" autocomplete="off"></label>
-        <label>Story (optional)<textarea id="gallery-story" rows="3" maxlength="300" placeholder="Your own story, or rough notes for Claude to write up. e.g. busy Cardiff store, day after iPhone Duo launch, everyone round the Duo table"></textarea></label>
-        <p class="admin-hint">A few lines of context, shown in full on the album&rsquo;s page and in Google results. Gallery tiles show its first sentence or two, never cut off mid-sentence. Up to 300 characters.</p>
+        <label>Story (optional)<textarea id="gallery-story" rows="5" placeholder="Your own story, or rough notes for Claude to write up. e.g. busy Cardiff store, day after iPhone Duo launch, everyone round the Duo table"></textarea></label>
+        <p class="admin-hint story-count" id="gallery-story-count" aria-live="off"></p>
+        <p class="admin-hint">A few lines of context, shown in full on the album&rsquo;s page and in Google results. Gallery tiles show its first sentence or two, never cut off mid-sentence. There&rsquo;s no limit, but under 600 characters reads best.</p>
         <div class="admin-ask-row">
           <button type="button" id="gallery-reword-story" class="admin-btn admin-btn--small admin-btn--primary">Write up my words</button>
           <button type="button" id="gallery-ask-story" class="admin-btn admin-btn--small">Start from scratch</button>
@@ -5802,7 +5803,8 @@ ${supabaseUrl ? `<link rel="preconnect" href="${escapeHtml(supabaseUrl)}" crosso
 
       <div class="up-card">
         <label>Title<input type="text" id="up-title" placeholder="e.g. iPhone 17 Pro in Cosmic Orange" autocomplete="off" enterkeyhint="next"></label>
-        <label>Story <span class="up-optional">optional</span><textarea id="up-story" rows="3" maxlength="300" placeholder="Your own story, or rough notes for Claude to write up. e.g. busy Cardiff store, day after iPhone Duo launch, everyone round the Duo table"></textarea></label>
+        <label>Story <span class="up-optional">optional</span><textarea id="up-story" rows="4" placeholder="Your own story, or rough notes for Claude to write up. e.g. busy Cardiff store, day after iPhone Duo launch, everyone round the Duo table"></textarea></label>
+        <p class="up-hint" id="up-story-count"></p>
         <div class="up-ask-row">
           <button type="button" id="up-reword-story" class="gallery-action gallery-action--primary">Write up my words</button>
           <button type="button" id="up-ask-story" class="gallery-action">Start from scratch</button>

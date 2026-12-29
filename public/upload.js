@@ -6,6 +6,7 @@
 // writes from signed-in users, so the page itself holds no secrets.
 (function () {
   const client = supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
+  const showStoryCount = window.FactsKit.countStory(document.getElementById('up-story'), document.getElementById('up-story-count'));
   // X cards show the product a post is about, so they need the products.
   if (window.FactsKit && window.FactsKit.setCardProductsLoader) {
     window.FactsKit.setCardProductsLoader(async () => {
@@ -701,6 +702,7 @@
     showAllTags = false;
     $('up-title').value = '';
     $('up-story').value = '';
+    showStoryCount();
     if (!keepPlace) {
       $('up-location').value = '';
       $('up-country').value = '';
@@ -826,6 +828,7 @@
     photos = setImages(set).map((url) => ({ id: ++photoSeq, file: null, preview: url, url, status: 'done', promise: Promise.resolve() }));
     $('up-title').value = set.caption || '';
     $('up-story').value = set.story || '';
+    showStoryCount();
     $('up-location').value = set.location || '';
     $('up-country').value = set.country || '';
     selectedTags = (set.tags || []).slice();
