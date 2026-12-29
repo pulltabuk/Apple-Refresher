@@ -46,27 +46,27 @@ browser to check it looks right before connecting real data.
    Build command and publish directory are already set in `netlify.toml`.
 3. Deploy. The site now builds from your real Supabase data.
 
-## 4. Rebuild when you edit a product
+## 4. Rebuilds
 
-The site only updates when Netlify rebuilds it, so wire up a rebuild
-whenever a product changes:
+The site only updates when Netlify rebuilds it: once a night, just after
+midnight UTC (`netlify/functions/daily-build.js`), and when you press
+Publish changes in the admin panel. Both start it through a build hook:
 
-1. Netlify: Site settings > Build & deploy > Build hooks, create one, copy
-   the URL.
-2. Supabase: Database > Webhooks, create one on the `products` table for
-   Insert and Update, set it to call that build hook URL.
+1. Netlify: Project configuration > Build & deploy > Build hooks, create
+   one, copy the URL.
+2. Netlify: Environment variables, save it as `NETLIFY_BUILD_HOOK`.
 
-Now editing a row in Supabase's table editor triggers a fresh build
-automatically, no separate admin panel needed.
+Anyone with that URL can start a rebuild, and every rebuild uses credits,
+so keep it out of this repository. Don't have the database call it on
+every edit either: a batch of edits would each start one.
 
 ## 5. Using the admin panel
 
 Once the site's live, go to `your-site.netlify.app/admin/` and log in with
 the email and password you created in Supabase. From there you can add,
 edit, and delete products (with screenshot upload), and edit the About
-page's heading, text, and image. Changes save straight to Supabase, they
-go live on the site's next rebuild, so set up the webhook in step 4 above
-if you haven't already.
+page's heading, text, and image. Changes save straight to Supabase and
+go live when you press Publish changes, or with the nightly rebuild.
 
 The admin link sits in the site's footer. It's marked `noindex` so search
 engines won't list it, but it isn't hidden, anyone who finds the URL

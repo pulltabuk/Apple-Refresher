@@ -658,9 +658,9 @@
         const published = await publishSite();
         doneText = published.ok
           ? 'It will be live on the site in about a minute.'
-          : 'Saved, but publishing failed (' + published.error + '). It will go live at the next publish, or with the daily rebuild tomorrow morning.';
+          : 'Saved, but publishing failed (' + published.error + '). It will go live at the next publish, or overnight.';
       } else {
-        doneText = 'Saved. It will go live the next time you publish, or with the daily rebuild tomorrow morning.';
+        doneText = 'Saved. It will go live the next time you publish, or overnight.';
       }
       const count = payload.image_urls.length;
       $('up-done-title').textContent = wasEditing ? 'Changes saved' : (count === 1 ? 'Photo uploaded' : count + ' photos uploaded');
@@ -1268,9 +1268,9 @@
         const published = await publishSite();
         doneText = published.ok
           ? 'It will be gone from the site in about a minute.'
-          : 'Deleted, but publishing failed (' + published.error + '). It will disappear at the next publish, or with the daily rebuild tomorrow morning.';
+          : 'Deleted, but publishing failed (' + published.error + '). It will disappear at the next publish, or overnight.';
       } else {
-        doneText = 'Deleted. It will disappear from the site the next time you publish, or with the daily rebuild tomorrow morning.';
+        doneText = 'Deleted. It will disappear from the site the next time you publish, or overnight.';
       }
       editingId = null;
       clearForm(false);
@@ -1524,7 +1524,7 @@
       : 'It will take its turn on the homepage, and is on the Facts page in about a minute.';
     factsStatus(published.ok
       ? (pinSkipped ? 'Published, but not on a set day yet: run supabase-schema-update-30.sql in Supabase first.' : 'Published. ' + whenText)
-      : 'Saved, but the site rebuild failed (' + published.error + '). It will appear at the next publish or the morning rebuild.', !published.ok || !!pinSkipped);
+      : 'Saved, but the site rebuild failed (' + published.error + '). It will appear at the next publish or overnight.', !published.ok || !!pinSkipped);
     if ($('up-fact-when')) { $('up-fact-when').value = 'rotation'; $('up-fact-date').hidden = true; }
     button.disabled = false;
     button.textContent = label;
@@ -2214,7 +2214,7 @@
       const published = await publishSite();
       evStatus('up-ev-status', published.ok
         ? 'Saved and published. The homepage and event page update in a minute or two. Tap Post to X below to promote it.'
-        : 'Saved, but publishing didn’t start (' + published.error + '). It will go live with the next publish or the morning rebuild.', !published.ok);
+        : 'Saved, but publishing didn’t start (' + published.error + '). It will go live with the next publish or overnight.', !published.ok);
     } catch (err) {
       evStatus('up-ev-status', /summary/.test(err.message || '')
         ? 'Could not save the summary yet: the database needs supabase-schema-update-31.sql running first. Clear the summary to save the rest.'

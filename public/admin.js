@@ -4000,6 +4000,11 @@
     }
   }
 
+  // After a save that doesn't rebuild the site by itself: when it shows.
+  function savedForLater(what) {
+    adminToast(what + ' It goes live when you press Publish changes, or overnight.', true);
+  }
+
   // The Results tab (public/results.js): the login it asks with, and what
   // its buttons open here.
   function openResults() {
@@ -5661,6 +5666,7 @@
       return;
     }
     await setFeaturedSlot(product.id, slot);
+    savedForLater(product.name + ' is featured.');
     slotPickerFor = null;
     slotPickerQuery = '';
     loadProducts();
@@ -8124,6 +8130,7 @@
       return;
     }
     await setFeaturedSlot(product.id, slot);
+    savedForLater(product.name + ' is featured.');
     loadProducts();
   }
 
@@ -8136,6 +8143,7 @@
       return;
     }
     await setFeaturedSlot(product.id, 0);
+    savedForLater(product.name + ' is no longer featured.');
     loadProducts();
   }
 
@@ -8177,6 +8185,7 @@
         window.alert('The product was deleted, but the redirect could not be saved: ' + redirectResult.error.message + '\n\nRun supabase-schema-update-21.sql if you have not yet.');
       }
     }
+    savedForLater('Deleted.');
     await loadProducts();
     return true;
   }
@@ -8566,9 +8575,8 @@
       }
       await saveFeaturedSlot(slug);
       // The countdown is built into the homepage: a changed tick rebuilds
-      // the site now, so it shows within a minute (rather than waiting on
-      // the database's own change hook, which can start a build before
-      // the save lands).
+      // the site now, so it shows within a minute. Anything else waits for
+      // Publish changes or the nightly rebuild: every rebuild uses credits.
       const timeChanged = ('release_time' in payload && (payload.release_time || null) !== loadedReleaseTime) ||
         ('preorder_time' in payload && (payload.preorder_time || null) !== loadedPreorderTime);
       if (!!payload.in_countdown !== loadedInCountdown || (payload.in_countdown && timeChanged)) {
@@ -8582,6 +8590,8 @@
           statusEl.className = 'admin-hint admin-publish-status' + (published.ok ? ' is-ok' : ' is-error');
           adminToast(statusEl.textContent, published.ok);
         }
+      } else {
+        savedForLater('Saved.');
       }
       loadedInCountdown = false;
       loadedReleaseTime = null;
@@ -8793,6 +8803,7 @@
       if (btn) btn.disabled = false;
       return;
     }
+    savedForLater(pin ? 'Pinned.' : 'Unpinned.');
     await loadGalleryPhotos();
   }
 
@@ -9042,6 +9053,7 @@
       window.alert('Delete failed: ' + error.message);
       return;
     }
+    savedForLater('Deleted.');
     loadGalleryPhotos();
   }
 
@@ -9080,6 +9092,7 @@
       currentGalleryImageUrls = [];
       renderGalleryTags();
       renderGalleryImageThumbs();
+      savedForLater('Saved.');
       await loadGalleryPhotos();
       showGalleryList();
     } catch (err) {
