@@ -2599,6 +2599,20 @@
     ].filter(Boolean);
   }
 
+  // The count under an album's Story box, in both admins. There is no
+  // limit: the box used to stop at 300, quietly cutting off a pasted end.
+  // Returns what to call after filling or clearing the box from code.
+  const STORY_READS_BEST = 600;
+  function countStory(box, note) {
+    const show = () => {
+      const n = box.value.trim().length;
+      note.textContent = !n ? '' : n > STORY_READS_BEST ? n + ' characters. It all saves, but under ' + STORY_READS_BEST + ' reads best.' : n + ' characters';
+    };
+    box.addEventListener('input', show);
+    show();
+    return show;
+  }
+
   // A request to write up the owner's own rough words as an album's story
   // (album.story holds them). Their point, not a new one.
   function albumRewordPrompt(album) {
@@ -4913,7 +4927,7 @@
     plainText,
     leadSentences,
     claudeResearchPrompt,
-    albumStoryPrompt,
+    countStory, albumStoryPrompt,
     albumRewordPrompt,
     claudeResearchUrl,
     productVideoPrompt,

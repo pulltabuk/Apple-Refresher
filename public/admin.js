@@ -8697,6 +8697,9 @@
   const galleryFormView = document.getElementById('gallery-form-view');
   const galleryListEl = document.getElementById('gallery-list');
   const galleryForm = document.getElementById('gallery-form');
+  const showStoryCount = window.FactsKit.countStory(document.getElementById('gallery-story'), document.getElementById('gallery-story-count'));
+  // (The form empties just after it says it is resetting.)
+  galleryForm.addEventListener('reset', () => setTimeout(showStoryCount, 0));
   const galleryTagsListEl = document.getElementById('gallery-tags-list');
   const galleryImageThumbsEl = document.getElementById('gallery-image-thumbs');
   // Photos in one album (the same limit as the phone app, upload.js).
@@ -9063,6 +9066,7 @@
     document.getElementById('gallery-form-title').textContent = 'Edit photo';
     document.getElementById('gallery-caption').value = photo.caption || '';
     document.getElementById('gallery-story').value = photo.story || '';
+    showStoryCount();
     document.getElementById('gallery-location').value = photo.location || '';
     document.getElementById('gallery-country').value = photo.country || '';
     setDatePrecisionValue('gallery_date_taken', photo.date_taken || null);
