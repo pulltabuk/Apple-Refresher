@@ -4559,12 +4559,18 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
 </section>
 
 <section id="dashboard" style="display:none;">
+  <div class="publish-bar" id="publish-bar">
+    <div class="publish-bar-text" aria-live="polite">
+      <p class="publish-bar-title" id="publish-bar-title">Checking what&rsquo;s waiting&hellip;</p>
+      <p class="publish-bar-line" id="publish-bar-line"></p>
+    </div>
+    <button type="button" id="publish-btn" class="publish-bar-btn">Publish changes</button>
+  </div>
   <div class="admin-topbar">
     <div class="admin-tabs">
       ${ADMIN_TABS.map(([id, label], i) => `<button type="button" class="admin-tab-btn${i ? '' : ' active'}" data-tab="${id}">${label}</button>`).join('\n      ')}
     </div>
     <div class="admin-topbar-actions">
-      <button type="button" id="publish-btn" class="admin-btn admin-btn--primary">Publish changes</button>
       <button id="logout-btn" class="admin-btn">Log out</button>
     </div>
   </div>

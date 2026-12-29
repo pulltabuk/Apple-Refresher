@@ -345,6 +345,8 @@ function withModelsDiscontinued(p) {
 }
 
 async function main() {
+  // When this build began reading the database: anything saved later isn't in it.
+  const builtAt = new Date().toISOString();
   // A successor's cycle counts the models it replaced (src/status.js).
   const products = withLineHistory((await loadProducts()).map(withModelsDiscontinued));
   // Start from an empty folder. dist is also kept in the repository (a
@@ -791,6 +793,8 @@ Disallow: /upload/
 Sitemap: ${SITE_URL}/sitemap.xml
 `;
   fs.writeFileSync(path.join(DIST, 'robots.txt'), robotsTxt);
+  // The admin's Publish button reads this to say what is waiting to go live.
+  fs.writeFileSync(path.join(DIST, 'live.json'), JSON.stringify({ at: builtAt }) + '\n');
 
   if (missingProductLinks.size) {
     console.warn(`Links to product pages that don't exist (fix them in the admin): ${Array.from(missingProductLinks).join(', ')}`);

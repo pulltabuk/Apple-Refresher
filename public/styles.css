@@ -5375,7 +5375,7 @@ body.is-admin .search-toggle { display: none; }
    header, the tabs or the Publish row, which the web app has itself. */
 html.admin-embed, html.admin-embed body { background: transparent; min-height: 0; }
 html.admin-embed .site-header, html.admin-embed .site-footer-bg, html.admin-embed main > h1,
-html.admin-embed .admin-topbar, html.admin-embed #publish-status:empty, html.admin-embed .x-views-title { display: none !important; }
+html.admin-embed .admin-topbar, html.admin-embed .publish-bar, html.admin-embed #publish-status:empty, html.admin-embed .x-views-title { display: none !important; }
 html.admin-embed main { max-width: none; margin: 0; padding: 14px 14px calc(24px + env(safe-area-inset-bottom)); }
 
 /* X posts: the link goes out as a reply under the post, not in it. */
@@ -7415,7 +7415,6 @@ details.banner-slot.is-pinned { border-color: #e0a52e; }
   .admin-tab-btn { flex: none; min-height: 42px; padding: 0 14px; border-radius: 999px; font-size: 15px; font-weight: 600; background: var(--accent-bg); color: var(--accent-dark); }
   .admin-tab-btn.active { background: linear-gradient(100deg, #1f5c8f, #16446d 62%); color: #fff; font-weight: 700; }
   .admin-topbar-actions { width: 100%; }
-  .admin-topbar-actions .admin-btn { flex: 1; }
   #dashboard .admin-btn { min-height: 44px; font-size: 15px; }
   #dashboard .admin-btn--small, .family-admin-actions .admin-btn { min-height: 38px; font-size: 14px; }
   #dashboard label.admin-btn { display: inline-flex; align-items: center; justify-content: center; }
@@ -7737,3 +7736,25 @@ details.banner-slot.is-pinned { border-color: #e0a52e; }
 .x-person .x-person-edit:hover { background: #e3eff8; }
 .x-person .x-person-remove { margin-left: auto; border-color: #e3b5b1; color: #b3261e; }
 .x-person .x-person-remove:hover { background: #fdf0ef; }
+
+/* The admin's Publish bar: what is waiting to go live, and the button */
+.publish-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px 24px; margin: 1rem 0 1.25rem; padding: 18px 20px; border: 1px solid #c5dcea; border-radius: 16px; background: #eef6fb; }
+.publish-bar-text { min-width: 0; }
+.publish-bar-title { margin: 0; font-size: 18px; font-weight: 700; color: #0f2c48; }
+.publish-bar-line { margin: 4px 0 0; font-size: 15px; color: #3b5368; overflow-wrap: anywhere; }
+.publish-bar-btn { flex: none; min-height: 56px; padding: 14px 28px; border: 1px solid #1c6399; border-radius: 14px; background: #1c6399; color: #fff; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; }
+.publish-bar-btn:hover { background: #16446d; }
+.publish-bar-btn:disabled { opacity: 0.75; cursor: default; }
+.publish-bar-btn:focus-visible { outline: 3px solid #0f2c48; outline-offset: 2px; }
+.publish-bar.is-waiting { border-color: #0f2c48; background: linear-gradient(90deg, #0f2c48, #1c6399); }
+.publish-bar.is-waiting .publish-bar-title { color: #fff; }
+.publish-bar.is-waiting .publish-bar-line { color: #dcebf6; }
+.publish-bar.is-waiting .publish-bar-btn { border-color: #ffd166; background: var(--sunshine); color: #0f2c48; }
+.publish-bar.is-waiting .publish-bar-btn:hover { filter: brightness(1.05); }
+.publish-bar.is-waiting .publish-bar-btn:focus-visible { outline-color: #fff; }
+.publish-bar.is-done .publish-bar-btn { background: #fff; color: #16446d; border-color: #a9c8dc; }
+.publish-bar.is-done .publish-bar-btn:hover { background: #e3eff8; }
+@media (max-width: 640px) {
+  .publish-bar { flex-direction: column; align-items: stretch; padding: 16px; }
+  .publish-bar-btn { width: 100%; }
+}
