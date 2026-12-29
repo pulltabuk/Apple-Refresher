@@ -64,6 +64,22 @@ function copyStatic() {
   }
 }
 
+// What the pages' own scripts read (publishedJS in public/app.js): the
+// rows exactly as this build read them, so a page never shows something
+// that isn't published yet.
+const siteData = { products: [], events: [], albums: [], facts: [], icons: [], featured: [], about: null };
+function writeData() {
+  const dir = path.join(DIST, 'data');
+  fs.mkdirSync(dir, { recursive: true });
+  const files = {
+    ...siteData,
+    // The search box's list: only what it looks through.
+    search: siteData.products.map(({ id, name, slug, category, icon_url, discontinued, discontinued_date, generation_details, refresh_history }) => (
+      { id, name, slug, category, icon_url, discontinued, discontinued_date, generation_details, refresh_history })),
+  };
+  Object.keys(files).forEach((name) => fs.writeFileSync(path.join(dir, name + '.json'), JSON.stringify(files[name])));
+}
+
 async function loadProducts() {
   if (SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY) {
     const { createClient } = require('@supabase/supabase-js');
@@ -72,16 +88,19 @@ async function loadProducts() {
     if (error) throw error;
     if (!data || data.length === 0) {
       console.log('Connected to Supabase but no products yet — building with sample data instead.');
-      return require('./src/data.sample').products;
+      siteData.products = require('./src/data.sample').products;
+    return siteData.products;
     }
     console.log(`Loaded ${data.length} products from Supabase.`);
+    siteData.products = structuredClone(data);
     // Apple's spelling for names and categories ("Mac Mini" -> "Mac mini").
     // A price of "N/A" (the admin's "never had a launch price") is no
     // price as far as the pages go.
     return data.map((p) => ({ ...p, name: appleName(p.name), category: appleName(p.category), price: /^n\s*\/?\s*a\.?$/i.test(String(p.price || '').trim()) ? null : p.price }));
   }
   console.log('No Supabase credentials set — building with sample data.');
-  return require('./src/data.sample').products;
+  siteData.products = require('./src/data.sample').products;
+  return siteData.products;
 }
 
 // Redirects for deleted product pages. The table is optional: if it
@@ -123,6 +142,7 @@ async function loadSiteContent() {
       console.log('Could not load About page content, using the default.');
       return DEFAULT_ABOUT;
     }
+    siteData.about = data || null;
     return data || DEFAULT_ABOUT;
   }
   return DEFAULT_ABOUT;
@@ -138,7 +158,8 @@ async function loadFeaturedOrder() {
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
     const { data } = await supabase.from('site_content').select('body').eq('id', 'featured').maybeSingle();
     const ids = JSON.parse((data && data.body) || '[]');
-    return Array.isArray(ids) ? ids.map(String) : [];
+    siteData.featured = Array.isArray(ids) ? ids.map(String) : [];
+    return siteData.featured;
   } catch (err) {
     return [];
   }
@@ -236,6 +257,7 @@ async function loadEvents() {
       console.log('Could not load Apple Events (the table may not exist yet), building without any.');
       return [];
     }
+    siteData.events = structuredClone(data || []);
     return data || [];
   }
   return [];
@@ -270,6 +292,7 @@ async function loadFacts() {
       console.log('Could not load Facts (the table may not exist yet), building without any.');
       return [];
     }
+    siteData.facts = structuredClone(data || []);
     return data || [];
   }
   return [];
@@ -284,6 +307,7 @@ async function loadCategoryIcons() {
       console.log('Could not load custom category icons (the table may not exist yet), using built-in shapes.');
       return {};
     }
+    siteData.icons = data || [];
     const map = {};
     // (A family made in admin has a row before it has an icon.)
     (data || []).forEach((row) => { if (row.icon_url) map[row.category] = row.icon_url; });
@@ -301,6 +325,7 @@ async function loadGalleryPhotos() {
       console.log('Could not load gallery photos (the table may not exist yet), building an empty gallery.');
       return [];
     }
+    siteData.albums = structuredClone(data || []);
     return data || [];
   }
   return [];
@@ -784,6 +809,9 @@ ${sitemapUrls.map((u) => `  <url><loc>${SITE_URL}${u.path}</loc>${u.lastmod ? `<
     // can keep them for a year.
     '/photos/*',
     '  Cache-Control: public, max-age=31536000, immutable',
+    // The pages' own data, not pages to list in Google.
+    '/data/*',
+    '  X-Robots-Tag: noindex',
     '',
   ].join('\n'));
 
@@ -793,6 +821,7 @@ Disallow: /upload/
 Sitemap: ${SITE_URL}/sitemap.xml
 `;
   fs.writeFileSync(path.join(DIST, 'robots.txt'), robotsTxt);
+  writeData();
   // The admin's Publish button reads this to say what is waiting to go live.
   fs.writeFileSync(path.join(DIST, 'live.json'), JSON.stringify({ at: builtAt }) + '\n');
 

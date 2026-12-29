@@ -627,12 +627,24 @@
     });
   }
 
+  // The data the site was last published with (build.js, writeData), never
+  // the database itself: something saved in the admin but not published
+  // yet has no page to open, so it mustn't show anywhere. Fetched once a
+  // page, and a fresh copy given to each caller, as some add to it.
+  var publishedTextJS = {};
+  function publishedJS(name) {
+    if (!publishedTextJS[name]) {
+      publishedTextJS[name] = fetch('/data/' + name + '.json').then(function (res) {
+        if (!res.ok) throw new Error('No ' + name + ' (' + res.status + ')');
+        return res.text();
+      });
+    }
+    return publishedTextJS[name].then(function (text) { return JSON.parse(text); });
+  }
+
   function fetchCustomCategoryIconsJS() {
     if (!window.SUPABASE_URL || !window.SUPABASE_ANON_KEY) return;
-    fetch(window.SUPABASE_URL + '/rest/v1/category_icons?select=*', {
-      headers: { apikey: window.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + window.SUPABASE_ANON_KEY },
-    })
-      .then(function (res) { return res.json(); })
+    publishedJS('icons')
       .then(function (rows) {
         if (!Array.isArray(rows)) return;
         rows.forEach(function (row) { if (row.icon_url) CUSTOM_CATEGORY_ICONS[row.category] = row.icon_url; });
@@ -743,15 +755,11 @@
       // Products and events in one request each, so the dropdown can
       // answer "AirPods" with the family, the products, and the event
       // where they were announced.
-      var headers = { apikey: window.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + window.SUPABASE_ANON_KEY };
       searchProductsPromise = window.SUPABASE_URL && window.SUPABASE_ANON_KEY
         ? Promise.all([
-            fetch(window.SUPABASE_URL + '/rest/v1/products?select=id,name,slug,category,icon_url,discontinued,discontinued_date,generation_details,refresh_history', { headers })
-              .then(function (res) { return res.json(); }).then(appleNamesJS).catch(function () { return []; }),
-            fetch(window.SUPABASE_URL + '/rest/v1/apple_events?select=*', { headers })
-              .then(function (res) { return res.json(); }).catch(function () { return []; }),
-            fetch(window.SUPABASE_URL + '/rest/v1/gallery_photos?select=id,caption,tags,location,country,date_taken,image_url,image_urls', { headers })
-              .then(function (res) { return res.json(); }).catch(function () { return []; }),
+            publishedJS('search').then(appleNamesJS).catch(function () { return []; }),
+            publishedJS('events').catch(function () { return []; }),
+            publishedJS('albums').catch(function () { return []; }),
           ]).then(function (all) {
             searchProductsCache = {
               products: Array.isArray(all[0]) ? all[0] : [],
@@ -1985,9 +1993,7 @@
   }
 
   function fetchAllProductsJS() {
-    return fetch(window.SUPABASE_URL + '/rest/v1/products?select=*', {
-      headers: { apikey: window.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + window.SUPABASE_ANON_KEY },
-    }).then(function (res) { return res.json(); }).then(appleNamesJS).then(withLineHistoryJS).then(function (products) {
+    return publishedJS('products').then(appleNamesJS).then(withLineHistoryJS).then(function (products) {
       if (Array.isArray(products) && products.length) linkProductsJS = products;
       return products;
     });
@@ -3034,10 +3040,7 @@
 
   // Every event; the hero's pick (FactsKit.pickHeroEvent) is made from these.
   function fetchEventsJS() {
-    return fetch(window.SUPABASE_URL + '/rest/v1/apple_events?select=*&order=event_date.asc', {
-      headers: { apikey: window.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + window.SUPABASE_ANON_KEY },
-    })
-      .then(function (res) { return res.json(); })
+    return publishedJS('events')
       .then(function (rows) { return Array.isArray(rows) ? rows : []; })
       .catch(function () { return []; });
   }
@@ -3121,14 +3124,8 @@
 
   var heroCardsSection = document.getElementById('hero-cards');
   if (heroCardsSection && window.SUPABASE_URL && window.SUPABASE_ANON_KEY) {
-    var featuredOrderReq = fetch(window.SUPABASE_URL + '/rest/v1/site_content?select=body&id=eq.featured', {
-      headers: { apikey: window.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + window.SUPABASE_ANON_KEY },
-    })
-      .then(function (res) { return res.json(); })
-      .then(function (rows) {
-        var ids = JSON.parse((Array.isArray(rows) && rows[0] && rows[0].body) || '[]');
-        return Array.isArray(ids) ? ids.map(String) : [];
-      })
+    var featuredOrderReq = publishedJS('featured')
+      .then(function (ids) { return Array.isArray(ids) ? ids.map(String) : []; })
       .catch(function () { return []; });
     Promise.all([fetchAllProductsJS(), fetchEventsJS(), featuredOrderReq]).then(function (results) {
       heroData = { products: results[0], events: results[1], featuredOrder: results[2] };
@@ -3395,9 +3392,7 @@
     var factKeyBuilt = builtFactEl.getAttribute('data-fact-key');
     Promise.all([
       fetchAllProductsJS(),
-      fetch(window.SUPABASE_URL + '/rest/v1/facts?select=*', {
-        headers: { apikey: window.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + window.SUPABASE_ANON_KEY },
-      }).then(function (res) { return res.json(); }).catch(function () { return []; }),
+      publishedJS('facts').catch(function () { return []; }),
     ])
       .then(function (results) {
         var products = results[0];
@@ -3428,10 +3423,7 @@
 
   var galleryStripSection = document.getElementById('gallery-strip');
   if (galleryStripSection && window.SUPABASE_URL && window.SUPABASE_ANON_KEY) {
-    fetch(window.SUPABASE_URL + '/rest/v1/gallery_photos?select=*', {
-      headers: { apikey: window.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + window.SUPABASE_ANON_KEY },
-    })
-      .then(function (res) { return res.json(); })
+    publishedJS('albums')
       .then(function (photos) {
         if (!Array.isArray(photos) || !photos.length) return;
         // The ten most recently uploaded albums, newest first. Must match
@@ -3956,9 +3948,7 @@
 
   if (gridSection && gridSection.getAttribute('data-mode') === 'events' && window.SUPABASE_URL && window.SUPABASE_ANON_KEY) {
     Promise.all([
-      fetch(window.SUPABASE_URL + '/rest/v1/apple_events?select=*&order=event_date.desc', {
-        headers: { apikey: window.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + window.SUPABASE_ANON_KEY },
-      }).then(function (res) { return res.json(); }),
+      publishedJS('events'),
       fetchAllProductsJS().catch(function () { return []; }),
     ])
       .then(function (results) {
@@ -4039,9 +4029,7 @@
   if (factsSearch) factsSearch.addEventListener('input', applyFactsSearchJS);
   if (factsListSection && window.FactsKit && window.SUPABASE_URL && window.SUPABASE_ANON_KEY) {
     Promise.all([
-      fetch(window.SUPABASE_URL + '/rest/v1/facts?select=*&order=created_at.desc', {
-        headers: { apikey: window.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + window.SUPABASE_ANON_KEY },
-      }).then(function (res) { return res.json(); }),
+      publishedJS('facts'),
       fetchAllProductsJS().catch(function () { return []; }),
     ])
       .then(function (results) {
@@ -4071,10 +4059,7 @@
   }
 
   if (gridSection && gridSection.getAttribute('data-mode') === 'gallery' && window.SUPABASE_URL && window.SUPABASE_ANON_KEY) {
-    fetch(window.SUPABASE_URL + '/rest/v1/gallery_photos?select=*&order=created_at.desc', {
-      headers: { apikey: window.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + window.SUPABASE_ANON_KEY },
-    })
-      .then(function (res) { return res.json(); })
+    publishedJS('albums')
       .then(function (photos) {
         if (!Array.isArray(photos)) return;
         var pinned = galleryPinnedJS(photos);
@@ -4156,10 +4141,7 @@
   if (galleryPhotoPageEl && window.SUPABASE_URL && window.SUPABASE_ANON_KEY) {
     var galleryPathParts = window.location.pathname.split('/').filter(Boolean);
     var idFromUrl = galleryPathParts[galleryPathParts.length - 1];
-    fetch(window.SUPABASE_URL + '/rest/v1/gallery_photos?select=*&order=created_at.desc', {
-      headers: { apikey: window.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + window.SUPABASE_ANON_KEY },
-    })
-      .then(function (res) { return res.json(); })
+    publishedJS('albums')
       .then(function (photos) {
         if (!Array.isArray(photos)) return;
         var index = photos.findIndex(function (p) { return galleryPhotoSlugJS(p) === idFromUrl; });
@@ -4226,9 +4208,7 @@
     var slugFromUrl = pathParts[pathParts.length - 1];
     Promise.all([
       fetchAllProductsJS(),
-      fetch(window.SUPABASE_URL + '/rest/v1/gallery_photos?select=*', {
-        headers: { apikey: window.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + window.SUPABASE_ANON_KEY },
-      }).then(function (res) { return res.json(); }).catch(function () { return []; }),
+      publishedJS('albums').catch(function () { return []; }),
     ])
       .then(function (results) {
         var products = results[0];
@@ -4266,12 +4246,8 @@
 
   var aboutSection = document.querySelector('.about-page');
   if (aboutSection && window.SUPABASE_URL && window.SUPABASE_ANON_KEY) {
-    fetch(window.SUPABASE_URL + '/rest/v1/site_content?id=eq.about&select=*', {
-      headers: { apikey: window.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + window.SUPABASE_ANON_KEY },
-    })
-      .then(function (res) { return res.json(); })
-      .then(function (rows) {
-        var data = rows && rows[0];
+    publishedJS('about')
+      .then(function (data) {
         if (!data) return;
         var heading = aboutSection.querySelector('h1');
         if (heading && data.heading) heading.innerHTML = twoToneJS(escapeHtmlJS(data.heading));
