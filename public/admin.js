@@ -415,12 +415,17 @@
       if (live) {
         const products = await client.from('products').select('name,created_at,updated_at');
         const albums = await client.from('gallery_photos').select('caption,created_at,updated_at');
+        // A family's icon and the About page keep their own dates.
+        const icons = await client.from('category_icons').select('category,icon_url,updated_at');
+        const about = await client.from('site_content').select('id,updated_at').eq('id', 'about');
         if (products.error || albums.error) throw new Error('not read');
         const since = (r) => Math.max(Date.parse(r.updated_at) || 0, Date.parse(r.created_at) || 0) > live;
         waitingNotes = waitingNotes.filter((n) => n && n.at > live);
         store('admin-waiting', waitingNotes.length ? waitingNotes : null);
         names = products.data.filter(since).map((p) => p.name)
-          .concat(albums.data.filter(since).map((a) => a.caption || 'A photo album'), waitingNotes.map((n) => n.name))
+          .concat(albums.data.filter(since).map((a) => a.caption || 'A photo album'),
+            (icons.data || []).filter((i) => i.icon_url && since(i)).map((i) => i.category + ' icon'),
+            (about.data || []).filter(since).map(() => 'About page'), waitingNotes.map((n) => n.name))
           .filter((n, k, all) => all.indexOf(n) === k);
       }
     } catch (err) { names = null; }
@@ -5065,6 +5070,7 @@
           delete cachedCategoryIcons[key];
           if (count) delete cachedFamilyRows[key];
           refreshAfterFamilyIconChange();
+          savedForLater('Icon removed.', family + ' icon (removed)');
         });
         actions.appendChild(delBtn);
       }
@@ -5126,6 +5132,7 @@
     cachedCategoryIcons[family.toLowerCase()] = url;
     cachedFamilyRows[family.trim().toLowerCase()] = canonicalFamily(family);
     refreshAfterFamilyIconChange();
+    savedForLater('Icon saved.');
   }
 
   function refreshAfterFamilyIconChange() {
@@ -5161,6 +5168,7 @@
       const { error } = await client.from('category_icons').upsert({ category: currentCategory, icon_url: newUrl, updated_at: new Date().toISOString() });
       if (error) throw new Error(error.message);
       cachedCategoryIcons[currentCategory.toLowerCase()] = newUrl;
+      savedForLater('Icon saved.');
       updateCategoryIconPreview();
       renderFamilyPicker();
       if (typeof renderFamilyAdminList === 'function') renderFamilyAdminList();
@@ -5189,6 +5197,7 @@
         return;
       }
       cachedCategoryIcons[currentCategory.toLowerCase()] = url;
+      savedForLater('Icon saved.');
       updateCategoryIconPreview();
       renderFamilyPicker();
       renderProductIconPreview();
@@ -10949,7 +10958,7 @@
       window.alert('Save failed: ' + error.message);
       return;
     }
-    window.alert('About page saved.');
+    savedForLater('About page saved.');
   });
 
   checkSession();

@@ -3557,7 +3557,7 @@ const CROW_PAST_SUN = '<svg class="crow-past-sun" viewBox="0 0 24 24" width="16"
 // latest release, a New tag for 30 days after one, and when the next is
 // due, from the same family-wide average gap the category page quotes.
 // Keep in step with categoryRowHtmlJS() in app.js, which redraws the list
-// live so a product saved in the admin shows up straight away.
+// in the browser, so the day counts are right between publishes.
 function categoryRowHtml({ category, items }) {
   const today = new Date().toISOString().slice(0, 10);
   const products = items.map((i) => i.product);
