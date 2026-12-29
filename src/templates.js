@@ -4312,7 +4312,7 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
     ${relatedPhotos.map(galleryStripItemHtml).join('\n')}
   </div>` : ''}
 
-  <p class="report-line"><a class="report-link" href="/contact/?topic=Correction&amp;page=${encodeURIComponent(product.name)}&amp;url=${encodeURIComponent(`/products/${product.slug}/`)}">Something not right on this page? Tell us</a></p>
+  <p class="report-line"><a class="report-link" href="/contact/#topic=Correction&amp;page=${encodeURIComponent(product.name)}&amp;url=${encodeURIComponent(`/products/${product.slug}/`)}">Something not right on this page? Tell us</a></p>
 </article>`;
 
   const pageUrl = `${siteUrl}/products/${product.slug}/`;
