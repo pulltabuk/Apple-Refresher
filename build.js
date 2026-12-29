@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { computeStatus, withLineHistory } = require('./src/status');
 const shareImages = require('./src/share-images');
-const { isOnSaleNow, appleName, earningsPage, nextEarnings, earningsQuarter, homePage, searchPage, onSalePage, azPage, discontinuedPage, comingSoonPage, nextExpectedPage, categoryPage, productPage, aboutPage, aboutCounts, contactPage, contactThanksPage, notFoundPage, adminPage, uploadPage, galleryPage, galleryPhotoPage, galleryPhotoImages, siteStats, photoLicencePage, factRelatedLink, eventsPage, eventDetailPage, factsPage, factsMonthPage, factsYearPage, factPage, setCustomCategoryIcons, launchDate, slugify, eventSlug, galleryPhotoSlug, rssFeedXml, mostRecentActivityDate, setServedPhotos, setLinkProducts, missingProductLinks, setEventTints, setVideoTitles } = require('./src/templates');
+const { isOnSaleNow, appleName, earningsPage, nextEarnings, earningsQuarter, homePage, searchPage, onSalePage, azPage, discontinuedPage, comingSoonPage, nextExpectedPage, categoryPage, productPage, aboutPage, aboutCounts, contactPage, contactThanksPage, notFoundPage, adminPage, uploadPage, galleryPage, galleryPhotoPage, galleryPhotoImages, siteStats, photoLicencePage, factRelatedLink, eventsPage, eventDetailPage, factsPage, factsMonthPage, factsYearPage, factPage, setCustomCategoryIcons, launchDate, slugify, eventSlug, galleryPhotoSlug, rssFeedXml, changedOn, REWORDED, setServedPhotos, setLinkProducts, missingProductLinks, setEventTints, setVideoTitles } = require('./src/templates');
 const videoTitles = require('./src/video-titles');
 const { eventColours } = require('./src/event-colours');
 const photoMirror = require('./src/photo-mirror');
@@ -38,13 +38,6 @@ const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || '';
 const DIST = path.join(__dirname, 'dist');
 
 const sitemapUrls = [];
-
-// When an album was last added or changed (YYYY-MM-DD), so the sitemap
-// tells Google which albums are new.
-function galleryLastmod(photo) {
-  const stamp = photo.updated_at || photo.created_at;
-  return stamp ? String(stamp).slice(0, 10) : null;
-}
 
 function xmlEscape(str) {
   return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -599,17 +592,17 @@ async function main() {
   // A list page's sitemap date is its newest product activity (a release
   // or a discontinuation), like the product pages', so Google can tell
   // which pages have changed and crawl those first.
-  const latestActivity = (items) => items.map((i) => mostRecentActivityDate(i.product || i)).filter(Boolean).sort().pop() || null;
-  write('products/index.html', onSalePage({ items: onSaleItems, pageContent: pageContent.products || null, ...opts }), latestActivity(allItems));
-  write('a-z/index.html', azPage({ items: allItems, pageContent: pageContent['a-z'] || null, ...opts }), latestActivity(allItems));
-  write('discontinued/index.html', discontinuedPage({ items: discontinued, pageContent: pageContent.discontinued || null, ...opts }), latestActivity(discontinued));
+  const lastChange = (items) => items.map((i) => changedOn('product', i.product || i)).sort().pop() || null;
+  write('products/index.html', onSalePage({ items: onSaleItems, pageContent: pageContent.products || null, ...opts }), lastChange(allItems));
+  write('a-z/index.html', azPage({ items: allItems, pageContent: pageContent['a-z'] || null, ...opts }), lastChange(allItems));
+  write('discontinued/index.html', discontinuedPage({ items: discontinued, pageContent: pageContent.discontinued || null, ...opts }), lastChange(discontinued));
   write('coming-soon/index.html', comingSoonPage({ products, pageContent: pageContent['coming-soon'] || null, ...opts }));
   write('about/index.html', aboutPage({ content: aboutContent, counts: aboutCounts({ products, events, photos: galleryPhotos }), ...opts }));
   write('contact/index.html', contactPage(opts));
   write('search/index.html', searchPage({ pageContent: pageContent.search || null, ...opts }));
   write('contact/thanks/index.html', contactThanksPage(opts));
   write('photo-licence/index.html', photoLicencePage(opts));
-  write('gallery/index.html', galleryPage({ photos: galleryPhotos, pageContent: pageContent.gallery || null, ...opts }), galleryPhotos.map(galleryLastmod).filter(Boolean).sort().pop() || null);
+  write('gallery/index.html', galleryPage({ photos: galleryPhotos, pageContent: pageContent.gallery || null, ...opts }), galleryPhotos.map((p) => changedOn('album', p)).sort().pop() || null);
   write('events/index.html', eventsPage({ events, productsBySlug, pageContent: pageContent.events || null, ...opts }));
   // The Facts page (the latest two months), a page for every month of
   // facts and one for every year (src/templates.js, factsMonthPage).
@@ -666,7 +659,7 @@ async function main() {
       slug = `${slug}-${n}`;
     }
     usedPhotoSlugs.add(slug);
-    write(`gallery/${slug}/index.html`, galleryPhotoPage({ photo, prevPhoto, nextPhoto, photos: galleryPhotos, ...opts }), galleryLastmod(photo), galleryPhotoImages(photo));
+    write(`gallery/${slug}/index.html`, galleryPhotoPage({ photo, prevPhoto, nextPhoto, photos: galleryPhotos, ...opts }), changedOn('album', photo), galleryPhotoImages(photo));
     // Old UUID links keep working and pass their ranking value across.
     if (slug !== String(photo.id)) {
       gallerySlugRedirects.push(`/gallery/${photo.id}/* /gallery/${slug}/ 301!`);
@@ -686,7 +679,7 @@ async function main() {
       items: inCategory,
     };
   });
-  write('categories/index.html', nextExpectedPage({ groups, pageContent: pageContent.categories || null, ...opts }), latestActivity(allItems));
+  write('categories/index.html', nextExpectedPage({ groups, pageContent: pageContent.categories || null, ...opts }), lastChange(allItems));
   // A family's own order: what is on sale first (newest launch first),
   // then what has gone, most recently discontinued first, so the dates
   // down the list run in order. Keep in step with app.js.
@@ -712,7 +705,7 @@ async function main() {
       items,
       pageContent: pageContent['category:' + slugify(category)] || null,
       ...opts,
-    }), latestActivity(items));
+    }), [REWORDED.family, lastChange(items)].filter(Boolean).sort().pop());
   }
 
   // A share image per product, drawn at build time. If image rendering
@@ -735,7 +728,7 @@ async function main() {
         ogImage: shareImage ? `${SITE_URL}${shareImage}` : null,
         ...opts,
       }),
-      mostRecentActivityDate(item.product)
+      changedOn('product', item.product)
     );
   }
 

@@ -198,8 +198,22 @@ function slugify(str) {
     .replace(/(^-+|-+$)/g, '');
 }
 
+// When a page last changed (YYYY-MM-DD), for the sitemap's lastmod: Google
+// uses it to decide what to read again. The latest of when its record was
+// edited (updated_at, kept by the database), a release or discontinuation
+// that has since come round, and the day the site's own wording on that
+// kind of page last changed. Move a REWORDED date on when every page of
+// that kind gets new text, never for a change of looks: Google stops
+// trusting dates that move for nothing.
+const REWORDED = { product: '2026-12-25', family: '2026-12-28', album: '2026-12-28' };
+function changedOn(kind, record) {
+  const edited = record.updated_at || record.created_at;
+  const event = kind === 'product' ? mostRecentActivityDate(record) : null;
+  return [REWORDED[kind], edited && String(edited).slice(0, 10), event].filter(Boolean).sort().pop();
+}
+
 // The latest thing that has actually happened to a product (a coming
-// release doesn't count): the feed's date and the sitemap's lastmod.
+// release doesn't count): the feed's date.
 function mostRecentActivityDate(product) {
   const today = new Date().toISOString().slice(0, 10);
   const dates = [product.discontinued && product.discontinued_date, ...(product.refresh_history || [])]
@@ -4340,7 +4354,7 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
           description: seo.description,
           mainEntity: { '@id': `${pageUrl}#product` },
           breadcrumb: { '@id': `${pageUrl}#breadcrumb` },
-          dateModified: [product.discontinued && product.discontinued_date, ...(product.refresh_history || [])].filter((d) => d && d <= new Date().toISOString().slice(0, 10)).sort().pop() || undefined,
+          dateModified: changedOn('product', product),
         },
         // What the page is about. Not marked as a Product: Google takes
         // that to be something for sale or reviewed here and reports an
@@ -5881,5 +5895,6 @@ module.exports = {
   eventSlug,
   galleryPhotoSlug,
   rssFeedXml,
-  mostRecentActivityDate,
+  changedOn,
+  REWORDED,
 };
