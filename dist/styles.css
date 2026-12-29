@@ -7708,3 +7708,10 @@ details.banner-slot.is-pinned { border-color: #e0a52e; }
 .rs-waiting { margin-top: 18px; padding: 14px 16px; border-radius: 12px; background: #e6f3ea; }
 .rs-waiting h4 { margin: 0 0 6px; font-size: 15px; color: #0f2c48; }
 .rs-waiting ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; line-height: 1.45; }
+
+/* Results: pages Google doesn't list. */
+.rs-missing-sum { margin: 0; line-height: 1.5; }
+.rs-missing progress { display: block; width: 100%; height: 10px; margin-top: 12px; accent-color: #1c6296; }
+.rs-missing .rs-status:empty { display: none; }
+.rs-missing ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.6; overflow-wrap: anywhere; }
+.rs-missing li a { color: #16446d; font-weight: 600; text-decoration: underline; text-decoration-color: #9cc3dd; text-underline-offset: 3px; }
