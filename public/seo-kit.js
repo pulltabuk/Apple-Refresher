@@ -117,8 +117,14 @@
   // Products on sale whose title leads with the release date, because that is
   // what people search for on Google. Being tried on one page first.
   const RELEASE_DATE_TITLES = ['apple-tv-4k-4th-generation'];
+  // What Google is told a product is called, where its own name is shared by
+  // a whole family: people search for the "original iPhone". Only the title
+  // and description; the page itself keeps the name.
+  const SEARCH_NAMES = { iphone: 'original iPhone' };
+  const searchName = (p) => (Object.prototype.hasOwnProperty.call(SEARCH_NAMES, p.slug) ? SEARCH_NAMES[p.slug] : p.name);
   function productTitle(c) {
-    const n = c.product.name;
+    const own = searchName(c.product);
+    const n = own === c.product.name ? own : own.charAt(0).toUpperCase() + own.slice(1);
     const kind = kindOf(c);
     if (kind === 'upcoming') {
       return fit([n + ' Release Date: Coming ' + dateText(c.comingOn), n + ' Release Date (' + c.year + ')', n + ' Release Date'], 60);
@@ -829,7 +835,7 @@
   // --- Meta description -------------------------------------------------
   function productDescription(c) {
     const p = c.product;
-    const n = p.name;
+    const n = searchName(p);
     const kind = kindOf(c);
     const price = priceText(p.price);
     if (kind === 'discontinued') {
