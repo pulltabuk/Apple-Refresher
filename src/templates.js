@@ -1913,7 +1913,7 @@ function albumsNear(photo, photos) {
 }
 
 // On an album about one product: the way to that product's page, its icon
-// in front of a setting sun. app.js keeps this as built when it redraws
+// on the sun of the site's own logo. app.js keeps this as built when it redraws
 // the page, so it has no copy there.
 function albumProductHtml(product) {
   if (!product) return '';
@@ -1925,7 +1925,7 @@ function albumProductHtml(product) {
     gone ? `Discontinued ${formatDate(product.discontinued_date)}` : '',
   ].filter(Boolean).map((part) => `<span>${part}</span>`).join('<b class="album-product-dot"> &middot; </b>');
   return `<a class="album-product" href="/products/${product.slug}/">` +
-    `<span class="album-product-sky" aria-hidden="true"><span class="album-product-sun"></span><span class="album-product-icon">${productIcon(product, 64)}</span></span>` +
+    `<span class="album-product-sky" aria-hidden="true">${LOGO_MARK.replace('site-logo-mark', 'album-product-mark').replace(/site-sun/g, 'album-sun')}<span class="album-product-icon">${productIcon(product, 40)}</span></span>` +
     '<span class="album-product-text">' +
       `<span class="album-product-name">${escapeHtml(product.name)}</span>` +
       (meta ? `<span class="album-product-meta">${meta}</span>` : '') +
