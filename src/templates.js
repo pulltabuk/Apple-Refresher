@@ -5146,6 +5146,15 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
           </select>
           <button type="button" id="x-ask-btn" class="admin-btn admin-btn--primary">Write it</button>
         </div>
+        <div class="x-ask-photos x-photos" id="x-ask-photos">
+          <ul class="x-photos-list" id="x-ask-photos-list" hidden></ul>
+          <div class="x-photos-row">
+            <button type="button" class="admin-btn admin-btn--small" id="x-ask-photos-btn">Add photos</button>
+            <span class="admin-hint" id="x-ask-photos-hint">Claude looks at them before writing.</span>
+            <input type="file" id="x-ask-photos-input" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif" multiple hidden>
+          </div>
+          <p class="form-error" id="x-ask-photos-error" aria-live="polite"></p>
+        </div>
         <p class="x-begin-more">
           <button type="button" class="x-link-btn" id="x-ideas-btn">Ideas from my data</button>
           <button type="button" class="x-link-btn" id="x-begin-more-btn" aria-expanded="false" aria-controls="x-begin-extra">More</button>
