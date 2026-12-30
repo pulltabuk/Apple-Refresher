@@ -1883,9 +1883,13 @@
   // photoKey, line (the headline), headline (the figure and what it
   // counts: "1,409 days since the last HomePod update"), source }.
   const cardPhotos = {};
-  function setCardPhoto(key, src) {
+  // cutout: its background has been removed, so it stands on the card by
+  // itself, with no frame.
+  const cardCutouts = {};
+  function setCardPhoto(key, src, cutout) {
     if (!key) return;
     if (src) cardPhotos[key] = src; else delete cardPhotos[key];
+    if (src && cutout) cardCutouts[key] = true; else delete cardCutouts[key];
   }
   async function drawNewsCanvas(label, fields) {
     const W = 1200;
@@ -2058,7 +2062,7 @@
     ctx.imageSmoothingQuality = 'high';
     const style = cardStyle(label, fields);
     const dark = !!style.shadow;
-    const photos = (await Promise.all((fields.photoKeys || []).slice(0, 4).map((k) => (cardPhotos[k] ? loadImage(cardPhotos[k], false) : null)))).filter(Boolean);
+    const photos = (await Promise.all((fields.photoKeys || []).slice(0, 4).map((k) => (cardPhotos[k] ? loadImage(cardPhotos[k], false).then((img) => { if (img) img.cutout = !!cardCutouts[k]; return img; }) : null)))).filter(Boolean);
 
     const bg = ctx.createLinearGradient(0, 0, W, H);
     style.bg.forEach(([stop, colour]) => bg.addColorStop(stop, colour));
@@ -2084,6 +2088,15 @@
       ctx.shadowColor = 'rgba(4, 14, 26, 0.45)';
       ctx.shadowBlur = 26;
       ctx.shadowOffsetY = 10;
+      if (photo.cutout) {
+        // The whole of it, as large as fits its place, on the card itself.
+        const cw = photo.naturalWidth || 1;
+        const ch = photo.naturalHeight || 1;
+        const fit = Math.min(p.w / cw, p.h / ch);
+        ctx.drawImage(photo, x + (p.w - cw * fit) / 2, y + (p.h - ch * fit) / 2, cw * fit, ch * fit);
+        ctx.restore();
+        return;
+      }
       roundedRect(ctx, x, y, p.w, p.h, 20);
       ctx.fillStyle = '#ffffff';
       ctx.fill();
