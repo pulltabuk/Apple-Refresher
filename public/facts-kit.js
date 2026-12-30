@@ -4017,11 +4017,53 @@
     });
   }
 
+  // --- iPhone photos (HEIC). Safari opens them; Chrome, Edge and Firefox
+  // can't, so there they are turned into JPGs here first (public/heic-to.js,
+  // a large file fetched only when such a photo is added). ---
+  const isHeicPhoto = (file) => !!file && (/^image\/hei[cf]/i.test(file.type || '') || /\.hei[cf]$/i.test(file.name || ''));
+  const isPhotoFile = (file) => !!file && (/^image\//.test(file.type || '') || isHeicPhoto(file));
+  let heicReady = null;
+  function loadHeic() {
+    if (!heicReady) {
+      heicReady = new Promise((resolve, reject) => {
+        if (window.HeicTo) { resolve(); return; }
+        const el = document.createElement('script');
+        el.src = '/heic-to.js';
+        el.onload = resolve;
+        el.onerror = () => { heicReady = null; el.remove(); reject(new Error('the iPhone photo reader didn\u2019t load: check your connection and try again')); };
+        document.head.appendChild(el);
+      });
+    }
+    return heicReady;
+  }
+  const opensHere = (file) => new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    const done = (ok) => { URL.revokeObjectURL(url); resolve(ok); };
+    img.onload = () => done(img.naturalWidth > 0);
+    img.onerror = () => done(false);
+    img.src = url;
+  });
+  // The photo as this browser can read it: itself, or an iPhone photo made
+  // into a JPG. opts.always: a JPG even where this browser opens HEIC, for
+  // a file about to go on the site as it is.
+  async function readablePhoto(file, opts) {
+    if (!isHeicPhoto(file)) return file;
+    if (!(opts && opts.always) && await opensHere(file)) return file;
+    await loadHeic();
+    let blob;
+    try { blob = await window.HeicTo({ blob: file, type: 'image/jpeg', quality: 0.92 }); } catch (err) {
+      console.error('HEIC photo not converted:', err);
+      throw new Error('this iPhone photo couldn\u2019t be opened');
+    }
+    return new File([blob], String(file.name || 'photo').replace(/\.[^.]*$/, '') + '.jpg', { type: 'image/jpeg' });
+  }
+
   // JPEG copies of a photo (File or Blob) with their longest side at most
   // each of the given sizes. Redrawing through a canvas also drops the
   // EXIF block, including GPS location. One decode for every size.
   async function photoJpegs(blob, edges, quality) {
-    const { img, src } = await loadPhoto(blob);
+    const { img, src } = await loadPhoto(await readablePhoto(blob));
     try {
       const out = {};
       for (const edge of edges) {
@@ -4906,6 +4948,8 @@
     sizedPhotoUrl,
     localPhotoPath,
     uploadGalleryPhoto,
+    readablePhoto,
+    isPhotoFile,
     photosMissingCopies,
     makePhotoCopies,
     summaryFromEditor,

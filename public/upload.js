@@ -438,7 +438,8 @@
 
   // Redrawing through a canvas shrinks the file for mobile data and drops
   // the EXIF block, including GPS location, before anything is public.
-  async function prepareImage(file) {
+  async function prepareImage(picked) {
+    const file = await FactsKit.readablePhoto(picked);
     const src = URL.createObjectURL(file);
     try {
       const img = await loadImage(src);
@@ -466,6 +467,15 @@
       if (!photos.includes(entry)) return;
       try {
         // Resized, location data removed, plus the smaller copies pages load.
+        // (Away from Safari an iPhone's HEIC is made into a JPG first, so
+        // it can be seen here too.)
+        const ready = await FactsKit.readablePhoto(entry.file);
+        if (ready !== entry.file) {
+          entry.file = ready;
+          URL.revokeObjectURL(entry.preview);
+          entry.preview = URL.createObjectURL(ready);
+          renderPhotos();
+        }
         entry.url = await FactsKit.uploadGalleryPhoto(client, entry.file);
         entry.status = 'done';
       } catch (err) {
