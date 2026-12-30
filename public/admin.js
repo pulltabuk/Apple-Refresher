@@ -668,13 +668,14 @@
     }
     // A photo put in by hand: chosen, pasted or dropped.
     async function useOwnCardPhoto(file) {
-      if (!file || !/^image\//.test(file.type || '')) return;
+      if (!window.FactsKit.isPhotoFile(file)) return;
       try {
+        const photoFile = await window.FactsKit.readablePhoto(file);
         const data = await new Promise((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => resolve(reader.result);
           reader.onerror = () => reject(new Error('the file couldn\u2019t be read'));
-          reader.readAsDataURL(file);
+          reader.readAsDataURL(photoFile);
         });
         const photo = await smallerPhoto(data);
         if (!newsCard) return;
@@ -687,7 +688,7 @@
         $x('x-card-photo-note').textContent = 'That picture couldn\u2019t be used (' + err.message + ').';
       }
     }
-    const imageIn = (list) => Array.from(list || []).map((i) => (i.kind === 'file' && i.getAsFile ? i.getAsFile() : i)).filter((f) => f && /^image\//.test(f.type || ''))[0] || null;
+    const imageIn = (list) => Array.from(list || []).map((i) => (i.kind === 'file' && i.getAsFile ? i.getAsFile() : i)).filter((f) => window.FactsKit.isPhotoFile(f))[0] || null;
     $x('x-card-photo-pick').addEventListener('click', () => $x('x-card-photo-file').click());
     $x('x-card-photo-file').addEventListener('change', () => {
       useOwnCardPhoto($x('x-card-photo-file').files[0]);
@@ -698,7 +699,7 @@
     // otherwise in among the writer's own photos. (Words pasted are left
     // to go where they go.)
     const takePicture = (files) => {
-      const pics = files.filter((f) => f && /^image\//.test(f.type || ''));
+      const pics = files.filter((f) => window.FactsKit.isPhotoFile(f));
       if (!pics.length) return false;
       if (newsCard && picMode === 'card') useOwnCardPhoto(pics[0]);
       else { setPic('photos'); addPhotos(pics); }
@@ -2281,7 +2282,7 @@
     });
     $x('x-step-start').addEventListener('dragover', (e) => e.preventDefault());
     $x('x-step-start').addEventListener('drop', (e) => {
-      const pics = Array.from((e.dataTransfer && e.dataTransfer.files) || []).filter((f) => /^image\//.test(f.type || ''));
+      const pics = Array.from((e.dataTransfer && e.dataTransfer.files) || []).filter((f) => window.FactsKit.isPhotoFile(f));
       if (!pics.length) return;
       e.preventDefault();
       if (!$x('x-ask-photos').hidden) addAskPhotos(pics);
@@ -2683,7 +2684,8 @@
     // a sensible size; otherwise (too big, an iPhone's HEIC, or any JPG,
     // which can say where it was taken) redrawn as a plain JPG. Throws when it isn't a picture the
     // browser can read.
-    async function readyPhoto(file) {
+    async function readyPhoto(picked) {
+      const file = await window.FactsKit.readablePhoto(picked);
       const url = URL.createObjectURL(file);
       try {
         const img = await new Promise((resolve, reject) => {
@@ -2740,7 +2742,8 @@
         try {
           list.push(await makePhoto(file));
         } catch (err) {
-          problems.push('\u201c' + file.name + '\u201d couldn\u2019t be read as a picture: use a JPG or PNG.');
+          console.error('Photo not added:', err);
+          problems.push('\u201c' + file.name + '\u201d couldn\u2019t be added' + (/iPhone photo/.test(err.message || '') ? ': ' + err.message + '.' : ' as a picture: use a JPG or PNG.'));
         }
       }
       return problems.join(' ');
@@ -5346,7 +5349,8 @@
 
   // Runs the uploaded file through the same background removal used by
   // the button, before it is stored.
-  async function fileWithoutBackground(file) {
+  async function fileWithoutBackground(picked) {
+    const file = await window.FactsKit.readablePhoto(picked, { always: true });
     const dataUrl = await new Promise((resolve, reject) => {
       const r = new FileReader();
       r.onload = () => resolve(r.result);
@@ -9282,7 +9286,10 @@
 
   // --- File upload (shared: product photos, video, and the about image) ---
 
-  async function uploadFile(file) {
+  async function uploadFile(picked) {
+    // (An iPhone's HEIC goes up as a JPG: most visitors' browsers can't
+    // show one.)
+    const file = await window.FactsKit.readablePhoto(picked, { always: true });
     const safeName = file.name.replace(/[^a-zA-Z0-9.\-_]/g, '-');
     const path = Date.now() + '-' + safeName;
     const { error } = await client.storage.from('product-images').upload(path, file);
@@ -10932,7 +10939,7 @@
       const s = bannerSlides[i];
       bannerNote(i, 'Uploading the picture\u2026');
       try {
-        const made = await bannerPictureFile(await fileAsDataUrl(file), true);
+        const made = await bannerPictureFile(await fileAsDataUrl(await window.FactsKit.readablePhoto(file)), true);
         const stored = await uploadFile(made.file);
         if (bannerSlides[i] !== s) return;
         s.image = stored;
