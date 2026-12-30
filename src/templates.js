@@ -5503,6 +5503,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
       `<script src="${assetUrl('banner-lines.js')}" defer></script>`,
       `<script src="${assetUrl('film-kit.js')}" defer></script>`,
       `<script src="${assetUrl('words-kit.js')}" defer></script>`,
+      `<script src="${assetUrl('photo-kit.js')}" defer></script>`,
       `<script src="${assetUrl('results.js')}" defer></script>`,
       `<script src="${assetUrl('admin.js')}" defer></script>`,
     ],

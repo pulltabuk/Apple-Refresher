@@ -104,7 +104,9 @@ const isPhoto = (u) => typeof u === 'string' && u.indexOf(PHOTO_FOLDER) === 0 &&
 const photosOf = (list) => (Array.isArray(list) ? list : []).filter((u, i, all) => isPhoto(u) && all.indexOf(u) === i).slice(0, MAX_PHOTOS);
 // What the run is given to look at: a smaller JPG from the site's own
 // address, whatever kind of file the owner added.
-const photoToSee = (u) => ORIGIN + '/.netlify/images?url=' + encodeURIComponent(u) + '&w=1400&fm=jpg&q=80';
+// (A PNG stays one: it may have a see-through background, which a JPG
+// would turn black.)
+const photoToSee = (u) => ORIGIN + '/.netlify/images?url=' + encodeURIComponent(u) + '&w=1400' + (/\.(?:png|webp)$/.test(u) ? '&fm=png' : '&fm=jpg&q=80');
 
 // --- The owner's side.
 
