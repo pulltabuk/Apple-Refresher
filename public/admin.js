@@ -2156,6 +2156,7 @@
       box.classList.toggle('is-done', state === 'done');
       $x('x-ask-status-text').textContent = text || '';
       if (state !== 'working') $x('x-ask-watch').hidden = true;
+      $x('x-ask-new').hidden = state !== 'done';
     }
     function askBusy(on) {
       askWorking = on;
@@ -2213,7 +2214,8 @@
         askOver = true;
         askStop();
         Object.keys(askItems).forEach((k) => { if (askItems[k].item) askItems[k].item.pictureDone(); });
-        if (r.status === 'done' && count) askStatus('Done in ' + askClock() + ': ' + count + (count === 1 ? ' post' : ' posts') + '. Tap one to use it; the rest stay in Review drafts. ' + (r.note || ''), 'done');
+        if (r.status === 'done' && count && askRestored) askStatus('Your last idea: ' + count + (count === 1 ? ' post' : ' posts') + ' not sent yet. ' + (r.note || ''), 'done');
+        else if (r.status === 'done' && count) askStatus('Done in ' + askClock() + ': ' + count + (count === 1 ? ' post' : ' posts') + '. Tap one to use it; the rest stay in Review drafts. ' + (r.note || ''), 'done');
         else askStatus((r.status === 'failed' ? 'Claude couldn\u2019t do this one: ' : 'Claude finished without any posts: ') + (r.note || 'no reason given') + ' Try wording the idea differently.', 'error');
         loadDrafts();
         return;
@@ -2232,6 +2234,7 @@
       askStarted = startedAt;
       askNote = '';
       askOver = false;
+      askRestored = false;
       Object.keys(askItems).forEach((k) => { delete askItems[k]; });
       ownInstead = false;
       $x('x-ask-results').innerHTML = '';
@@ -2263,10 +2266,16 @@
     // The posts Claude wrote from this idea, and not sent yet. They are
     // the idea's for as long as its words are still in the box.
     let askedTopic = null;
-    const askedPosts = () => (askedTopic !== null && $x('x-topic').value.trim() === askedTopic ? tiles().filter((t) => !t.classList.contains('is-done')).map((t) => t.item) : []);
+    function askedPosts() {
+      if (askedTopic === null || $x('x-topic').value.trim() !== askedTopic) return [];
+      const items = tiles().filter((t) => !t.classList.contains('is-done')).map((t) => t.item);
+      // (One of them opened from Review drafts is its own item.)
+      if (composerItem && !sentThisPost && askItems[composerDraft] && !items.includes(composerItem)) items.push(composerItem);
+      return items;
+    }
     function paintAskHint() {
       $x('x-ask-photos-hint').textContent = !askedPosts().length ? 'Claude looks at them before writing.'
-        : 'Changes here also change ' + (askedPosts().length === 1 ? 'your post.' : 'your posts.');
+        : 'Changes here also change ' + (new Set(askedPosts().map((i) => i.post.draft().id)).size === 1 ? 'your post.' : 'your posts.');
     }
     // What was done to the idea's photos is done to its posts' as well.
     // { type: 'add', photos } or as photoThumbs gives it.
@@ -2294,6 +2303,32 @@
         if (change.type === 'add' && picMode !== 'photos') { picPicked = true; setPic('photos'); }
         photosChanged();
       });
+    }
+    // And the other way about: a photo edited on one of its posts is
+    // edited beside the idea too, so the two never disagree.
+    function photoEdited(change) {
+      if (change.type !== 'edit' || !askPhotos.some((p) => p.id === change.id && p.sent !== change.photo.sent)) return;
+      askPhotos = askPhotos.map((p) => {
+        if (p.id !== change.id) return p;
+        forgetPhoto(p);
+        return copyPhoto(change.photo);
+      });
+      paintAskPhotos();
+    }
+    // A draft is shown in up to three places: the composer, its tile and
+    // Review drafts. They share its photos (see draftPhotos), so when
+    // those change in one place, the others are drawn again.
+    function draftPhotosChanged(id, from) {
+      const kept = draftPhotos[id];
+      if (!kept) return;
+      [askItems[id] && askItems[id].item, kept.listed].forEach((item) => { if (item && item !== from) item.post.repaint(); });
+      if (composerDraft !== id || from === composerItem || !kept.photos.length) return;
+      xPhotos.forEach(forgetPhoto);
+      xPhotos = kept.photos.map((p) => copyPhoto(p));
+      photosOnCard = kept.show !== 'alone';
+      renderPhotos();
+      if (kept.show && picMode !== 'photos') { picPicked = true; setPic('photos'); }
+      refresh();
     }
     async function addAskPhotos(files) {
       const picked = Array.from(files || []);
@@ -2377,6 +2412,50 @@
       if (e.key === 'Enter') { e.preventDefault(); $x('x-ask-connect-btn').click(); }
     });
     $x('x-ask-reconnect').addEventListener('click', () => { askConnectShow($x('x-ask-connect').hidden); if (!$x('x-ask-connect').hidden) $x('x-ask-token').focus(); });
+    // The last idea, back after the page is closed or refreshed, as long
+    // as one of its posts is still waiting: its words, its photos (as
+    // they are on the posts now) and the posts, linked as before.
+    const IDEA_OVER_KEY = 'as-x-idea-over'; // "Start a new idea" was pressed for it
+    async function askRestore() {
+      const since = new Date(Date.now() - 24 * 3600000).toISOString();
+      const { data } = await client.from('x_requests').select('*').eq('status', 'done').gte('created_at', since).order('created_at', { ascending: false }).limit(1);
+      const r = data && data[0];
+      let over = '';
+      try { over = localStorage.getItem(IDEA_OVER_KEY) || ''; } catch (e) { /* private window */ }
+      if (!r || over === r.id) return;
+      const found = await client.from('x_drafts').select('*').eq('request_id', r.id).eq('status', 'new').order('created_at', { ascending: true });
+      const drafts = found.data || [];
+      if (!drafts.length) return;
+      await draftPhotosReady(drafts);
+      const photos = [];
+      drafts.flatMap(photosSent).forEach((u) => { const p = savedPhotos[u] && savedPhotos[u].photo; if (p && !photos.some((x) => x.id === p.id)) photos.push(p); });
+      // Only onto a page nothing has been started on meanwhile.
+      if (askId || askWorking || askPhotosBusy || askPhotos.length || composerItem || $x('x-topic').value.trim() || $x('x-text').value.trim()) return;
+      askPhotos = photos.slice(0, MAX_X_PHOTOS).map((p) => copyPhoto(p));
+      $x('x-topic').value = r.topic || '';
+      askedTopic = $x('x-topic').value.trim();
+      askId = r.id;
+      askOver = false;
+      askRestored = true;
+      paintBegin();
+      paintAskPhotos();
+      await askCheck();
+    }
+    let askRestored = false;
+    $x('x-ask-new').addEventListener('click', () => {
+      try { localStorage.setItem(IDEA_OVER_KEY, askId || ''); } catch (e) { /* private window */ }
+      const mine = !!composerItem;
+      askStop();
+      askId = null;
+      askedTopic = null;
+      Object.keys(askItems).forEach((k) => { delete askItems[k]; });
+      $x('x-ask-results').innerHTML = '';
+      askStatus('', '');
+      if (mine) clearPost();
+      else { $x('x-topic').value = ''; dropAskPhotos(); paintBegin(); }
+      paintNext();
+      $x('x-topic').focus();
+    });
     // When the tab opens: is Claude connected, and is a run still going
     // (started here, or on another device)? Asked once.
     let askLoaded = false;
@@ -2392,6 +2471,7 @@
         const since = new Date(Date.now() - 25 * 60000).toISOString();
         const { data } = await client.from('x_requests').select('id,topic,created_at,status').in('status', ['asked', 'working']).gte('created_at', since).order('created_at', { ascending: false }).limit(1);
         if (data && data[0] && !askId) askFollow(data[0].id, Date.parse(data[0].created_at), data[0].topic, '');
+        else if (!askId) await askRestore();
       } catch (e) { /* the table isn't there yet: nothing to pick up */ }
     }
 
@@ -2761,17 +2841,19 @@
     // original and edits: what it was, and what was done to it in the
     // photo editor (photo-kit.js), so that can be changed or undone.
     // cutout: it has a see-through background.
+    // sent: where it is saved (url, and flatUrl on white), the same for
+    // every copy, so it is only ever uploaded once.
     const photoId = () => Date.now() + '-' + Math.random().toString(36).slice(2, 8);
-    async function makePhoto(file) {
+    async function makePhoto(file, isCutout) {
       const ready = await readyPhoto(file);
-      const cutout = await window.PhotoKit.seeThrough(ready);
+      const cutout = isCutout || await window.PhotoKit.seeThrough(ready);
       const preview = URL.createObjectURL(ready);
       return copyPhoto({ id: photoId(), file: ready, original: ready, edits: null, cutout, small: (await smallerPhoto(preview, cutout)).src }, preview);
     }
     function copyPhoto(p, preview) {
       const key = 'own:' + photoId();
       window.FactsKit.setCardPhoto(key, p.small, p.cutout);
-      return { id: p.id, file: p.file, original: p.original, edits: p.edits, cutout: p.cutout, small: p.small, url: p.url || null, flatUrl: p.flatUrl || null, preview: preview || URL.createObjectURL(p.file), key };
+      return { id: p.id, file: p.file, original: p.original, edits: p.edits, cutout: p.cutout, small: p.small, sent: p.sent || {}, preview: preview || URL.createObjectURL(p.file), key };
     }
     // The photo as it goes out by itself: X would put its own colour
     // behind a see-through one, so that goes on white.
@@ -2904,10 +2986,11 @@
     }
     const morePhotosText = (n, none) => (!n ? none : n < MAX_X_PHOTOS ? 'Add another photo' : 'All ' + MAX_X_PHOTOS + ' photos added');
     function renderPhotos() {
-      photoThumbs($x('x-photos-list'), xPhotos, (photos) => {
+      photoThumbs($x('x-photos-list'), xPhotos, (photos, change) => {
         xPhotos = photos;
         $x('x-photos-error').textContent = '';
         photosChanged();
+        photoEdited(change);
       });
       const n = xPhotos.length;
       $x('x-photos-btn').textContent = morePhotosText(n, 'Add photos');
@@ -2963,15 +3046,17 @@
       const urls = [];
       for (const p of photos.slice()) {
         const slot = alone && p.cutout ? 'flatUrl' : 'url';
-        if (!p[slot]) {
+        if (p.sent[slot + 'Wait']) await p.sent[slot + 'Wait'];
+        if (!p.sent[slot]) p.sent[slot + 'Wait'] = (async () => {
           const file = slot === 'flatUrl' ? await photoAlone(p) : p.file;
           const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' }[file.type] || 'jpg';
-          const path = 'x-photos/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
+          const path = 'x-photos/' + Date.now() + '-' + (p.cutout && slot === 'url' ? 'cut' : '') + Math.random().toString(36).slice(2, 8) + '.' + ext;
           const { error } = await client.storage.from('product-images').upload(path, file, { contentType: file.type || 'image/jpeg' });
           if (error) throw new Error('a photo didn\u2019t upload (' + (error.message || 'storage error') + ')');
-          p[slot] = client.storage.from('product-images').getPublicUrl(path).data.publicUrl;
-        }
-        urls.push(p[slot]);
+          p.sent[slot] = client.storage.from('product-images').getPublicUrl(path).data.publicUrl;
+        })().finally(() => { p.sent[slot + 'Wait'] = null; });
+        if (p.sent[slot + 'Wait']) await p.sent[slot + 'Wait'];
+        urls.push(p.sent[slot]);
       }
       return urls;
     }
@@ -3515,7 +3600,12 @@
       if (!xViewPicked && !xViewOpened && !data.length) showXView('compose');
       xViewOpened = true;
       list.innerHTML = '';
-      data.forEach((d) => list.appendChild(d.card && d.card.layout === 'news' ? newsDraftItem(d) : draftItem(d)));
+      data.forEach((d) => {
+        if (d.card && d.card.layout === 'news') { list.appendChild(newsDraftItem(d)); return; }
+        const item = draftItem(d);
+        draftPhotos[d.id].listed = item;
+        list.appendChild(item);
+      });
     }
     // Is the list still what is waiting? If a draft was sent or rejected
     // since (here, or on the phone), or new ones arrived, list them again.
@@ -3801,14 +3891,14 @@
       if (savedPhotos[url]) return savedPhotos[url].wait;
       const kept = savedPhotos[url] = {};
       kept.wait = (async () => {
-        const mine = askPhotos.find((p) => p.url === url);
+        const mine = askPhotos.find((p) => p.sent.url === url);
         if (mine) { kept.photo = copyPhoto(mine); return; }
         const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
         if (!res.ok) throw new Error('answered ' + res.status);
         const blob = await res.blob();
         const type = /^image\//.test(blob.type) ? blob.type : 'image/jpeg';
-        kept.photo = await makePhoto(new File([blob], url.split('/').pop(), { type }));
-        kept.photo.url = url;
+        kept.photo = await makePhoto(new File([blob], url.split('/').pop(), { type }), /-cut[a-z0-9]+\.png$/.test(url));
+        kept.photo.sent.url = url;
       })().catch((err) => { delete savedPhotos[url]; console.error('A photo sent with an idea couldn\u2019t be fetched:', err); });
       return kept.wait;
     }
@@ -4008,12 +4098,14 @@
       // The photos, and a button for each picture this post could have.
       function paintPhotos() {
         const n = own.photos.length;
-        photoThumbs(ownList, own.photos, (photos) => {
+        photoThumbs(ownList, own.photos, (photos, change) => {
           own.photos = photos;
           if (!own.photos.length) own.show = '';
           ownError.textContent = '';
           showPicture();
           keepPhotos();
+          photoEdited(change);
+          draftPhotosChanged(d.id, item);
         });
         photoGrid(grid, own.show === 'alone' ? own.photos : []);
         ownBtn.textContent = morePhotosText(n, 'Add photos to the card');
@@ -4050,6 +4142,7 @@
         ownError.textContent = problem;
         showPicture();
         keepPhotos();
+        draftPhotosChanged(d.id, item);
       });
       // The draft remembers its photos, as changed, for another day.
       let keepTimer = null;
@@ -4117,7 +4210,9 @@
           own.show = !own.photos.length ? '' : show || own.show;
           showPicture();
           keepPhotos();
+          if (composerItem === item) draftPhotosChanged(d.id, item);
         },
+        repaint: () => showPicture(),
         // New words on Claude's picture (see saveArt): the picture with
         // them on, and the words, to change again another day.
         tookWords: (words, url) => { card.words = words; card.image = url; item.setPicture(url); },
