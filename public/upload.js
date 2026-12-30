@@ -103,6 +103,7 @@
       : name === 'done' ? 'Done'
       : 'Add photos';
     window.scrollTo(0, 0);
+    if (name === 'home') publishKit.refresh();
   }
 
   // --- Sign in ---
@@ -692,18 +693,7 @@
     }
   });
 
-  async function publishSite() {
-    try {
-      const { data } = await client.auth.getSession();
-      const token = data && data.session ? data.session.access_token : null;
-      if (!token) return { ok: false, error: 'signed out' };
-      const res = await fetch('/.netlify/functions/publish', { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
-      const body = await res.json().catch(() => ({}));
-      return res.ok ? { ok: true } : { ok: false, error: body.error || 'status ' + res.status };
-    } catch (err) {
-      return { ok: false, error: err.message };
-    }
-  }
+  const publishSite = () => publishKit.publish();
 
   function clearForm(keepPlace) {
     photos.forEach((p) => { if (p.file) URL.revokeObjectURL(p.preview); });
@@ -1037,28 +1027,43 @@
   }
   function xFromFact(idea) { return xFromIdea(idea, openFacts, 'Facts'); }
 
-  // Publish: rebuilds the site with everything saved so far. It takes a
-  // second tap, as each rebuild uses some of the site's build allowance.
-  function publishButton(btn, say) {
-    const label = btn.textContent;
-    let armed = 0;
-    btn.addEventListener('click', async () => {
-      if (!armed) {
-        btn.textContent = 'Tap again';
-        armed = setTimeout(() => { armed = 0; btn.textContent = label; }, 4000);
-        return;
-      }
-      clearTimeout(armed);
-      btn.disabled = true;
-      btn.textContent = 'Publishing\u2026';
-      const result = await publishSite();
-      btn.textContent = result.ok ? 'Published' : 'Not sent';
-      say(result.ok ? 'Publishing: your changes are on the site in a minute or two.' : 'Could not publish: ' + result.error, !result.ok);
-      setTimeout(() => { armed = 0; btn.disabled = false; btn.textContent = label; }, 3000);
-    });
-  }
-  publishButton($('up-publish-all'), (text, bad) => { $('up-publish-status').textContent = text; $('up-publish-status').classList.toggle('up-status--error', bad); });
-  publishButton($('up-panel-publish'), (text, bad) => { if (bad) window.alert(text); });
+  // Publish: the box at the top of the menu says what is waiting to go
+  // live, as in the admin panel on the computer (public/publish-kit.js),
+  // and an admin section's own button is in the header.
+  const PUBLISH_BTNS = [$('up-publish-all'), $('up-panel-publish')];
+  let publishState = '';
+  const publishKit = window.PublishKit.create({
+    client,
+    draw: ({ state, title, line, count, button }) => {
+      publishState = state;
+      $('up-publish-bar').className = 'up-publish is-' + state;
+      $('up-publish-title').textContent = title;
+      $('up-publish-line').textContent = line;
+      PUBLISH_BTNS.forEach((btn) => {
+        clearTimeout(btn.armed);
+        btn.armed = 0;
+        btn.disabled = state === 'busy';
+        btn.label = btn.id === 'up-publish-all' ? button : state === 'busy' ? 'Publishing\u2026' : count ? 'Publish ' + count : 'Publish';
+        btn.textContent = btn.label;
+      });
+    },
+  });
+  PUBLISH_BTNS.forEach((btn) => btn.addEventListener('click', async () => {
+    // With nothing known to be waiting, a second tap makes sure, as each
+    // publish uses some of the site's build allowance.
+    if (publishState !== 'waiting' && !btn.armed) {
+      btn.textContent = 'Tap again';
+      btn.armed = setTimeout(() => { btn.armed = 0; btn.textContent = btn.label || 'Publish'; }, 4000);
+      return;
+    }
+    const result = await publishKit.press();
+    if (!result.ok && btn.id === 'up-panel-publish') window.alert('Couldn\u2019t publish: ' + result.error);
+  }));
+  // Something saved in an admin section, or the app opened again.
+  window.addEventListener('publish-changed', () => publishKit.refresh());
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && current !== 'loading' && current !== 'login') publishKit.refresh();
+  });
 
   // --- Product facts & notes: a product's "Did you know?" and its Notes,
   // written here or researched with Claude, then saved and published.
@@ -1284,6 +1289,7 @@
           : 'Deleted, but publishing failed (' + published.error + '). It will disappear at the next publish, or overnight.';
       } else {
         doneText = 'Deleted. It will disappear from the site the next time you publish, or overnight.';
+        publishKit.saved('A photo album (deleted)');
       }
       editingId = null;
       clearForm(false);
