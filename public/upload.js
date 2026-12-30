@@ -1,5 +1,5 @@
 // Phone upload page (/upload/): pick photos, give them a title, date,
-// place and tags, and publish, without opening the admin panel. The
+// place and tags, and save it, without opening the admin panel. The
 // "Edit existing" tab edits or deletes any gallery set, including ones
 // added from the admin panel. Uses the
 // same Supabase sign-in as the admin panel; the database only accepts
@@ -93,7 +93,9 @@
     // An admin section fills the screen under the header and scrolls by
     // itself, so its own save bars and messages stay where they belong.
     document.documentElement.classList.toggle('up-in-panel', name === 'panel');
-    $('up-panel-publish').hidden = name !== 'panel' || panelTab === 'x';
+    // Albums and products wait for Publish, so it is on hand where they
+    // are saved (not over the album form, where it could pass for Save).
+    $('up-panel-publish').hidden = !(name === 'panel' && panelTab !== 'x') && !['done', 'library', 'products', 'product'].includes(name);
     $('up-heading').textContent = atStart ? 'Apple Sunset'
       : name === 'facts' ? 'Did you know?'
       : name === 'products' || name === 'product' ? 'Facts & notes'
@@ -664,19 +666,10 @@
         return;
       }
 
-      let doneText = 'Saved to the gallery.';
-      if ($('up-publish').checked) {
-        setStatus('Publishing…');
-        const published = await publishSite();
-        doneText = published.ok
-          ? 'It will be live on the site in about a minute.'
-          : 'Saved, but publishing failed (' + published.error + '). It will go live at the next publish, or overnight.';
-      } else {
-        doneText = 'Saved. It will go live the next time you publish, or overnight.';
-      }
+      publishKit.saved();
       const count = payload.image_urls.length;
       $('up-done-title').textContent = wasEditing ? 'Changes saved' : (count === 1 ? 'Photo uploaded' : count + ' photos uploaded');
-      $('up-done-text').textContent = doneText;
+      $('up-done-text').textContent = 'It goes live when you press Publish at the top, or overnight. You can add more first.';
       setStatus('');
       lastSavedId = wasEditing ? editingId : (saved && saved[0] && saved[0].id) || null;
       $('up-edit-saved').hidden = !lastSavedId;
@@ -1243,10 +1236,9 @@
     Object.assign(currentProduct, update);
     loadedFact = fact;
     loadedNotes = notes;
-    status.textContent = 'Saved. Publishing…';
-    const published = await publishSite();
     btn.disabled = false;
-    status.textContent = published.ok ? 'Saved and published. The page updates in a minute or two.' : 'Saved, but publishing didn’t start (' + published.error + '). It will go live with the next publish.';
+    status.textContent = 'Saved. It goes live when you press Publish at the top, or overnight.';
+    publishKit.saved();
   });
 
   $('up-tab-new').addEventListener('click', () => {
@@ -1280,22 +1272,12 @@
         setStatus('Could not delete: ' + error.message, true);
         return;
       }
-      let doneText = 'It has been removed from the gallery.';
-      if ($('up-publish').checked) {
-        setStatus('Publishing…');
-        const published = await publishSite();
-        doneText = published.ok
-          ? 'It will be gone from the site in about a minute.'
-          : 'Deleted, but publishing failed (' + published.error + '). It will disappear at the next publish, or overnight.';
-      } else {
-        doneText = 'Deleted. It will disappear from the site the next time you publish, or overnight.';
-        publishKit.saved('A photo album (deleted)');
-      }
+      publishKit.saved((set ? setTitle(set) : 'A photo album') + ' (deleted)');
       editingId = null;
       clearForm(false);
       setFormMode();
       $('up-done-title').textContent = 'Photo set deleted';
-      $('up-done-text').textContent = doneText;
+      $('up-done-text').textContent = 'It leaves the site when you press Publish at the top, or overnight.';
       lastSavedId = null;
       $('up-edit-saved').hidden = true;
       show('done');
