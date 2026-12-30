@@ -5506,6 +5506,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
       `<script src="${assetUrl('words-kit.js')}" defer></script>`,
       `<script src="${assetUrl('photo-kit.js')}" defer></script>`,
       `<script src="${assetUrl('results.js')}" defer></script>`,
+      `<script src="${assetUrl('publish-kit.js')}" defer></script>`,
       `<script src="${assetUrl('admin.js')}" defer></script>`,
     ],
   });
@@ -5571,15 +5572,20 @@ function phoneMenuHtml() {
   const rest = ADMIN_TABS.filter(([id]) => !placed.includes(id));
   if (rest.length) groups.push(['More', rest.map(([tab, title]) => ({ tab, title, icon: tab }))]);
   const tile = (t) => `<button type="button" class="up-home-tile"${t.id ? ` id="${t.id}"` : ''}${t.tab ? ` data-panel="${t.tab}" data-title="${escapeHtml(t.title)}"` : ''}>${phoneIcon(t.icon)}<span class="up-home-title">${escapeHtml(t.title)}</span></button>`;
-  return `<button type="button" class="up-home-x" id="up-go-x">${phoneIcon('x')}<span class="up-home-x-text"><span class="up-home-title">X posts</span><span class="up-home-desc">Write one, review drafts, see what&rsquo;s scheduled</span></span></button>
+  return `<div class="up-publish" id="up-publish-bar">
+      <div class="up-publish-text" aria-live="polite">
+        <p class="up-publish-title" id="up-publish-title">Checking what&rsquo;s waiting&hellip;</p>
+        <p class="up-publish-line" id="up-publish-line"></p>
+      </div>
+      <button type="button" class="up-publish-btn" id="up-publish-all">Publish changes</button>
+    </div>
+    <button type="button" class="up-home-x" id="up-go-x">${phoneIcon('x')}<span class="up-home-x-text"><span class="up-home-title">X posts</span><span class="up-home-desc">Write one, review drafts, see what&rsquo;s scheduled</span></span></button>
     <button type="button" class="up-home-x" data-panel="results" data-title="Results">${phoneIcon('results')}<span class="up-home-x-text"><span class="up-home-title">Results</span><span class="up-home-desc">Your week on Google, and what to do next</span></span></button>
     ${groups.map(([name, tiles]) => `<h2 class="up-home-group">${name}</h2>
     <div class="up-home-grid">${tiles.map(tile).join('')}</div>`).join('\n    ')}
     <div class="up-home-site">
-      <button type="button" class="gallery-action gallery-action--primary" id="up-publish-all">Publish changes</button>
       <a class="gallery-action" id="up-go-site" href="/">View the site</a>
     </div>
-    <p class="up-status" id="up-publish-status" aria-live="polite"></p>
 `;
 }
 
@@ -5878,6 +5884,7 @@ ${supabaseUrl ? `<link rel="preconnect" href="${escapeHtml(supabaseUrl)}" crosso
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.113.0/dist/umd/supabase.js" defer></script>
 <script src="${assetUrl('facts-kit.js')}" defer></script>
+<script src="${assetUrl('publish-kit.js')}" defer></script>
 <script src="${assetUrl('upload.js')}" defer></script>
 <script>
   // Keeps the page's files on the phone so it opens instantly from the

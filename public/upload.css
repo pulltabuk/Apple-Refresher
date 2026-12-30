@@ -261,7 +261,20 @@ body {
 }
 .up-home-title { font-size: 14px; font-weight: 700; line-height: 1.2; }
 .up-home-desc { font-size: 13.5px; line-height: 1.35; }
-/* The two used most, across the top. */
+/* What is waiting to go live: navy with a sunshine button when there is
+   something, one quiet row when there isn't. */
+.up-publish { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; padding: 12px 14px; border: 1px solid #c5dcea; border-radius: 14px; background: #e9f3fa; }
+.up-publish-text { min-width: 0; }
+.up-publish-title { margin: 0; font-size: 15px; font-weight: 800; color: var(--navy); }
+.up-publish-line { margin: 2px 0 0; font-size: 13.5px; line-height: 1.4; color: #3b5368; overflow-wrap: anywhere; }
+.up-publish-line:empty { display: none; }
+.up-publish-btn { flex: none; min-height: 44px; padding: 8px 14px; border: 1px solid #a9c8dc; border-radius: 12px; background: #fff; color: #16446d; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.up-publish-btn:disabled { opacity: 0.75; cursor: default; }
+.up-publish.is-waiting { flex-direction: column; align-items: stretch; padding: 16px; border-color: var(--navy); background: linear-gradient(90deg, #0f2c48, #1c6399); }
+.up-publish.is-waiting .up-publish-title { font-size: 18px; color: #fff; }
+.up-publish.is-waiting .up-publish-line { font-size: 14.5px; color: #dcebf6; }
+.up-publish.is-waiting .up-publish-btn { min-height: 54px; border-color: #ffd166; background: var(--sunshine); color: var(--navy); font-size: 17px; }
+/* The two used most. */
 .up-home-x {
   display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px; text-align: left;
   border: 0; border-radius: 14px; background: var(--sunshine); color: var(--navy); font: inherit; cursor: pointer;
@@ -271,7 +284,7 @@ body {
 .up-home-x .up-home-icon { background: var(--navy); color: #fff; }
 .up-home-x .up-home-title { font-size: 18px; font-weight: 800; }
 .up-home-x-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.up-home-site { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 22px 0 10px; }
+.up-home-site { display: grid; margin: 22px 0 10px; }
 .up-home-site .gallery-action { padding: 0 8px; }
 .up-home-btn {
   flex: none; border: none; background: none; padding: 10px 6px 10px 0;

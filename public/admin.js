@@ -362,108 +362,34 @@
     return false;
   }
 
-  // --- Publish: asks Netlify to rebuild, so admin changes go live.
-  // Pages are generated from Supabase at build time, so saving here
-  // alone does not update the public site. The bar at the top says what
-  // is waiting: every product and album saved since the live site was
-  // built (live.json, written by build.js), and anything noted here that
-  // leaves no date on a record (a deletion, a pin, a featured tile).
+  // --- Publish: the bar at the top says what is waiting to go live, and
+  // its button publishes it (public/publish-kit.js, shared with the phone
+  // app).
 
   const publishBtn = document.getElementById('publish-btn');
-  const PUBLISH_LIMIT = 8 * 60 * 1000;
-  const stored = (key) => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; } };
-  const store = (key, value) => { try { if (value) localStorage.setItem(key, JSON.stringify(value)); else localStorage.removeItem(key); } catch (e) { /* private window: this page only */ } };
-  let waitingNotes = stored('admin-waiting') || [];
-  // When the publish now under way was asked for (ms), or 0.
-  let publishAsked = Number(stored('admin-publishing')) || 0;
-  let publishTimer = null;
-  let publishLook = 0;
-  let publishFailed = '';
-  let publishWaiting = null;
-  function noteWaiting(name) {
-    waitingNotes = waitingNotes.concat([{ name: String(name), at: Date.now() }]).slice(-50);
-    store('admin-waiting', waitingNotes);
-  }
-  function drawPublishBar(state, title, line) {
-    const bar = document.getElementById('publish-bar');
-    if (!bar) return;
-    bar.className = 'publish-bar is-' + state;
-    document.getElementById('publish-bar-title').textContent = title;
-    document.getElementById('publish-bar-line').textContent = line || '';
-    if (publishBtn.dataset.armed === '1') { clearTimeout(publishBtn.armTimer); publishBtn.dataset.armed = ''; }
-    publishBtn.disabled = state === 'busy';
-    publishBtn.textContent = state === 'busy' ? 'Publishing\u2026'
-      : state === 'waiting' ? 'Publish ' + publishWaiting + (publishWaiting === 1 ? ' change' : ' changes')
-        : state === 'done' ? 'Publish again' : 'Publish changes';
-  }
-  const clockText = (ms) => {
-    const d = new Date(ms);
-    const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-    const day = (n) => new Date(Date.now() - n * 86400000).toDateString();
-    return d.toDateString() === day(0) ? 'today at ' + time : d.toDateString() === day(1) ? 'yesterday at ' + time
-      : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) + ' at ' + time;
-  };
-  async function refreshPublishBar() {
-    if (!publishBtn) return;
-    const look = ++publishLook;
-    clearTimeout(publishTimer);
-    let live = 0;
-    let names = null;
-    try {
-      const res = await fetch('/live.json?t=' + Date.now(), { cache: 'no-store' });
-      live = res.ok ? Date.parse((await res.json()).at) || 0 : 0;
-      if (live) {
-        const products = await client.from('products').select('name,created_at,updated_at');
-        const albums = await client.from('gallery_photos').select('caption,created_at,updated_at');
-        // A family's icon and the About page keep their own dates.
-        const icons = await client.from('category_icons').select('category,icon_url,updated_at');
-        const about = await client.from('site_content').select('id,updated_at').eq('id', 'about');
-        if (products.error || albums.error) throw new Error('not read');
-        const since = (r) => Math.max(Date.parse(r.updated_at) || 0, Date.parse(r.created_at) || 0) > live;
-        waitingNotes = waitingNotes.filter((n) => n && n.at > live);
-        store('admin-waiting', waitingNotes.length ? waitingNotes : null);
-        names = products.data.filter(since).map((p) => p.name)
-          .concat(albums.data.filter(since).map((a) => a.caption || 'A photo album'),
-            (icons.data || []).filter((i) => i.icon_url && since(i)).map((i) => i.category + ' icon'),
-            (about.data || []).filter(since).map(() => 'About page'), waitingNotes.map((n) => n.name))
-          .filter((n, k, all) => all.indexOf(n) === k);
-      }
-    } catch (err) { names = null; }
-    if (look !== publishLook) return;
-    if (publishAsked) {
-      const finished = live >= publishAsked;
-      if (!finished && Date.now() - publishAsked < PUBLISH_LIMIT) {
-        drawPublishBar('busy', 'Publishing your changes', 'Usually a minute or two. You can carry on: this will say when they\u2019re live.');
-        publishTimer = setTimeout(refreshPublishBar, 8000);
-        return;
-      }
-      publishAsked = 0;
-      store('admin-publishing', null);
-      if (finished) adminToast('Your changes are live.', true);
-      else publishFailed = 'The site hasn\u2019t updated after eight minutes. Try again, or check Netlify.';
-    }
-    if (names && names.length) {
-      publishWaiting = names.length;
-      const more = names.length - 3;
-      const list = names.slice(0, 3).join(', ') + (more > 0 ? ' and ' + more + ' more' : '');
-      drawPublishBar('waiting', publishFailed || 'Ready to go live', publishFailed ? 'Waiting: ' + list + '.' : list + '. Save as many as you like, then publish once.');
-    } else if (names) {
-      drawPublishBar(publishFailed ? 'unknown' : 'done', publishFailed || 'Your site is up to date', 'Last published ' + clockText(live) + '.');
-    } else {
-      drawPublishBar('unknown', publishFailed || 'Publish your changes', 'Puts everything you\u2019ve saved on the site in a minute or two.');
-    }
-  }
+  const publishKit = window.PublishKit.create({
+    client,
+    draw: ({ state, title, line, button }) => {
+      const bar = document.getElementById('publish-bar');
+      if (!bar) return;
+      bar.className = 'publish-bar is-' + state;
+      document.getElementById('publish-bar-title').textContent = title;
+      document.getElementById('publish-bar-line').textContent = line;
+      if (publishBtn.dataset.armed === '1') { clearTimeout(publishBtn.armTimer); publishBtn.dataset.armed = ''; }
+      publishBtn.disabled = state === 'busy';
+      publishBtn.textContent = button;
+    },
+    onLive: () => adminToast('Your changes are live.', true),
+  });
   if (publishBtn) {
-    publishBtn.addEventListener('click', async () => {
+    publishBtn.addEventListener('click', () => {
       // With nothing known to be waiting, a second tap makes sure.
       if (!document.getElementById('publish-bar').classList.contains('is-waiting') && !confirmByTap(publishBtn, 'Tap again to publish')) return;
-      drawPublishBar('busy', 'Publishing your changes', 'Asking for the site to be updated\u2026');
-      const published = await rebuildSite();
-      if (!published.ok) { publishFailed = 'Couldn\u2019t publish: ' + published.error; refreshPublishBar(); }
+      publishKit.press();
     });
     // Back from another tab or the phone: something else may be waiting.
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && document.getElementById('dashboard').style.display !== 'none') refreshPublishBar();
+      if (!document.hidden && document.getElementById('dashboard').style.display !== 'none') publishKit.refresh();
     });
   }
 
@@ -4400,31 +4326,12 @@
     });
   }, true);
 
-  async function rebuildSite() {
-    const asked = Date.now();
-    try {
-      const { data } = await client.auth.getSession();
-      const token = data && data.session ? data.session.access_token : null;
-      if (!token) return { ok: false, error: 'signed out' };
-      const res = await fetch('/.netlify/functions/publish', { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) return { ok: false, error: body.error || 'status ' + res.status };
-      publishAsked = asked;
-      publishFailed = '';
-      store('admin-publishing', asked);
-      refreshPublishBar();
-      return { ok: true };
-    } catch (err) {
-      return { ok: false, error: err.message };
-    }
-  }
+  const rebuildSite = () => publishKit.publish();
 
   // After a save that doesn't rebuild the site by itself: when it shows.
   // name: what changed, when its record doesn't carry the date itself.
   function savedForLater(what, name) {
-    if (name) noteWaiting(name);
-    publishFailed = '';
-    refreshPublishBar();
+    publishKit.saved(name);
     adminToast(what + ' It goes live when you press Publish at the top, or overnight.', true);
   }
 
@@ -4522,7 +4429,7 @@
   productForm.addEventListener('click', (e) => { if (e.target.closest('button')) productFormDirty = true; });
 
   async function showDashboard() {
-    refreshPublishBar();
+    publishKit.refresh();
     // A chat's product link opened in a new tab: give the product to an
     // admin tab that is already open, and let this one go.
     if (importInAddress() && !importStaysHere() && await handImportToOpenTab(importInAddress())) return;
