@@ -5196,6 +5196,7 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
         <div class="x-ask-status" id="x-ask-status" hidden>
           <span class="x-ask-status-text" id="x-ask-status-text" aria-live="polite"></span>
           <a class="x-ask-watch" id="x-ask-watch" href="#" target="_blank" rel="noopener" hidden>Watch Claude work</a>
+          <button type="button" class="x-link-btn x-ask-new" id="x-ask-new" hidden>Start a new idea</button>
         </div>
         <div id="x-ideas" class="fact-suggestions"></div>
         <div class="x-ask-results" id="x-ask-results"></div>

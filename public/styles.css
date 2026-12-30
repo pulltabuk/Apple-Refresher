@@ -7067,6 +7067,7 @@ em, i, cite, address, dfn, var { font-style: normal; }
 .x-ask-status.is-working { font-weight: 600; }
 .x-ask-status.is-done { background: #edf7ee; border-color: #b9dcbd; color: #1d4d24; }
 .x-ask-status.is-error { background: #fdf1ee; border-color: #efc4b9; color: #8a2a12; }
+.x-ask-new { margin-left: 8px; }
 .x-ask-watch { margin-left: 8px; font-weight: 700; color: #16446d; white-space: nowrap; }
 .x-ask-results { margin: 0 0 4px; }
 .x-ask-results:empty { display: none; }
