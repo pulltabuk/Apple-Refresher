@@ -16,7 +16,9 @@
 //      { action: "check" }                 is Claude connected?
 //      { action: "connect", token: "..." } save the task's API token
 //      { action: "disconnect" }            forget it
-//      { action: "ask", topic, count }     start a run
+//      { action: "ask", topic, count, photos }   start a run
+//        (photos: up to four of the owner's own, already saved in
+//        x-photos/ by the admin; the run looks at them before writing)
 //    The token is kept encrypted in x_secrets, which no login can read,
 //    under a key only these functions have. It never goes back to the
 //    browser, and it can do one thing: start that one task.
@@ -24,9 +26,11 @@
 // 2. The run, which has no login. It sends the request's id and its
 //    one-time code (x-ask-code header). The code works for an hour, for
 //    that request only, and can only add drafts for review:
-//      { request, start: true }            -> the idea, and recent posts
+//      { request, start: true }            -> the idea, its photos (each a
+//          small JPG to look at), and recent posts
 //      { request, progress: "..." }        a line shown to the owner
-//      { request, post: { kind, text, sources, confidence, card } } -> { id }
+//      { request, post: { kind, text, sources, confidence, card, photos } } -> { id }
+//          (photos: the numbers of the owner's photos that go with it)
 //      { request, picture: { draft, image, art } }   a PNG, base64, and
 //          the SVG it was made from, so the owner can change its words
 //      { request, done: true, note } or { request, failed: "why" }
@@ -49,6 +53,7 @@ const MAX_ASKS_PER_DAY = 15;
 const MAX_OPEN = 3;
 const OPEN_FOR_MS = 60 * 60000;
 const MAX_POSTS = 5;
+const MAX_PHOTOS = 4;
 const MAX_PICTURE_BYTES = 3 * 1024 * 1024;
 const STYLES = ['auto', 'sunset', 'night', 'ember', 'dawn', 'dusk', 'paper'];
 
@@ -91,6 +96,16 @@ async function connection() {
   return { token: saved.token, routine: envRoutine || saved.routine || DEFAULT_ROUTINE };
 }
 
+// --- The owner's own photos, sent with an idea. Only pictures the admin
+// itself saved (x-photos/ in the site's storage) are taken: never an
+// address from anywhere else.
+const PHOTO_FOLDER = SUPABASE_URL + '/storage/v1/object/public/' + BUCKET + '/x-photos/';
+const isPhoto = (u) => typeof u === 'string' && u.indexOf(PHOTO_FOLDER) === 0 && /^[0-9]{10,16}-[a-z0-9]{1,12}\.(?:jpg|png|webp|gif)$/.test(u.slice(PHOTO_FOLDER.length));
+const photosOf = (list) => (Array.isArray(list) ? list : []).filter((u, i, all) => isPhoto(u) && all.indexOf(u) === i).slice(0, MAX_PHOTOS);
+// What the run is given to look at: a smaller JPG from the site's own
+// address, whatever kind of file the owner added.
+const photoToSee = (u) => ORIGIN + '/.netlify/images?url=' + encodeURIComponent(u) + '&w=1400&fm=jpg&q=80';
+
 // --- The owner's side.
 
 const londonDay = () => new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' });
@@ -105,7 +120,10 @@ function fireError(status, body) {
 }
 
 async function ask(body) {
-  const topic = oneLine(body.topic, 300);
+  const photos = photosOf(body.photos);
+  if (Array.isArray(body.photos) && photos.length !== body.photos.length) return reply(400, { ok: false, error: 'One of the photos didn\u2019t save properly. Remove it, add it again and press Write it.' });
+  // (Photos can be the whole idea: Claude writes about what they show.)
+  const topic = oneLine(body.topic, 300) || (photos.length ? 'What these photos show' : '');
   if (topic.length < 3) return reply(400, { ok: false, error: 'Type an idea first, e.g. \u201cthe first iPod\u201d.' });
   const wanted = Math.min(MAX_POSTS, Math.max(1, Math.round(Number(body.count)) || 3));
   const conn = await connection();
@@ -118,7 +136,7 @@ async function ask(body) {
   if (open.length >= MAX_OPEN) return reply(429, { ok: false, error: 'Claude is still working on ' + open.length + ' ideas. Wait for one to finish.' });
 
   const code = crypto.randomBytes(24).toString('base64url');
-  const made = await rest('x_requests', { method: 'POST', headers: returning, body: { topic, wanted, code_sha256: sha256(code), status: 'asked', note: 'Starting Claude\u2026' } });
+  const made = await rest('x_requests', { method: 'POST', headers: returning, body: { topic, wanted, photos, code_sha256: sha256(code), status: 'asked', note: 'Starting Claude\u2026' } });
   const id = made[0].id;
   const fail = async (why) => {
     await rest('x_requests?id=eq.' + id, { method: 'PATCH', body: { status: 'failed', note: why, finished_at: new Date().toISOString() } }).catch(() => {});
@@ -133,6 +151,7 @@ async function ask(body) {
     'code: ' + code,
     'posts: ' + wanted,
     'today: ' + londonDay() + ' (UK)',
+    'photos: ' + photos.length,
     'topic: ' + topic,
   ].join('\n');
   let res;
@@ -273,12 +292,20 @@ async function savePost(request, post) {
     confidence: oneLine(post.confidence, 160),
     topic: request.topic,
   };
+  // The owner's photos that go with this post: the ones the run picked,
+  // or all of them when it didn't say. They are its picture, on the card,
+  // so nothing is being drawn for it.
+  const theirs = photosOf(request.photos);
+  const photos = Array.isArray(post.photos)
+    ? post.photos.map((n) => theirs[Math.round(Number(n)) - 1]).filter((u, i, all) => u && all.indexOf(u) === i)
+    : theirs;
+  if (photos.length) card.photos = photos;
   if (post.image) {
     const pic = await savePicture(post.image);
     if (pic.error) return reply(400, { ok: false, error: pic.error });
     card.image = pic.url;
     card.image_alt = oneLine(post.image_alt, 200);
-  } else if (post.picture_coming !== false) {
+  } else if (post.picture_coming !== false && !photos.length) {
     card.image_pending = true;
   }
   const made = await rest('x_drafts', {
@@ -286,8 +313,8 @@ async function savePost(request, post) {
     headers: returning,
     body: { kind, origin: 'claude', text, link: product && product.slug ? ORIGIN + '/products/' + product.slug + '/' : null, sources, card, status: 'new', request_id: request.id },
   });
-  await rest('x_requests?id=eq.' + request.id, { method: 'PATCH', body: { status: 'working', note: (mine.length + 1) + ' of ' + request.wanted + ' written' + (card.image ? '' : '; designing the pictures\u2026') } }).catch(() => {});
-  return reply(200, { ok: true, id: made[0].id, length });
+  await rest('x_requests?id=eq.' + request.id, { method: 'PATCH', body: { status: 'working', note: (mine.length + 1) + ' of ' + request.wanted + ' written' + (card.image_pending ? '; designing the pictures\u2026' : '') } }).catch(() => {});
+  return reply(200, { ok: true, id: made[0].id, length, photos: photos.length });
 }
 
 async function addPicture(request, picture) {
@@ -337,10 +364,10 @@ async function runSide(event, body, code) {
   if (request.status === 'done' || request.status === 'failed') return reply(409, { ok: false, error: 'This request is closed.' });
 
   if (body.start) {
-    await rest('x_requests?id=eq.' + request.id, { method: 'PATCH', body: { status: 'working', note: 'Researching\u2026' } });
+    await rest('x_requests?id=eq.' + request.id, { method: 'PATCH', body: { status: 'working', note: photosOf(request.photos).length ? 'Looking at your photos\u2026' : 'Researching\u2026' } });
     const since = new Date(Date.now() - 120 * 86400000).toISOString();
     const recent = await rest('x_drafts?select=text&kind=neq.Reply&status=in.(new,queued,scheduled,posted)&created_at=gte.' + encodeURIComponent(since) + '&order=created_at.desc&limit=60').catch(() => []);
-    return reply(200, { ok: true, topic: request.topic, posts: request.wanted, recent_posts: (recent || []).map((r) => r.text) });
+    return reply(200, { ok: true, topic: request.topic, posts: request.wanted, photos: photosOf(request.photos).map((u, i) => ({ number: i + 1, url: photoToSee(u) })), recent_posts: (recent || []).map((r) => r.text) });
   }
   if (body.post) return savePost(request, body.post);
   if (body.picture) return addPicture(request, body.picture);

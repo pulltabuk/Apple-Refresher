@@ -705,8 +705,15 @@
       return true;
     };
     document.addEventListener('paste', (e) => {
-      if ($x('x-pic-stage').offsetParent === null) return;
       const file = imageIn(e.clipboardData && e.clipboardData.items);
+      // Pasted while typing an idea, or before there is a post to put it
+      // on: it goes with the idea.
+      if (file && !$x('x-ask-photos').hidden && $x('x-ask-photos').offsetParent !== null && (e.target === $x('x-topic') || $x('x-pic-stage').offsetParent === null)) {
+        e.preventDefault();
+        addAskPhotos([file]);
+        return;
+      }
+      if ($x('x-pic-stage').offsetParent === null) return;
       if (file && takePicture([file])) e.preventDefault();
     });
     $x('x-pic-stage').addEventListener('dragover', (e) => e.preventDefault());
@@ -1867,6 +1874,7 @@
     function paintBegin() {
       const link = looksLikeLink($x('x-topic').value);
       $x('x-ask-count').hidden = link;
+      $x('x-ask-photos').hidden = link;
       $x('x-ask-btn').textContent = articleWorking ? 'Reading\u2026' : link ? 'Share it' : askWorking ? 'Writing\u2026' : 'Write it';
       $x('x-ask-btn').disabled = articleWorking || (askWorking && !link);
     }
@@ -2172,7 +2180,9 @@
         client.from('x_requests').select('*').eq('id', id).maybeSingle(),
         client.from('x_drafts').select('*').eq('request_id', id).order('created_at', { ascending: true }),
       ]);
-      if (id !== askId) return;
+      // A post with the owner's own photos opens with them on its card.
+      await draftPhotosReady((drafts.data || []).filter((d) => !askItems[d.id]));
+      if (id !== askId || askOver) return;
       let fresh = false;
       (drafts.data || []).forEach((d) => {
         const card = d.card || {};
@@ -2230,18 +2240,71 @@
       askPoll = setInterval(() => { askCheck().catch(() => {}); }, 5000);
       askCheck().catch(() => {});
     }
+    // --- The owner's photos, added with the idea: Claude looks at them
+    // before it writes, and the posts come back with them on the card.
+    let askPhotos = [];
+    let askPhotosBusy = false;
+    function paintAskPhotos() {
+      const n = askPhotos.length;
+      photoThumbs($x('x-ask-photos-list'), askPhotos, (p) => {
+        forgetPhoto(p);
+        askPhotos = askPhotos.filter((x) => x !== p);
+        $x('x-ask-photos-error').textContent = '';
+        paintAskPhotos();
+      });
+      $x('x-ask-photos-btn').textContent = askPhotosBusy ? 'Adding\u2026' : morePhotosText(n, 'Add photos');
+      $x('x-ask-photos-btn').disabled = askPhotosBusy || n >= MAX_X_PHOTOS;
+    }
+    async function addAskPhotos(files) {
+      const picked = Array.from(files || []);
+      if (!picked.length || askPhotosBusy) return;
+      askPhotosBusy = true;
+      paintAskPhotos();
+      const list = askPhotos;
+      const problem = await takePhotos(list, picked);
+      askPhotosBusy = false;
+      $x('x-ask-photos-error').textContent = problem;
+      paintAskPhotos();
+    }
+    function dropAskPhotos() {
+      askPhotos.forEach(forgetPhoto);
+      askPhotos = [];
+      $x('x-ask-photos-error').textContent = '';
+      paintAskPhotos();
+    }
+    $x('x-ask-photos-btn').addEventListener('click', () => $x('x-ask-photos-input').click());
+    $x('x-ask-photos-input').addEventListener('change', (e) => {
+      const files = Array.from(e.target.files || []);
+      // Emptied, so picking the same photo again still counts as a change.
+      e.target.value = '';
+      addAskPhotos(files);
+    });
+    $x('x-step-start').addEventListener('dragover', (e) => e.preventDefault());
+    $x('x-step-start').addEventListener('drop', (e) => {
+      const pics = Array.from((e.dataTransfer && e.dataTransfer.files) || []).filter((f) => /^image\//.test(f.type || ''));
+      if (!pics.length) return;
+      e.preventDefault();
+      if (!$x('x-ask-photos').hidden) addAskPhotos(pics);
+    });
+
     async function askStart() {
       const topic = $x('x-topic').value.trim();
       if (looksLikeLink(topic)) { shareLink(topic); return; }
-      if (!topic) { askStatus('Type an idea first, e.g. \u201cChristmas\u201d or \u201cthe first iPod\u201d.', 'error'); $x('x-topic').focus(); return; }
+      if (askPhotosBusy) { askStatus('Your photos are still being added: press Write it again in a moment.', 'error'); return; }
+      if (!topic && !askPhotos.length) { askStatus('Type an idea first, e.g. \u201cChristmas\u201d or \u201cthe first iPod\u201d.', 'error'); $x('x-topic').focus(); return; }
       askBusy(true);
       askStarted = Date.now();
       askOver = false;
+      let photos = [];
+      if (askPhotos.length) {
+        askStatus(askPhotos.length === 1 ? 'Sending your photo\u2026' : 'Sending your ' + askPhotos.length + ' photos\u2026', 'working');
+        try { photos = await photoUrls(askPhotos); } catch (err) { askBusy(false); askStatus('Not started: ' + err.message + '. Press Write it to try again.', 'error'); return; }
+      }
       askStatus('Starting Claude\u2026', 'working');
-      const body = await askCall({ action: 'ask', topic, count: Number($x('x-ask-count').value) || 3 });
+      const body = await askCall({ action: 'ask', topic, count: Number($x('x-ask-count').value) || 3, photos });
       if (body.setup) {
         askBusy(false);
-        askWaitingTopic = topic;
+        askWaitingTopic = topic || 'photos';
         askStatus('', '');
         askConnectShow(true);
         $x('x-ask-connected').hidden = true;
@@ -2265,7 +2328,7 @@
       askConnectShow(false);
       $x('x-ask-connected').hidden = false;
       // The idea typed before connecting is written now.
-      if (askWaitingTopic && $x('x-topic').value.trim()) { askWaitingTopic = ''; askStart(); }
+      if (askWaitingTopic && ($x('x-topic').value.trim() || askPhotos.length)) { askWaitingTopic = ''; askStart(); }
     });
     $x('x-ask-token').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') { e.preventDefault(); $x('x-ask-connect-btn').click(); }
@@ -2367,6 +2430,7 @@
         $x('x-topic').value = '';
         $x('x-ideas').innerHTML = '';
         $x('x-article-note').textContent = '';
+        dropAskPhotos();
         paintBegin();
       }
       $x('x-after').hidden = true;
@@ -3601,6 +3665,27 @@
     // drawn again: { photos, show: 'card' (on the card), 'alone' (in its
     // place) or '' (kept, but the draft's own picture goes out) }.
     const draftPhotos = {};
+    // Photos the owner sent with the idea (card.photos, their addresses in
+    // storage), fetched once each so they can be drawn on the card.
+    const savedPhotos = {}; // address -> { photo } once here, or { failed }
+    const photosSent = (d) => (d.card && Array.isArray(d.card.photos) ? d.card.photos : []).filter((u) => typeof u === 'string' && u.indexOf(String(window.SUPABASE_URL || '').replace(/\/+$/, '') + '/storage/v1/object/public/product-images/x-photos/') === 0).slice(0, MAX_X_PHOTOS);
+    function savedPhoto(url) {
+      if (savedPhotos[url]) return savedPhotos[url].wait;
+      const kept = savedPhotos[url] = {};
+      kept.wait = (async () => {
+        const mine = askPhotos.find((p) => p.url === url);
+        if (mine) { kept.photo = copyPhoto(mine); return; }
+        const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
+        if (!res.ok) throw new Error('answered ' + res.status);
+        const blob = await res.blob();
+        const type = /^image\//.test(blob.type) ? blob.type : 'image/jpeg';
+        kept.photo = await makePhoto(new File([blob], url.split('/').pop(), { type }));
+        kept.photo.url = url;
+      })().catch((err) => { delete savedPhotos[url]; console.error('A photo sent with an idea couldn\u2019t be fetched:', err); });
+      return kept.wait;
+    }
+    // Every photo of these drafts, here (or given up on).
+    const draftPhotosReady = (drafts) => Promise.all(drafts.flatMap(photosSent).map(savedPhoto));
     function draftItem(d) {
       const card = d.card || {};
       // The kind of post names the card's heading (and so its style)
@@ -3657,6 +3742,20 @@
       pic.appendChild(picToggle);
       // The owner's own photos: on the card, or by themselves.
       const own = draftPhotos[d.id] || (draftPhotos[d.id] = { photos: [], show: '' });
+      // The ones sent with the idea are on it from the start, on the card.
+      const sentPhotos = own.taken ? [] : photosSent(d);
+      const takeSent = () => {
+        if (own.taken || own.photos.length) return false;
+        const here = sentPhotos.map((u) => savedPhotos[u] && savedPhotos[u].photo).filter(Boolean);
+        if (!here.length) return false;
+        own.taken = true;
+        own.photos = here.map((p) => copyPhoto(p));
+        own.show = 'card';
+        return true;
+      };
+      if (sentPhotos.length && !(sentPhotos.every((u) => savedPhotos[u] && savedPhotos[u].photo) && takeSent())) {
+        draftPhotosReady([d]).then(() => { if (takeSent()) showPicture(); });
+      }
       const grid = document.createElement('div');
       grid.className = 'x-photo-preview x-draft-grid';
       pic.insertBefore(grid, img);

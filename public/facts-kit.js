@@ -2113,10 +2113,10 @@
     const big = cardHeadline(fields.headline);
     const line = String(fields.line || '').trim();
     const source = String(fields.source || '').trim();
-    // "608 pages": the number as large as it goes, what it counts under
-    // it. (A date, "28 October 2024", stays together.)
-    const parts = /^([$\u00a3\u20ac]?\d[\d,.]*(?:%|x|th|st|nd|rd)?)\s+(.+)$/i.exec(big);
-    const split = parts && !/^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i.test(parts[2]) ? parts : null;
+    // A figure and what it counts ("7 years ago", "608 pages") are one
+    // headline, in one size: on one line where that reads large enough,
+    // else on two, never a huge number with small words under it.
+    const figure = /^[$\u00a3\u20ac]?\d/.test(big);
     const words = (c, from) => {
       let y = from;
       let cut = false;
@@ -2134,15 +2134,14 @@
       };
       if (title) { c.fillStyle = style.text; put(title, '800', 40, 28, 2, end); y += 6; }
       if (big) {
-        c.fillStyle = split ? style.text : style.accent;
+        c.fillStyle = style.accent;
         const limit = Math.max(y + 90, end - lineRoom);
-        if (split) {
-          const unitLines = split[2].length > 16 ? 2 : 1;
-          put(split[1], '800', 168, 64, 1, Math.max(y + 84, limit - 66 * unitLines));
-          y -= 14;
-          c.fillStyle = style.accent;
-          put(split[2], '800', 68, 32, unitLines, limit, 0, 1.08);
-        } else put(big, '800', /\s/.test(big) ? 66 : 130, 36, 4, limit, 0, 1.08);
+        if (figure && /\s/.test(big)) {
+          c.font = '800 84px ' + FONT;
+          const oneLine = c.measureText(big).width <= tw;
+          put(big, '800', oneLine ? 132 : 108, 40, 2, limit, oneLine ? 84 : 0, 1.04);
+        }
+        else put(big, '800', /\s/.test(big) ? 66 : 130, 36, 4, limit, 0, 1.08);
       }
       if (line) {
         c.fillStyle = style.text;
@@ -3228,10 +3227,11 @@
     // A card for another site's article forwards there, so the article is
     // part of its address too.
     const away = outsideLink ? '\nlink:' + outsideLink : '';
-    // "card6": the blue suite, icons without a box, the plain sun as the logo. Each style has an address of its own, so X
+    // "card7": the blue suite, icons without a box, the plain sun as the
+    // logo, a figure and its words together beside photos. Each style has an address of its own, so X
     // shows the new look and never a card kept from the old one.
     const style = cardStyle(label, fields).id;
-    return factKey('card6:' + style + '\n' + String(label || '') + '\n' + String(text || '').trim() + own + away);
+    return factKey('card7:' + style + '\n' + String(label || '') + '\n' + String(text || '').trim() + own + away);
   }
 
   // outsideLink: an article on another site the card should open. It is
