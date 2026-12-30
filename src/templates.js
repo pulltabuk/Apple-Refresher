@@ -5673,7 +5673,7 @@ ${supabaseUrl ? `<link rel="preconnect" href="${escapeHtml(supabaseUrl)}" crosso
       <p class="up-hint" id="up-pf-notes-note"></p>
     </div>
     <div class="up-card">
-      <button type="button" id="up-pf-save" class="gallery-action gallery-action--primary gallery-action--block">Save and publish</button>
+      <button type="button" id="up-pf-save" class="gallery-action gallery-action--primary gallery-action--block">Save</button>
       <p class="up-status" id="up-pf-status" aria-live="polite"></p>
     </div>
   </section>
@@ -5851,7 +5851,6 @@ ${supabaseUrl ? `<link rel="preconnect" href="${escapeHtml(supabaseUrl)}" crosso
       </div>
 
       <div class="up-card">
-        <label class="up-check"><input type="checkbox" id="up-publish" checked> Publish to the site straight away</label>
         <button type="submit" class="gallery-action gallery-action--primary gallery-action--block" id="up-submit">Upload</button>
         <p id="up-status" class="up-status" aria-live="polite"></p>
       </div>
