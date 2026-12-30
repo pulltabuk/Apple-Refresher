@@ -1392,8 +1392,8 @@
   // The site's day is UTC (the daily build), so "today" here is too.
   const utcToday = () => new Date().toISOString().slice(0, 10);
   const factLink = (text) => {
-    const named = window.FactsKit.productNamed(text, factProducts);
-    return window.location.origin + (named ? '/products/' + named.slug + '/' : '/facts/');
+    const page = window.FactsKit.pageNamed(text, factProducts);
+    return window.location.origin + (page ? page.path : '/facts/');
   };
 
   // Part 1: the same pool and daily pick the build uses

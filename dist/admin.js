@@ -9991,8 +9991,8 @@
   document.getElementById('own-fact-x-btn').addEventListener('click', () => {
     const text = document.getElementById('own-fact').value.trim();
     if (!text) { document.getElementById('own-fact-note').textContent = 'Type or paste a fact first.'; return; }
-    const named = window.FactsKit.productNamed(text, cachedProducts);
-    window.AdminX.use({ text, link: window.location.origin + (named ? '/products/' + named.slug + '/' : '/facts/'), kind: 'Did you know?' });
+    const page = window.FactsKit.pageNamed(text, cachedProducts);
+    window.AdminX.use({ text, link: window.location.origin + (page ? page.path : '/facts/'), kind: 'Did you know?' });
   });
 
   // --- The homepage rotation: the same pool and daily pick the build

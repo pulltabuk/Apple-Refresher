@@ -3081,6 +3081,82 @@
     return best;
   }
 
+  // The page of this site a post is about, for the link under it:
+  // { path, product } or { path, family }, or null. It is what the words
+  // name first. An exact model gets its own page, also when it is named
+  // another way ("the original Apple TV", "the 4th-generation iPod
+  // nano"); a line named on its own ("older iPhones") gets the page of
+  // the whole line, never that of the one model that shares its name.
+  // title: the card's title, which says the subject outright.
+  const familySlug = (name) => String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
+  function pageNamed(text, products, title) {
+    const inText = pageIn(text, products);
+    const inTitle = title ? pageIn(title, products) : null;
+    if (!inTitle || inTitle.product) return inTitle || inText;
+    return inText && inText.product && inText.product.category === inTitle.family ? inText : inTitle;
+  }
+  function pageIn(text, products) {
+    const list = (products || []).filter((p) => p && p.slug && p.name);
+    const squash = (str) => String(str || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+    // The words run together, and where each one starts and ends in that.
+    const words = String(text || '').toLowerCase().replace(/[\u2019']s\b/g, ' ').split(/[^a-z0-9]+/).filter(Boolean);
+    const starts = {};
+    const ends = {};
+    let hay = '';
+    words.forEach((w, i) => { starts[hay.length] = i; hay += w; ends[hay.length] = i; });
+    const find = (name) => {
+      const n = squash(name);
+      if (n.length <= 2) return null;
+      for (let at = hay.indexOf(n); at !== -1; at = hay.indexOf(n, at + 1)) {
+        if (!(at in starts)) continue;
+        // (A plural counts: "older iPhones".)
+        const end = at + n.length in ends ? at + n.length : hay[at + n.length] === 's' && at + n.length + 1 in ends ? at + n.length + 1 : -1;
+        if (end !== -1) return { at, size: n.length, before: words.slice(0, starts[at]), after: words.slice(ends[end] + 1) };
+      }
+      return null;
+    };
+    const lines = {};
+    list.forEach((p) => { if (p.category && !/\/|^(?:other|accessories|displays)$/i.test(String(p.category).trim())) (lines[p.category] = lines[p.category] || []).push(p); });
+    let best = null;
+    const offer = (hit, what) => {
+      if (hit && (!best || hit.at < best.at || (hit.at === best.at && hit.size > best.size))) best = Object.assign({}, hit, what);
+    };
+    list.forEach((p) => {
+      // A model with its line's own name (the first iPhone is "iPhone").
+      const shared = lines[p.category] && lines[p.category].length > 1 && squash(p.name) === squash(p.category);
+      if (!shared) offer(find(p.name), { product: p });
+    });
+    Object.keys(lines).forEach((family) => offer(find(family), { family }));
+    if (!best) return null;
+    if (best.family) best.product = modelMeant(best, lines[best.family]);
+    if (best.product) return { path: '/products/' + best.product.slug + '/', product: best.product };
+    return { path: '/categories/' + familySlug(best.family) + '/', family: best.family };
+  }
+  // The model of a line that the words just before its name pick out.
+  function modelMeant(hit, models) {
+    const released = (p) => String((p.refresh_history || []).slice().sort()[0] || '9999');
+    const oldest = () => models.slice().sort((a, b) => (released(a) < released(b) ? -1 : 1))[0];
+    const near = hit.before.slice(-3);
+    const last = near[near.length - 1] || '';
+    if (last === 'original') return oldest();
+    // "The first Apple TV went on sale", not "the first iPod with video".
+    if (last === 'first' && !/^(?:to|with|that|of|in|without|whose|made|model|ever)$/.test(hit.after[0] || '') && !/^(?:was|is|as|be)$/.test(near[near.length - 3] || '')) return oldest();
+    if (/^(?:generation|gen)$/.test(last)) {
+      const nth = near[near.length - 2] || '';
+      const n = ORDINALS.indexOf(nth) !== -1 ? ORDINALS.indexOf(nth) + 1 : Number((nth.match(/^(\d+)(?:st|nd|rd|th)$/) || [])[1] || 0);
+      if (!n) return null;
+      const named = models.filter((p) => new RegExp('\\b' + n + '(?:st|nd|rd|th) gen', 'i').test(p.name));
+      // The plainest name of several ("Apple TV", not "Apple TV 4K").
+      return named.sort((a, b) => a.name.length - b.name.length)[0] || (n === 1 ? oldest() : null);
+    }
+    if (/^(?:19|20)\d\d$/.test(last)) {
+      const then = models.filter((p) => released(p).slice(0, 4) === last);
+      return then.length === 1 ? then[0] : null;
+    }
+    return null;
+  }
+
   // #Apple plus the product's family, e.g. "#Apple #iPhone" for the
   // iPhone 14 Pro: the broad tags people follow and search, never one
   // made from a model's full name.
@@ -3220,6 +3296,9 @@
     if (!/^https?:\/\/(?:www\.)?applesunset\.com(?:\/|$)/i.test(url)) return 'Source: ' + url;
     const product = (products || []).find((p) => p && p.slug && url.indexOf('/products/' + p.slug + '/') !== -1);
     if (product) return 'The full timeline of the ' + appleName(product.name) + ': ' + url;
+    const line = (url.match(/\/categories\/([a-z0-9-]+)\//) || [])[1];
+    const family = line && (products || []).map((p) => p && p.category).find((c) => c && familySlug(c) === line);
+    if (family) return 'The full ' + appleName(family) + ' timeline: ' + url;
     if (/\/facts\//.test(url)) return 'More Apple facts and figures: ' + url;
     if (/\/events\//.test(url)) return 'The event in full: ' + url;
     if (/\/gallery\//.test(url)) return 'More photos: ' + url;
@@ -4951,6 +5030,7 @@
     xPostPrompt,
     hashtagsFor,
     productNamed,
+    pageNamed,
     xCardKey,
     cardGuess,
     xLengthNote,

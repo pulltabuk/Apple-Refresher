@@ -273,8 +273,6 @@ async function savePost(request, post) {
 
   const products = (await rest('products?select=*')).map((p) => Object.assign({}, p, { name: FactsKit.appleName(p.name), category: FactsKit.appleName(p.category) }));
   FactsKit.setCardProducts(products);
-  // A product of the site's that the post is about: its page is the
-  // post's link (sent as a reply under it).
   const product = FactsKit.productNamed(text, products);
   const kind = oneLine(post.kind, 24) || 'Did you know?';
   // The standard card, should the owner prefer it to the picture: worked
@@ -294,6 +292,9 @@ async function savePost(request, post) {
     confidence: oneLine(post.confidence, 160),
     topic: request.topic,
   };
+  // The page of the site the post is about is its link (sent as a reply
+  // under it).
+  const page = FactsKit.pageNamed(text, products, given.title);
   // The owner's photos that go with this post: the ones the run picked,
   // or all of them when it didn't say. They are its picture, on the card,
   // so nothing is being drawn for it.
@@ -313,7 +314,7 @@ async function savePost(request, post) {
   const made = await rest('x_drafts', {
     method: 'POST',
     headers: returning,
-    body: { kind, origin: 'claude', text, link: product && product.slug ? ORIGIN + '/products/' + product.slug + '/' : null, sources, card, status: 'new', request_id: request.id },
+    body: { kind, origin: 'claude', text, link: page ? ORIGIN + page.path : null, sources, card, status: 'new', request_id: request.id },
   });
   await rest('x_requests?id=eq.' + request.id, { method: 'PATCH', body: { status: 'working', note: (mine.length + 1) + ' of ' + request.wanted + ' written' + (card.image_pending ? '; designing the pictures\u2026' : '') } }).catch(() => {});
   return reply(200, { ok: true, id: made[0].id, length, photos: photos.length });

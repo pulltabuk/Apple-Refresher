@@ -316,8 +316,9 @@ exports.handler = async (event) => {
       if (room <= 0) { skipped.push({ text: d.text, why: 'the day\u2019s limit of ' + MAX_PER_DAY + ' is reached' }); return; }
       const twin = recent.concat(saved).find((r) => sameText(r.text, d.text) || (Date.parse(r.created_at || new Date().toISOString()) > fortnight && sameEvent(r.text, d.text)));
       if (twin) { skipped.push({ text: d.text, why: 'already drafted' }); return; }
-      // A product of the site's that the post is about: its page is the
-      // post's link, and its icon is on the card.
+      // The page of the site that the post is about is its link; the
+      // product it names has its icon on the card.
+      const page = FactsKit.pageNamed(d.text, products);
       const product = FactsKit.productNamed(d.text, products);
       const guess = FactsKit.cardGuess(d.text, { about: product ? product.name : '' });
       const card = { label: d.kind, title: guess.title, headline: guess.headline, line: guess.line, icon: 'auto', source: '', post_on: d.postOn };
@@ -330,7 +331,7 @@ exports.handler = async (event) => {
         const ago = Number(d.postOn.slice(0, 4)) - Number(year);
         if (!/\d/.test(card.headline) && ago > 0) card.headline = ago + (ago === 1 ? ' year ago' : ' years ago');
       }
-      saved.push({ kind: d.kind, origin: 'brief', text: d.text, link: product && product.slug ? ORIGIN + '/products/' + product.slug + '/' : null, sources: d.sources, card, status: 'new' });
+      saved.push({ kind: d.kind, origin: 'brief', text: d.text, link: page ? ORIGIN + page.path : null, sources: d.sources, card, status: 'new' });
       room -= 1;
     });
     // Stories to reply to. Each needs an account of the checked list
