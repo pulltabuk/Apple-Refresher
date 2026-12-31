@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { computeStatus, withLineHistory } = require('./src/status');
 const shareImages = require('./src/share-images');
-const { isOnSaleNow, appleName, earningsPage, nextEarnings, earningsQuarter, homePage, searchPage, onSalePage, azPage, discontinuedPage, comingSoonPage, nextExpectedPage, categoryPage, productPage, aboutPage, aboutCounts, contactPage, contactThanksPage, notFoundPage, adminPage, uploadPage, galleryPage, galleryPhotoPage, galleryPhotoImages, siteStats, photoLicencePage, factRelatedLink, eventsPage, eventDetailPage, factsPage, factsMonthPage, factsYearPage, factPage, setCustomCategoryIcons, launchDate, slugify, eventSlug, galleryPhotoSlug, rssFeedXml, changedOn, REWORDED, setServedPhotos, setLinkProducts, missingProductLinks, setEventTints, setVideoTitles } = require('./src/templates');
+const { isOnSaleNow, appleName, earningsPage, nextEarnings, earningsQuarter, homePage, searchPage, onSalePage, azPage, discontinuedPage, comingSoonPage, nextExpectedPage, categoryPage, productPage, aboutPage, aboutCounts, contactPage, contactThanksPage, notFoundPage, adminPage, uploadPage, galleryPage, galleryPhotoPage, galleryPhotoImages, siteStats, photoLicencePage, factRelatedLink, eventsPage, eventDetailPage, factsPage, factsMonthPage, factsYearPage, factPage, setCustomCategoryIcons, launchDate, slugify, eventSlug, galleryPhotoSlug, rssFeedXml, changedOn, REWORDED, setServedPhotos, setLinkProducts, missingProductLinks, setEventTints, setVideoTitles, setDefaultShareImage } = require('./src/templates');
 const videoTitles = require('./src/video-titles');
 const { eventColours } = require('./src/event-colours');
 const photoMirror = require('./src/photo-mirror');
@@ -549,6 +549,9 @@ async function main() {
 
   const pageContent = await loadPageContent();
   const opts = { siteUrl: SITE_URL, supabaseUrl: SUPABASE_URL, supabaseAnonKey: SUPABASE_ANON_KEY };
+  setDefaultShareImage((await shareImages.generatePages([
+    { name: 'site', title: 'Apple Sunset', headline: 'Every Apple product', sub: 'When it came out, and what\u2019s next' },
+  ], DIST)).site);
 
   // The homepage "Did you know?": one fact a day from every product's own
   // fact, the site-wide statistics and the published facts, chosen from the date so everyone
@@ -725,12 +728,16 @@ async function main() {
     if (startA !== startB) return startB > startA ? 1 : -1;
     return a.product.name.localeCompare(b.product.name);
   };
+  const familyItems = (category) => allItems.filter((i) => i.product.category === category);
+  const familyImages = await shareImages.generatePages(categoryNames.map((c) => shareImages.familyCard(c, slugify(c), familyItems(c))), DIST);
   for (const category of categoryNames) {
-    const items = allItems.filter((i) => i.product.category === category).sort(familyOrder);
+    const items = familyItems(category).sort(familyOrder);
+    const familyImage = familyImages[`family-${slugify(category)}`];
     write(`categories/${slugify(category)}/index.html`, categoryPage({
       category,
       items,
       pageContent: pageContent['category:' + slugify(category)] || null,
+      ogImage: familyImage ? SITE_URL + familyImage : null,
       ...opts,
     }), [REWORDED.family, lastChange(items)].filter(Boolean).sort().pop());
   }

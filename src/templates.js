@@ -1478,11 +1478,16 @@ function siteNavHtml(path) {
 // the cards (drawMark in facts-kit.js) and kept as public/logo.svg.
 const LOGO_MARK = '<svg class="site-logo-mark" viewBox="0 0 46 23" aria-hidden="true" focusable="false"><defs><linearGradient id="site-sun" x2="0" y2="1"><stop stop-color="#ffd166"/><stop offset="1" stop-color="#f29a3b"/></linearGradient></defs><path d="M8 15.5a15 15 0 0 1 30 0z" fill="url(#site-sun)"/><path d="M2 21h42" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>';
 
+// The picture X, WhatsApp and the like show for a page with none of its
+// own (build.js draws it); the logo until it is set.
+let defaultShareImage = '/logo.png';
+function setDefaultShareImage(path) { if (path) defaultShareImage = path; }
+
 function shell({ title, description, siteUrl, path, bodyHtml, supabaseUrl, supabaseAnonKey, noindex, scripts, ogImage, ogType, extraJsonLd }) {
   const bodyClass = path === '/admin/' ? ' class="is-admin"' : '';
   const scriptTags = (scripts || DEFAULT_SCRIPTS).join('\n');
   const fullUrl = `${siteUrl}${path}`;
-  const imageUrl = ogImage || `${siteUrl}/logo.png`;
+  const imageUrl = ogImage || siteUrl + defaultShareImage;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -3745,7 +3750,7 @@ function leagueTableHtml(items, category) {
 </table>`;
 }
 
-function categoryPage({ category, items, pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
+function categoryPage({ category, items, pageContent, ogImage, siteUrl, supabaseUrl, supabaseAnonKey }) {
   const slug = slugify(category);
   const currentCount = items.filter((i) => !i.product.discontinued).length;
   const discontinuedCount = items.length - currentCount;
@@ -3818,6 +3823,7 @@ ${pageIntroHtml(pageContent, siteUrl, 'footer')}`;
     description: seo.description,
     siteUrl,
     path: `/categories/${slug}/`,
+    ogImage,
     bodyHtml: body,
     supabaseUrl,
     supabaseAnonKey,
@@ -4391,7 +4397,8 @@ function productPage({ product, status, history, productsBySlug, statusBySlug, g
           name: product.name,
           description: seo.answerText || seo.description,
           url: pageUrl,
-          image: ogImage || `${siteUrl}/logo.png`,
+          // Search engines get the picture's plain, lasting address.
+          image: ogImage ? ogImage.split('?')[0] : `${siteUrl}/logo.png`,
           sameAs: product.apple_url && !product.apple_url_unavailable && /^https:\/\//.test(product.apple_url) ? product.apple_url : undefined,
         },
         ...(faq.length ? [{
@@ -5913,6 +5920,7 @@ ${supabaseUrl ? `<link rel="preconnect" href="${escapeHtml(supabaseUrl)}" crosso
 }
 
 module.exports = {
+  setDefaultShareImage,
   isOnSaleNow,
   aboutCounts,
   earningsPage,
