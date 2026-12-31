@@ -11,6 +11,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 const WIDTH = 1200;
 const HEIGHT = 630;
@@ -122,6 +123,39 @@ function cardSvg({ name, headline, sub }) {
 </svg>`;
 }
 
+// X and the like keep a picture by its address, and these are redrawn as
+// the day count moves on. The address therefore carries a mark of what is
+// drawn: a changed picture is a new address, and the old one still loads.
+function addressOf(name, svg) {
+  return `/share/${name}.png?v=${crypto.createHash('sha256').update(svg).digest('hex').slice(0, 8)}`;
+}
+
+// Pictures for pages about more than one product: { name (the file's),
+// title, headline, sub }. Returns { name: its address }; one that
+// can't be drawn is left out, and its page keeps the logo.
+async function generatePages(cards, distDir) {
+  let sharp;
+  try { sharp = require('sharp'); } catch (err) { return {}; }
+  const outDir = path.join(distDir, 'share');
+  fs.mkdirSync(outDir, { recursive: true });
+  const paths = {};
+  for (const card of cards) {
+    try {
+      const svg = cardSvg({ name: card.title, headline: card.headline, sub: card.sub });
+      await sharp(Buffer.from(svg)).png({ compressionLevel: 9 }).toFile(path.join(outDir, `${card.name}.png`));
+      paths[card.name] = addressOf(card.name, svg);
+    } catch (err) { /* the logo, then */ }
+  }
+  return paths;
+}
+
+// A family's picture: how many models it has had, and what its page tells.
+function familyCard(category, slug, items) {
+  const going = items.some((i) => !i.product.discontinued);
+  return { name: `family-${slug}`, title: category, headline: `${items.length} ${items.length === 1 ? 'model' : 'models'}`,
+    sub: going ? 'Every release date, and what\u2019s next' : 'Every release date, and when each ended' };
+}
+
 async function generate(items, distDir) {
   let sharp;
   try {
@@ -139,7 +173,7 @@ async function generate(items, distDir) {
     try {
       const svg = cardSvg(cardContent(product, item.status));
       await sharp(Buffer.from(svg)).png({ compressionLevel: 9 }).toFile(path.join(outDir, `${product.slug}.png`));
-      paths[product.slug] = `/share/${product.slug}.png`;
+      paths[product.slug] = addressOf(product.slug, svg);
     } catch (err) {
       failures += 1;
     }
@@ -148,4 +182,4 @@ async function generate(items, distDir) {
   return paths;
 }
 
-module.exports = { generate, cardSvg, cardContent };
+module.exports = { generate, generatePages, familyCard, cardSvg, cardContent };
