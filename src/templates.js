@@ -1436,7 +1436,7 @@ function siteNavHtml(path) {
   // Icons for the folded menu (phones and upright tablets), where every
   // entry is a tile; hidden on the wide menu.
   const linkIcons = {
-    '/categories/': '<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>',
+    '/next-expected/': '<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>',
     '/events/': '<path d="M3 10v4h3l7 4V6l-7 4H3z"/><path d="M17 9.500a4 4 0 0 1 0 5"/>',
     '/earnings/': '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
     '/facts/': '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.600.500 1 1.200 1 2.100h5c0-.900.400-1.600 1-2.100A6 6 0 0 0 12 3z"/>',
@@ -1450,7 +1450,7 @@ function siteNavHtml(path) {
     all: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.010M4 12h.010M4 18h.010"/>',
   };
   const inPanel = (href, kind, title, note) => `<a class="nav-panel-link nav-panel-link--${kind}" href="${href}"${here === href ? ' aria-current="page"' : ''}><span class="nav-panel-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">${panelIcons[kind]}</svg></span><span class="nav-panel-title">${title}</span><span class="nav-panel-note">${note}</span></a>`;
-  const inProducts = ['/products/', '/coming-soon/', '/discontinued/', '/a-z/'].some(under);
+  const inProducts = ['/products/', '/coming-soon/', '/discontinued/', '/a-z/', '/categories/'].some(under);
   const count = (n, one, many, none) => (n ? `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}` : none);
   return `<nav class="site-nav" id="site-nav" aria-label="Main">
       <div class="site-nav-links">
@@ -1465,7 +1465,7 @@ function siteNavHtml(path) {
           </div>
         </div>
         <span class="nav-label" aria-hidden="true">More</span>
-        ${link('/categories/', 'Next expected')}
+        ${link('/next-expected/', 'Next expected')}
         ${link('/events/', 'Apple Events')}
         ${link('/earnings/', 'Earnings')}
         ${link('/facts/', 'Facts')}
@@ -3639,8 +3639,9 @@ function categoryRowHtml({ category, items }) {
 }
 
 // When each line still going is next due, soonest first. Lines that have
-// ended are on the A to Z. (Its address, /categories/, is from when it
-// listed every category; each category's own page is still under it.)
+// ended are on the A to Z. (It was at /categories/, from when it listed
+// every category; build.js redirects that. Each category's own page is
+// still under /categories/.)
 function nextExpectedPage({ groups, pageContent, siteUrl, supabaseUrl, supabaseAnonKey }) {
   const rows = groups.filter((g) => g.items.some((i) => !i.product.discontinued)).map(categoryRowHtml)
     .sort((a, b) => (a.nextAt === '' ? Infinity : a.nextAt) - (b.nextAt === '' ? Infinity : b.nextAt) || a.category.localeCompare(b.category));
@@ -3667,7 +3668,7 @@ ${pageIntroHtml(pageContent, siteUrl, 'footer')}`;
     title: 'Apple Sunset: When Is the Next Apple Release Expected?',
     description: 'When the next iPhone, iPad, Mac, Apple Watch, AirPods and more are expected, estimated from how often Apple has updated each line.',
     siteUrl,
-    path: '/categories/',
+    path: '/next-expected/',
     bodyHtml: body,
     supabaseUrl,
     supabaseAnonKey,

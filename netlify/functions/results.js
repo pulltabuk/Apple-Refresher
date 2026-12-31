@@ -269,7 +269,7 @@ function suggestions({ wins, pages, monthPages, nameOf, settling }) {
 function nameFinder(products) {
   const bySlug = new Map(); const families = new Map();
   (products || []).forEach((p) => { bySlug.set(p.slug, p.name); if (p.category) families.set(slugify(p.category), p.category); });
-  const known = { '/': 'Home page', '/products/': 'All products', '/categories/': 'Families', '/gallery/': 'Gallery', '/events/': 'Apple Events', '/earnings/': 'Earnings', '/facts/': 'Facts', '/about/': 'About' };
+  const known = { '/': 'Home page', '/products/': 'All products', '/next-expected/': 'Next expected', '/categories/': 'Next expected (old address)', '/gallery/': 'Gallery', '/events/': 'Apple Events', '/earnings/': 'Earnings', '/facts/': 'Facts', '/about/': 'About' };
   return (path) => {
     if (known[path]) return known[path];
     const parts = path.split('/').filter(Boolean);

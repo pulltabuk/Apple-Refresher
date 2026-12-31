@@ -10246,7 +10246,7 @@
       { key: 'home', label: 'Homepage', path: '/' },
       { key: 'products', label: 'Currently on sale page', path: '/products/' },
       { key: 'a-z', label: 'A to Z page', path: '/a-z/' },
-      { key: 'categories', label: 'Next expected page', path: '/categories/' },
+      { key: 'categories', label: 'Next expected page', path: '/next-expected/' },
       { key: 'discontinued', label: 'Discontinued page', path: '/discontinued/' },
       { key: 'coming-soon', label: 'Coming soon page', path: '/coming-soon/' },
       { key: 'gallery', label: 'Gallery page', path: '/gallery/' },

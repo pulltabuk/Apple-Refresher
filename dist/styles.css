@@ -6883,7 +6883,7 @@ em, i, cite, address, dfn, var { font-style: normal; }
   .site-nav .nav-panel-link--soon { background: #3565b5; }
   .site-nav .nav-panel-link--gone { background: #566f86; }
   .site-nav .nav-panel-link--all { background: #1d5a8a; }
-  .site-nav .site-nav-links > a[href="/categories/"] { background: #2b7bb0; }
+  .site-nav .site-nav-links > a[href="/next-expected/"] { background: #2b7bb0; }
   .site-nav .site-nav-links > a[href="/events/"] { background: #34509e; }
   .site-nav .site-nav-links > a[href="/earnings/"] { background: #17708a; }
   .site-nav .site-nav-links > a[href="/facts/"] { background: #3f6aa0; }
