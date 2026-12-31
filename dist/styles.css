@@ -5388,7 +5388,12 @@ html.admin-embed .admin-topbar, html.admin-embed .publish-bar, html.admin-embed 
 html.admin-embed main { max-width: none; margin: 0; padding: 14px 14px calc(24px + env(safe-area-inset-bottom)); }
 
 /* X posts: the link goes out as a reply under the post, not in it. */
-.x-reply-note, .x-draft-reply, .x-sched-reply { margin: 8px 0 0; padding: 8px 10px; border-left: 3px solid #e3d6c4; background: #faf6ef; border-radius: 0 8px 8px 0; font-size: 13.5px; line-height: 1.45; color: var(--text); overflow-wrap: anywhere; }
+.x-reply-note, .x-draft-reply, .x-sched-reply { margin: 8px 0 0; padding: 10px 12px; background: #eef6fb; border-radius: 10px; font-size: 13.5px; line-height: 1.45; color: var(--text); overflow-wrap: anywhere; }
+.x-reply-note { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; }
+.x-reply-note[hidden] { display: none; }
+.x-reply-words { margin: 0; min-width: 0; }
+.x-reply-note .admin-btn { flex: none; }
+@media (max-width: 640px) { .x-reply-note { flex-direction: column; align-items: stretch; } .x-reply-note .admin-btn { min-height: 44px; } }
 .x-reply-lead { color: var(--muted, #526472); font-weight: 600; }
 .x-draft-reply { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
 .x-draft-reply input { margin-top: 3px; flex: none; }
@@ -7411,7 +7416,6 @@ details.banner-slot.is-pinned { border-color: #e0a52e; }
 .admin-form .dates-panel .dates-paste::placeholder { color: var(--accent-dark); }
 .admin-form .dates-panel .dates-paste:focus { outline-color: #a3d2ee; }
 .x-sched-item.is-next .x-sched-post > summary { background: #eef6fb; border-color: #a3d2ee; }
-.x-reply-note, .x-draft-reply, .x-sched-reply { border-left-color: #a3d2ee; background: #eef6fb; }
 .admin-form input[type="url"], .banner-link-row input[type="url"] { box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: #fff; color: var(--text); font: inherit; font-size: 15px; font-weight: 400; }
 
 /* Admin on a phone, in the web app or the browser: the sections in one
