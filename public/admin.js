@@ -1215,6 +1215,7 @@
     // The link, or where it goes, changed: it is put in the box, or
     // taken out of it, and the words stay as they were typed.
     function linkChanged() {
+      if (composerDraft) draftReplyChanged(composerDraft, linkWhere() === 'reply');
       if (previewOwn) {
         const words = withoutLink($x('x-preview').value);
         placedLink = linkInPost();
@@ -1284,8 +1285,12 @@
       $x('x-count').textContent = post ? len + ' / 280' : '';
       $x('x-count').classList.toggle('is-over', len > 280);
       const reply = replyText();
-      $x('x-reply-note').hidden = !post || !reply;
+      // Taken off, it says so, with a way back.
+      const replyOff = !reply && !!linkValue() && linkWhere() === 'none';
+      $x('x-reply-note').hidden = !post || !(reply || replyOff);
+      $x('x-reply-lead').textContent = replyOff ? 'No reply under this post.' : 'Then, as a reply under it:';
       $x('x-reply-text').textContent = reply;
+      $x('x-reply-toggle').textContent = replyOff ? 'Put it back' : 'Remove reply';
       const overNote = window.FactsKit.xOverNote(post);
       $x('x-over').hidden = !overNote;
       if (overNote) {
@@ -2256,6 +2261,12 @@
       if (kept.show && picMode !== 'photos') { picPicked = true; setPic('photos'); }
       refresh();
     }
+    // So do they share whether the reply with the link goes out.
+    function draftReplyChanged(id, on) {
+      const kept = draftPhotos[id];
+      if (kept) kept.noReply = !on;
+      [askItems[id] && askItems[id].item, kept && kept.listed, composerDraft === id && composerItem].forEach((item) => { if (item && item.post) item.post.setReply(on); });
+    }
     async function addAskPhotos(files) {
       const picked = Array.from(files || []);
       if (!picked.length || askPhotosBusy) return;
@@ -2403,6 +2414,10 @@
 
     $x('x-link').addEventListener('input', linkChanged);
     $x('x-link-where').addEventListener('change', linkChanged);
+    $x('x-reply-toggle').addEventListener('click', () => {
+      $x('x-link-where').value = linkWhere() === 'reply' ? 'none' : 'reply';
+      linkChanged();
+    });
     $x('x-tags').addEventListener('change', tagsChanged);
     $x('x-card-label').addEventListener('input', () => { cardLabelOwn = true; refresh(); });
     ['x-card-headline', 'x-card-line', 'x-card-title', 'x-card-emoji'].forEach((id) => $x(id).addEventListener('input', () => { cardFieldsOwn = true; refresh(); }));
@@ -3962,7 +3977,12 @@
       replyRow.innerHTML = '<input type="checkbox" checked> <span><span class="x-reply-lead">Then, as a reply under it:</span> <span class="x-draft-reply-text"></span></span>';
       replyRow.querySelector('.x-draft-reply-text').textContent = replyWords;
       const replyOn = replyRow.querySelector('input');
-      replyOn.addEventListener('change', changed);
+      replyOn.checked = !own.noReply;
+      replyOn.addEventListener('change', () => {
+        changed();
+        draftReplyChanged(d.id, replyOn.checked);
+        if (composerDraft === d.id && linkValue() && linkWhere() !== 'post') { $x('x-link-where').value = replyOn.checked ? 'reply' : 'none'; refresh(); }
+      });
       if (replyWords) main.appendChild(replyRow);
       // The words alone (no hashtags, no link), for the card and the composer.
       const wordsOnly = () => window.FactsKit.xUntag(window.FactsKit.xWithoutLead(window.FactsKit.xWithoutHashtags(link ? text.value.split(link).join('') : text.value)), cachedProducts).trim();
@@ -4139,6 +4159,7 @@
           if (composerItem === item) draftPhotosChanged(d.id, item);
         },
         repaint: () => showPicture(),
+        setReply: (on) => { if (replyOn.checked !== on) { replyOn.checked = on; changed(); } },
         // New words on Claude's picture (see saveArt): the picture with
         // them on, and the words, to change again another day.
         tookWords: (words, url) => { card.words = words; card.image = url; item.setPicture(url); },

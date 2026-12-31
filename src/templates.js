@@ -5228,7 +5228,10 @@ function adminPage({ siteUrl, supabaseUrl, supabaseAnonKey }) {
             </select>
           </div>
           <p id="x-over" class="x-over" hidden><span id="x-over-text"></span> <button type="button" id="x-over-tags" class="admin-btn admin-btn--small">Remove the hashtags</button></p>
-          <p id="x-reply-note" class="x-reply-note" hidden><span class="x-reply-lead">Then, as a reply under it:</span> <span id="x-reply-text"></span></p>
+          <div id="x-reply-note" class="x-reply-note" hidden>
+            <p class="x-reply-words"><span class="x-reply-lead" id="x-reply-lead">Then, as a reply under it:</span> <span id="x-reply-text"></span></p>
+            <button type="button" id="x-reply-toggle" class="admin-btn admin-btn--small">Remove reply</button>
+          </div>
           <p id="x-link-note" class="admin-hint x-card-note" hidden></p>
         </div>
 
