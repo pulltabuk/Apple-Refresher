@@ -832,13 +832,14 @@
         const isOn = (handle, tagged) => tagged.some((t) => t.toLowerCase() === handle.toLowerCase());
         const tagged = window.FactsKit.xTagged(post());
         const suggested = window.FactsKit.xTagSuggestions(context());
-        // The writer's own additions come first among the others.
+        // Each group is A to Z by handle, as that is what the buttons say.
+        const byHandle = (a, b) => a.handle.localeCompare(b.handle, 'en', { sensitivity: 'base' });
         const rest = extraAccounts.map((a) => ({ handle: a.handle, name: a.name, why: 'added' }))
           .concat(ourAccounts().map((a) => ({ handle: a.handle, name: a.name, why: 'other' })))
           .filter((a, i, all) => !suggested.some((f) => f.handle.toLowerCase() === a.handle.toLowerCase()) && all.findIndex((b) => b.handle.toLowerCase() === a.handle.toLowerCase()) === i);
         // One already in the post stays in view, to switch off again.
-        const found = suggested.concat(rest.filter((a) => isOn(a.handle, tagged)));
-        const others = rest.filter((a) => !isOn(a.handle, tagged));
+        const found = suggested.concat(rest.filter((a) => isOn(a.handle, tagged))).sort(byHandle);
+        const others = rest.filter((a) => !isOn(a.handle, tagged)).sort(byHandle);
         const showAll = open == null ? !!(openWhenEmpty && openWhenEmpty()) && !suggested.length : open;
         const key = found.map((f) => f.handle).join(',') + '|' + tagged.join(',').toLowerCase() + '|' + showAll + '|' + allAccounts().map((a) => a.handle + a.name).join(',') + '|' + finding + '|' + findNote;
         if (key === lastKey) return;
