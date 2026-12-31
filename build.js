@@ -706,7 +706,7 @@ async function main() {
       items: inCategory,
     };
   });
-  write('categories/index.html', nextExpectedPage({ groups, pageContent: pageContent.categories || null, ...opts }), lastChange(allItems));
+  write('next-expected/index.html', nextExpectedPage({ groups, pageContent: pageContent.categories || null, ...opts }), lastChange(allItems));
   // A family's own order: what is on sale first (newest launch first),
   // then what has gone, most recently discontinued first, so the dates
   // down the list run in order. Keep in step with app.js.
@@ -784,12 +784,15 @@ ${sitemapUrls.map((u) => `  <url><loc>${SITE_URL}${u.path}</loc>${u.lastmod ? `<
     .filter((r) => r.from_slug && r.to_path && !livePaths.has('/products/' + r.from_slug + '/'))
     .map((r) => `/products/${r.from_slug}/* ${r.to_path} 301!`);
   // Family pages that only ever existed in the sample data but were
-  // published for a while: sent to the list of families, unless a real
-  // family now has the address.
+  // published for a while: sent to the A to Z, which lists every family,
+  // unless a real family now has the address.
   const retiredLines = ['/categories/mac/', '/categories/other/']
     .filter((from) => !livePaths.has(from))
-    .map((from) => `${from}* /categories/ 301!`);
-  const allRedirectLines = hostRedirect.concat(redirectLines, retiredLines, eventSlugRedirects, gallerySlugRedirects);
+    .map((from) => `${from}* /a-z/ 301!`);
+  // Next expected used to be at /categories/. Only that address itself:
+  // the family pages are still under it.
+  const movedLines = ['/categories/ /next-expected/ 301!'];
+  const allRedirectLines = hostRedirect.concat(redirectLines, retiredLines, movedLines, eventSlugRedirects, gallerySlugRedirects);
   fs.writeFileSync(path.join(DIST, '_redirects'), allRedirectLines.join('\n') + '\n');
   console.log(`Wrote ${allRedirectLines.length} redirect${allRedirectLines.length === 1 ? '' : 's'} (canonical host: ${canonicalHost}).`);
 

@@ -857,7 +857,7 @@
       { label: 'Currently on sale', href: '/products/', words: 'on sale now current buy available tracker refresh' },
       { label: 'All products, A to Z', href: '/a-z/', words: 'every product list index alphabetical browse categories category families lines' },
       { label: 'Discontinued products', href: '/discontinued/', words: 'discontinued retired ended' },
-      { label: 'Next expected', href: '/categories/', words: 'next release expected due when update prediction estimate' },
+      { label: 'Next expected', href: '/next-expected/', words: 'next release expected due when update prediction estimate' },
       { label: 'Photo Gallery', href: '/gallery/', words: 'photos gallery albums pictures' },
       { label: 'Apple Events', href: '/events/', words: 'events keynote wwdc launch special event' },
       { label: 'Facts', href: '/facts/', words: 'facts did you know statistics stats' },
